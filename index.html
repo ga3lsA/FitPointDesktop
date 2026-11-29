@@ -2474,7 +2474,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       <button id="analyseSubAudienceBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('audience')">🎧 Audience digitale</button>
       <button id="analyseSubMediaBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('media')">📡 Médiamétrie</button>
       <button id="analyseSubGraphBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('graph')">📈 Graphiques</button>
-      <button id="analyseSubCorrBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corr')">🔗 Corrélation</button>
+      <button id="analyseSubCorrBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corr')">🔗 Corrélation Digitale</button>
+      <button id="analyseSubCorrMmtBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corrmmt')">📻 Corrélation Médiamétrie</button>
       <button id="analyseSubTargetBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('target')">🎯 Cible de recherche</button>
     </div>
 
@@ -2735,7 +2736,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         .clab-period-bar select{font-size:11.5px;padding:5px 8px}
         .clab-check{font-size:11.5px;color:var(--text2);display:flex;align-items:center;gap:6px;cursor:pointer}
         .clab-check input{padding:0;width:14px;height:14px;accent-color:var(--navy)}
-        .clab-timeline{position:relative;height:96px;background:var(--white);border:1.5px solid var(--clab-line);border-radius:10px;padding:6px 8px 2px;cursor:pointer}
+        .clab-timeline{position:relative;height:200px;background:var(--white);border:1.5px solid var(--clab-line);border-radius:10px;padding:6px 8px 2px;cursor:pointer}
         .clab-summary{margin-bottom:14px}
         .clab-h3{font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy);line-height:1.3;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         .clab-summary p{font-size:13px;color:var(--text2);line-height:1.6;max-width:78ch;margin-top:4px}
@@ -2845,7 +2846,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 
       <div class="clab-head">
         <div>
-          <h2 class="clab-title">Corrélation et leviers d'audience · <span id="clStationName"></span></h2>
+          <h2 class="clab-title">Corrélation Digitale · <span id="clStationName"></span></h2>
           <p class="clab-lede">Quels critères de programmation, de recherche ou de FPA évoluent en même temps que l'audience digitale, et lesquels se distinguent réellement du hasard ?</p>
         </div>
         <div id="clHealth" class="clab-health"></div>
@@ -2879,7 +2880,6 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
               <div class="clab-seg" id="clPresetSeg"></div>
               <label>Du <select id="corrRangeFrom" onchange="corrOnRangeChange()"></select></label>
               <label>au <select id="corrRangeTo" onchange="corrOnRangeChange()"></select></label>
-              <label class="clab-check" id="clExclOpsWrap" style="display:none"><input type="checkbox" id="clExclOps" onchange="clOnSetting('exclOps',this.checked)"> Exclure les semaines d'opération spéciale <span id="clExclOpsCount" class="clab-muted"></span></label>
             </div>
             <div class="clab-timeline"><canvas id="clTimelineChart" aria-label="Audience par semaine : période analysée en bleu nuit, semaines exclues en orange"></canvas></div>
             <div id="clPeriodNote" class="clab-hint"></div>
@@ -2942,6 +2942,65 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
           <div class="clab-details-body" style="overflow-x:auto"><div id="corrMatchTableArea"></div></div>
         </details>
       </div>
+    </div>
+
+    <!-- Sous-page Corrélation Médiamétrie (v30.266) -->
+    <div id="analyseCorrMmtContainer" class="clab" data-m-scroll style="display:none">
+      <style>
+        .mm-table th.mm-grp{text-align:center;border-left:1px solid var(--clab-line)}
+        .mm-table td,.mm-table th{white-space:nowrap}
+        .mm-in{width:54px;font-size:12px;padding:4px 6px;text-align:right;border-radius:6px}
+        .mm-in.miss{border-color:var(--orange-border);background:#FFF8EE}
+        .mm-dates input{font-size:11.5px;padding:3px 6px;width:auto}
+        .mm-warn{color:var(--orange-text);font-weight:700}
+        .mm-dim td{opacity:.55}
+        .mm-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+        .mm-add select{font-size:11.5px;padding:5px 8px}
+      </style>
+      <div class="clab-head">
+        <div>
+          <h2 class="clab-title">Corrélation Médiamétrie · <span id="mmStationName"></span></h2>
+          <p class="clab-lede">Quels critères de programmation, de recherche ou de FPA accompagnent les résultats des vagues Médiamétrie validées (AC, PDA, DEA, sur l'Ensemble et les sous-cibles de la station) depuis Janvier-Mars 2026 ?</p>
+        </div>
+        <div id="mmHealth" class="clab-health"></div>
+      </div>
+
+      <section class="clab-panel clab-setup">
+        <div class="clab-setup-grid">
+          <div class="clab-field"><label for="mmCible">Cible</label><select id="mmCible" onchange="mmOnSetting('cible',this.value)"></select>
+            <label class="clab-check" style="margin-top:10px"><input type="checkbox" id="mmPool" onchange="mmOnSetting('pool',this.checked)"> Combiner Europe 2 et RFM</label>
+            <div class="clab-hint">Double le nombre de points pour les cibles communes aux deux stations (Ensemble, 25-59 ans) : chaque station est centrée-réduite séparément, seul le sens des variations compte.</div></div>
+          <div class="clab-field"><label>Indicateur</label><div class="clab-seg" id="mmMetricSeg"></div>
+            <label style="margin-top:12px">Mesure</label><div class="clab-seg" id="mmModeSeg"></div></div>
+          <div class="clab-field"><label>Délai entre programmation et vague</label><div class="clab-seg" id="mmLagSeg"></div>
+            <div class="clab-hint">La programmation est moyennée sur les semaines de la période d'enquête, décalée du délai choisi : un effet d'habitude peut mettre plusieurs mois à se voir.</div></div>
+        </div>
+        <div class="clab-period">
+          <div class="clab-period-bar"><span class="clab-period-label">Résultats des vagues validées</span><span class="clab-muted">intermédiaires et quinzaines exclus · saisie directe dans le tableau</span></div>
+          <div id="mmWaves"></div>
+        </div>
+      </section>
+
+      <section class="clab-panel">
+        <div id="mmSummary"></div>
+        <div id="mmGroupChips" class="clab-chips"></div>
+        <div id="mmForest"></div>
+      </section>
+
+      <section class="clab-panel" id="mmDetailPanel">
+        <div id="mmDetailHead"></div>
+        <figure style="margin-top:14px"><figcaption>Nuage de points <small>chaque point = une vague (ou une évolution entre deux vagues)</small></figcaption><div class="clab-chart"><canvas id="mmScatterChart"></canvas></div></figure>
+      </section>
+
+      <details class="clab-panel clab-details">
+        <summary>Méthode et précautions de lecture</summary>
+        <div class="clab-details-body clab-method">
+          <div><h4>Une vague = une observation</h4><p>Chaque vague validée donne un seul chiffre par cible et par indicateur. Avec trois ou quatre vagues, deux séries quelconques peuvent sembler très liées par pur hasard : la page affiche alors des tendances indicatives, sans verdict. Elle devient conclusive à partir de 6 à 8 vagues.</p></div>
+          <div><h4>Croisement des dates</h4><p>Pour chaque vague, FPA moyenne le critère sur les semaines de programmation dont le lundi tombe dans la période d'enquête (dates saisies ici, sinon celles des quinzaines, sinon les bornes habituelles de la vague), décalée du délai choisi. Une vague n'est retenue que si au moins la moitié de ses semaines de programmation sont archivées.</p></div>
+          <div><h4>Niveau ou évolution</h4><p>« Niveau » compare la moyenne du critère au résultat de chaque vague. « Évolution » compare la variation du critère d'une vague à l'autre à la variation du résultat : plus robuste aux effets saisonniers, mais avec une observation de moins.</p></div>
+          <div><h4>Deux stations combinées</h4><p>Europe 2 et RFM n'ont ni la même audience ni la même programmation : chaque station est centrée-réduite séparément avant d'être regroupée, de sorte que seule la question « quand le critère monte, l'audience monte-t-elle ? » est posée, sur deux fois plus de points.</p></div>
+        </div>
+      </details>
     </div>
 
     <!-- Sous-page Médiamétrie (vagues, quinzaines/intermédiaires, historique) -->
@@ -4698,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.264';
-const FPA_BUILD_ISO = '2026-11-29T10:00:00+01:00';
+const FPA_VERSION   = 'v30.267';
+const FPA_BUILD_ISO = '2026-11-29T13:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -14407,7 +14466,10 @@ function analyseSetSubView(view){
   const audAct  = document.getElementById('digitalAudienceActions');
   const mediaAct = document.getElementById('mediaActions');
   const marcheAct = document.getElementById('marcheActions');
-  [[progBtn,'prog'],[audBtn,'audience'],[corrBtn,'corr'],[mediaBtn,'media'],[graphBtn,'graph'],[targetBtn,'target']].forEach(([btn,v]) => {
+  const corrMmtBtn = document.getElementById('analyseSubCorrMmtBtn');
+  const corrMmtC = document.getElementById('analyseCorrMmtContainer');
+  if(corrMmtC) corrMmtC.style.display = view==='corrmmt' ? 'block' : 'none';
+  [[progBtn,'prog'],[audBtn,'audience'],[corrBtn,'corr'],[corrMmtBtn,'corrmmt'],[mediaBtn,'media'],[graphBtn,'graph'],[targetBtn,'target']].forEach(([btn,v]) => {
     if(!btn) return;
     const active = v === view;
     btn.style.borderBottomColor = active ? 'var(--navy)' : 'transparent';
@@ -14455,6 +14517,14 @@ function analyseSetSubView(view){
   if(view==='media' && mediaInnerTab==='live') renderMediaPage();
   if(view==='graph') renderGraphPage();
   if(view==='corr') renderCorrPage();
+  if(view==='corrmmt'){
+    if(!mediaDriveLoaded){
+      mediaLoadLocal();
+      if(DRIVE_SYNC_URL) Promise.resolve(mediaLoadHistoryFromDrive(false)).then(() => { if(analyseSubView==='corrmmt') renderCorrMmtPage(); }).catch(() => {});
+    }
+    try{ if(typeof analyseHistoryCacheLoad === 'function') analyseHistoryCacheLoad().then(() => { if(analyseSubView==='corrmmt') renderCorrMmtPage(); }).catch(() => {}); }catch(e){}
+    renderCorrMmtPage();
+  }
   if(view==='target') renderSearchTargetPage();
   if(view==='daily' && typeof renderDailyProgPage === 'function') renderDailyProgPage();
 }
@@ -20803,7 +20873,7 @@ function clRenderExclPanel(){
   if(!sumEl || !listEl) return;
   const manual = L.rowsAll.map(r => ({ r, e: clExclGet(L.stKey, r.weekStart) })).filter(o => o.e);
   const nTech = manual.filter(o => CL_EXCL_REASONS[o.e.reason]?.kind === 'technique').length;
-  const nOps = clSettings.exclOps ? L.opsWeeks.filter(w => !clExclGet(L.stKey, w)).length : 0;
+  const nOps = 0;
   if(!manual.length && !nOps){
     sumEl.innerHTML = '<span class="clab-muted">Aucune semaine écartée. Cliquez sur une barre de la frise pour en écarter une.</span>';
   } else {
@@ -21049,7 +21119,7 @@ function clEnsureWeekRows(stKey, matched){
     return analyseLoadWeekDetail(stKey, m.progEntry.weekLabel)
       .then(d => { clRowsCache[ck] = (d && Array.isArray(d.rows)) ? d.rows.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0 })) : null; })
       .catch(() => { clRowsCache[ck] = null; });
-  })).then(() => { clRowsPending = false; clAdoptCache = {}; if(analyseSubView === 'corr') renderCorrPage(); });
+  })).then(() => { clRowsPending = false; clAdoptCache = {}; if(analyseSubView === 'corr') renderCorrPage(); else if(analyseSubView === 'corrmmt') renderCorrMmtPage(); });
 }
 function clDigTitleKey(t){ return norm(String(t || '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\b(feat|ft|featuring)\b.*$/i, '')); }
 async function clEnsureDigitalHistory(){
@@ -21079,7 +21149,7 @@ async function clEnsureDigitalHistory(){
     clDigital.state = clDigital.weeks.length >= 4 ? 'ready' : 'unavailable';
   }catch(e){ clDigital.state = 'error'; }
   clAdoptCache = {};
-  if(analyseSubView === 'corr') renderCorrPage();
+  if(analyseSubView === 'corr') renderCorrPage(); else if(analyseSubView === 'corrmmt') renderCorrMmtPage();
 }
 /** 1re semaine de présence digitale d'un titre : { date, censored } ou null. */
 function clFirstDigital(title, artist){
@@ -21155,7 +21225,7 @@ function clEnsureFormats(stKey, matched){
   Promise.all(missing.map(m => {
     const ck = stKey + '|' + m.progEntry.weekLabel;
     return fmtWeekShare(stKey, m.progEntry.weekLabel).then(s => { clFmtCache[ck] = s || null; }).catch(() => { clFmtCache[ck] = null; });
-  })).then(() => { clFmtPending = false; if(analyseSubView === 'corr') renderCorrPage(); });
+  })).then(() => { clFmtPending = false; if(analyseSubView === 'corr') renderCorrPage(); else if(analyseSubView === 'corrmmt') renderCorrMmtPage(); });
 }
 function clDistPct(dist, field, key){
   if(!Array.isArray(dist) || !dist.length) return null;
@@ -21478,13 +21548,9 @@ function renderCorrPage(){
   clExclLoadFromDrive();
   const exclSet = new Set(clLoadExcl()[stKey] || []);
   const opsWeeks = matched.filter(m => clIsOpsWeek(m.audRecord)).map(m => m.weekStart);
-  const exclOpsWrap = document.getElementById('clExclOpsWrap');
-  if(exclOpsWrap){
-    exclOpsWrap.style.display = opsWeeks.length ? '' : 'none';
-    document.getElementById('clExclOps').checked = !!clSettings.exclOps;
-    const lbl = document.getElementById('clExclOpsCount'); if(lbl) lbl.textContent = '(' + opsWeeks.length + ')';
-  }
-  const isExcluded = w => exclSet.has(w) || (clSettings.exclOps && opsWeeks.includes(w));
+  // v30.265 : plus d'exclusion automatique des semaines d'opération spéciale
+  // (option retirée) — seules les semaines écartées à la main, avec motif, sortent.
+  const isExcluded = w => exclSet.has(w);
 
   // Période
   const allWeeks = matched.map(m => m.weekStart);
@@ -21905,6 +21971,352 @@ function clRenderMatchTable(stKey, matches){
       <td><select onchange="corrSetManualMatch('${stKey}','${m.weekStart}',this.value)">${opts(m.progEntry ? m.progEntry.weekLabel : null)}</select></td>
       <td><span class="clab-pill ${matchCls[m.matchType]}">${matchLabel[m.matchType]}</span></td></tr>`).join('')}
     </tbody></table>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// CORRÉLATION MÉDIAMÉTRIE — v30.266
+// ══════════════════════════════════════════════════════════════════════════
+// Même démarche que la Corrélation Digitale, mais l'audience à expliquer est
+// le résultat VALIDÉ des vagues Médiamétrie (AC, PDA, DEA), sur trois cibles :
+// Ensemble, 25-49 ans, 25-59 ans. Règles demandées par Gaël :
+//   • vagues validées uniquement (jamais les quinzaines / intermédiaires) ;
+//   • historique limité à partir de la vague Janvier-Mars 2026 ;
+//   • la programmation est croisée sur les DATES réelles de la vague
+//     (semaines de programmation dont le lundi tombe dans la période
+//     d'enquête), avec un délai réglable (1 à 6 mois) pour l'inertie.
+// Données : l'Ensemble vient du « résultat final » saisi dans le module
+// Médiamétrie (period.finalResult) ; les sous-cibles n'y ayant pas de
+// résultat validé, elles sont saisies ici et rangées dans
+// period.finalCibles['25-49' | '25-59'] = { AC, PDA, DEA } (même fichier,
+// même synchro Drive que le module Médiamétrie). Les dates d'enquête : celles
+// saisies ici (period.corrDates), sinon celles des quinzaines, sinon les
+// bornes calendaires habituelles de la vague.
+// Limite statistique assumée et affichée : une vague = une observation.
+// Avec 3 ou 4 vagues, aucune corrélation ne peut être établie ; la page
+// montre alors des tendances indicatives et devient conclusive à mesure que
+// les vagues s'accumulent (environ 4 par an).
+const MM_FIRST_KEY = 2026*12 + 1; // Janvier-Mars 2026
+// Cibles par station (v30.267) : Europe 2 → Ensemble, 25-49, 25-59 ;
+// RFM → Ensemble, 25-59, 35-59 (mêmes sous-cibles que le module Médiamétrie).
+const MM_CIBLES_BY_STATION = {
+  EUROPE2: [ { key:'ensemble', label:'Ensemble' }, { key:'25-49', label:'25-49 ans' }, { key:'25-59', label:'25-59 ans' } ],
+  RFM:     [ { key:'ensemble', label:'Ensemble' }, { key:'25-59', label:'25-59 ans' }, { key:'35-59', label:'35-59 ans' } ]
+};
+function mmCibles(stKey){ return MM_CIBLES_BY_STATION[stKey] || MM_CIBLES_BY_STATION.EUROPE2; }
+const MM_METRICS = { AC:'AC (%)', PDA:'PDA (%)', DEA:'DEA (min)' };
+const MM_LAGS = [ { v:0, l:'Même période', w:0 }, { v:1, l:'1 mois', w:4 }, { v:2, l:'2 mois', w:9 }, { v:3, l:'3 mois', w:13 }, { v:6, l:'6 mois', w:26 } ];
+const MM_SETTINGS_KEY = 'fpa_corr_mmt_settings_v1';
+let mmSettings = Object.assign({ cible:'ensemble', metric:'AC', mode:'level', lag:0, pool:false, focus:null, group:'all' },
+  (() => { try{ return JSON.parse(localStorage.getItem(MM_SETTINGS_KEY) || '{}'); }catch(e){ return {}; } })());
+function mmSave(){ try{ localStorage.setItem(MM_SETTINGS_KEY, JSON.stringify(mmSettings)); }catch(e){} }
+function mmOnSetting(k, v){ mmSettings[k] = (k === 'lag') ? parseInt(v, 10) : v; mmSave(); renderCorrMmtPage(); }
+let mmLast = null;
+
+function mmIso(d){ const p = x => String(x).padStart(2,'0'); return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()); }
+/** Période d'enquête d'une vague : saisie ici > quinzaines > calendrier. */
+function mmWaveDates(period){
+  if(period.corrDates && period.corrDates.start && period.corrDates.end) return { start: period.corrDates.start, end: period.corrDates.end, src:'saisie' };
+  const q = typeof mediaPeriodDateRange === 'function' ? mediaPeriodDateRange(period) : null;
+  if(q) return { start: q.start, end: q.end, src:'quinzaines' };
+  const c = typeof marcheWaveDateRange === 'function' ? marcheWaveDateRange(period.waveType, period.year) : null;
+  return c ? { start: mmIso(c.start), end: mmIso(c.end), src:'calendrier' } : null;
+}
+/** Valeur validée d'une vague pour une cible et un indicateur. */
+function mmWaveValue(stKey, period, cible, metric){
+  if(cible === 'ensemble'){ const v = period.finalResult && period.finalResult[metric]; return typeof v === 'number' ? v : null; }
+  const v = period.finalCibles && period.finalCibles[cible] && period.finalCibles[cible][metric];
+  return typeof v === 'number' ? v : null;
+}
+/** Dernière quinzaine saisie pour une sous-cible (aide à la saisie, jamais utilisée dans le calcul). */
+function mmQuinzHint(stKey, period, cible, metric){
+  const ck = ((mediaHistory[stKey] && mediaHistory[stKey].cibles) || []).find(c => cible === 'ensemble' ? /ensemble/i.test(c.label || '') : (c.label || '').replace(/\s/g,'').startsWith(cible));
+  if(!ck) return null;
+  const ws = (period.waves || []).filter(w => w.cibles && w.cibles[ck.key] && typeof w.cibles[ck.key][metric] === 'number');
+  return ws.length ? ws[ws.length-1].cibles[ck.key][metric] : null;
+}
+function mmPeriods(stKey){
+  return (typeof mediaSortedPeriods === 'function' ? mediaSortedPeriods(stKey) : []).filter(p => { const k = mediaWaveSortKey(p); return k !== null && k >= MM_FIRST_KEY; });
+}
+/** Semaines de programmation datées (indépendantes de l'audience digitale). */
+function mmProgRows(stKey){
+  return (analyseLoadHistory()[stKey] || []).filter(e => e && e.weekStart && e.stats)
+    .map(e => ({ weekStart: String(e.weekStart).slice(0,10), weekEnd: e.weekEnd ? String(e.weekEnd).slice(0,10) : null, prog: e.stats, progLabel: e.weekLabel, aud: null, progEntry: e }))
+    .sort((a,b) => a.weekStart.localeCompare(b.weekStart));
+}
+/** Moyenne d'un critère sur les semaines de programmation d'une fenêtre. */
+function mmWindowMean(rows, crit, start, end){
+  const days = (new Date(end + 'T12:00:00') - new Date(start + 'T12:00:00')) / 86400000 + 1;
+  const expected = Math.max(1, Math.round(days / 7));
+  const inWin = rows.filter(r => r.weekStart >= start && r.weekStart <= end);
+  const vals = inWin.map(r => crit.get(r)).filter(v => v != null && !isNaN(v));
+  return { mean: vals.length ? vals.reduce((s,v)=>s+v,0)/vals.length : null, n: vals.length, nWeeks: inWin.length, expected, ok: vals.length >= Math.ceil(expected * 0.5) };
+}
+function mmPairsForStation(stKey, crit, rows){
+  const lagW = (MM_LAGS.find(l => l.v === mmSettings.lag) || MM_LAGS[0]).w;
+  const waves = [];
+  mmPeriods(stKey).forEach(p => {
+    const y = mmWaveValue(stKey, p, mmSettings.cible, mmSettings.metric);
+    const d = mmWaveDates(p);
+    if(!d) return;
+    const ws = clWeekAdd(d.start, -7*lagW), we = clWeekAdd(d.end, -7*lagW);
+    const m = mmWindowMean(rows, crit, ws, we);
+    waves.push({ period: p, label: p.label, y, x: m.mean, cover: m, ws, we, ok: y != null && m.ok && m.mean != null });
+  });
+  const okW = waves.filter(w => w.ok);
+  if(mmSettings.mode === 'delta'){
+    const out = [];
+    for(let i=1;i<okW.length;i++) out.push({ t: okW[i].label, label: okW[i].label + ' vs ' + okW[i-1].label, x: okW[i].x - okW[i-1].x, y: okW[i].y - okW[i-1].y, st: stKey });
+    return { pairs: out, waves };
+  }
+  return { pairs: okW.map(w => ({ t: w.label, label: w.label, x: w.x, y: w.y, st: stKey })), waves };
+}
+function mmZ(pairs){
+  const xs = pairs.map(p=>p.x), ys = pairs.map(p=>p.y);
+  const sx = clSd(xs) || 1, sy = clSd(ys) || 1, mx = clMean(xs), my = clMean(ys);
+  return pairs.map(p => Object.assign({}, p, { x:(p.x-mx)/sx, y:(p.y-my)/sy }));
+}
+function mmAnalyze(pairs){
+  const n = pairs.length;
+  const a = { n, r:null };
+  if(n < 3) return a;
+  const xs = pairs.map(p=>p.x), ys = pairs.map(p=>p.y);
+  const r = clPearsonArr(xs, ys);
+  if(r == null) return a;
+  a.r = r; a.rs = clSpearman(xs, ys);
+  a.p = n >= 4 ? clPvalR(r, n) : null;
+  a.ci = n >= 5 ? clFisherCI(r, n) : null;
+  a.neff = n;
+  a.slope = clSd(xs) > 0 ? r * clSd(ys) / clSd(xs) : 0;
+  a.sdx = clSd(xs);
+  return a;
+}
+function mmVerdict(a){
+  if(a.r == null) return 'insuff';
+  if(a.n < 6) return 'indic';
+  if(a.q != null && a.q <= 0.10 && a.rs != null && Math.sign(a.rs) === Math.sign(a.r)) return 'robust';
+  if(a.p != null && a.p < 0.05) return 'lead';
+  return 'none';
+}
+const MM_VERDICTS = Object.assign({}, CL_VERDICTS, { indic: { label:'Tendance indicative', cls:'clv-insuff' } });
+
+// ── Saisie rapide ────────────────────────────────────────────────────────
+function mmSetValue(stKey, periodId, cible, metric, raw){
+  const p = (mediaHistory[stKey].periods || []).find(x => x.id === periodId);
+  if(!p) return;
+  const n = String(raw).trim() === '' ? null : parseFloat(String(raw).replace(',', '.'));
+  const v = (n == null || isNaN(n)) ? null : n;
+  if(cible === 'ensemble'){
+    if(!p.finalResult) p.finalResult = { AC:null, PDA:null, DEA:null };
+    p.finalResult[metric] = v;
+  } else {
+    p.finalCibles = p.finalCibles || {};
+    p.finalCibles[cible] = p.finalCibles[cible] || { AC:null, PDA:null, DEA:null };
+    p.finalCibles[cible][metric] = v;
+  }
+  mediaSaveLocal();
+  if(DRIVE_SYNC_URL) mediaSaveToDrive();
+  renderCorrMmtPage();
+}
+function mmSetDate(stKey, periodId, which, val){
+  const p = (mediaHistory[stKey].periods || []).find(x => x.id === periodId);
+  if(!p) return;
+  const cur = mmWaveDates(p) || {};
+  p.corrDates = { start: cur.start, end: cur.end };
+  if(/^\d{4}-\d{2}-\d{2}$/.test(val)) p.corrDates[which] = val;
+  mediaSaveLocal();
+  if(DRIVE_SYNC_URL) mediaSaveToDrive();
+  renderCorrMmtPage();
+}
+function mmAddWave(stKey){
+  const type = document.getElementById('mmNewType')?.value, year = parseInt(document.getElementById('mmNewYear')?.value, 10);
+  if(!type || !year) return;
+  const id = year + '-' + type.toLowerCase();
+  const st = mediaHistory[stKey] || (mediaHistory[stKey] = { cibles:[], periods:[] });
+  if(st.periods.some(p => p.id === id)){ showToast('Cette vague existe déjà', 'err'); return; }
+  st.periods.push({ id, label: MEDIA_WAVE_LABELS[type] + ' ' + year, waveType: type, year, waves: [], finalResult: { AC:null, PDA:null, DEA:null } });
+  mediaSaveLocal();
+  if(DRIVE_SYNC_URL) mediaSaveToDrive();
+  showToast('Vague ' + MEDIA_WAVE_LABELS[type] + ' ' + year + ' ajoutée — saisissez ses résultats validés', 'success');
+  renderCorrMmtPage();
+}
+function mmFocus(key){ mmSettings.focus = key; mmSave(); mmRenderForest(); mmRenderDetail(); document.getElementById('mmDetailPanel')?.scrollIntoView({ behavior:'smooth', block:'start' }); }
+function mmSetGroup(g){ mmSettings.group = g; mmSave(); mmRenderForest(); }
+
+// ── Rendu ────────────────────────────────────────────────────────────────
+function renderCorrMmtPage(){
+  const stKey = ACTIVE_STATION;
+  const root = document.getElementById('analyseCorrMmtContainer');
+  if(!root) return;
+  document.getElementById('mmStationName').textContent = STATION_LABELS[stKey] || stKey;
+  if(!mediaHistory[stKey]) mediaHistory[stKey] = { cibles:[], periods:[] };
+  const rows = mmProgRows(stKey);
+  // Chargements de fond partagés avec la Corrélation Digitale (formats, détail)
+  const asMatched = rows.map(r => ({ progEntry: r.progEntry }));
+  try{ clEnsureFormats(stKey, asMatched); clEnsureWeekRows(stKey, asMatched); clEnsureDigitalHistory(); }catch(e){}
+
+  // Réglages
+  const cibles = mmCibles(stKey);
+  if(!cibles.some(c => c.key === mmSettings.cible)) mmSettings.cible = 'ensemble';
+  document.getElementById('mmCible').innerHTML = cibles.map(c => `<option value="${c.key}" ${c.key===mmSettings.cible?'selected':''}>${escHtml(c.label)}</option>`).join('');
+  document.getElementById('mmMetricSeg').innerHTML = clSeg(Object.entries(MM_METRICS).map(([k,l]) => ({ v:k, l })), mmSettings.metric, v => `mmOnSetting('metric','${v}')`);
+  document.getElementById('mmModeSeg').innerHTML = clSeg([{ v:'level', l:'Niveau de la vague', title:'Moyenne du critère sur les semaines de la vague, comparée au résultat de la vague' }, { v:'delta', l:'Évolution vague à vague', title:'Variation du critère entre deux vagues successives, comparée à la variation du résultat' }], mmSettings.mode, v => `mmOnSetting('mode','${v}')`);
+  document.getElementById('mmLagSeg').innerHTML = clSeg(MM_LAGS.map(l => ({ v:l.v, l:l.l })), mmSettings.lag, v => `mmOnSetting('lag',${v})`);
+  document.getElementById('mmPool').checked = !!mmSettings.pool;
+
+  mmRenderWaves(stKey, rows);
+
+  // Calcul
+  // Regroupement : seulement les stations qui suivent la cible choisie
+  // (Ensemble et 25-59 ans sont communes à Europe 2 et RFM).
+  const stations = mmSettings.pool ? ['EUROPE2','RFM'].filter(st => st === stKey || mmCibles(st).some(c => c.key === mmSettings.cible)) : [stKey];
+  const perSt = stations.map(st => {
+    const r = st === stKey ? rows : mmProgRows(st);
+    return { st, rows: r, criteria: clBuildCriteria(st, r) };
+  });
+  const keys = perSt[0].criteria.filter(c => perSt.every(ps => ps.criteria.some(k => k.key === c.key)));
+  const results = keys.map(c => {
+    let pairs = [], wavesOfMain = null;
+    c._stUsed = 0;
+    perSt.forEach(ps => {
+      const crit = ps.criteria.find(k => k.key === c.key);
+      const { pairs: pp, waves } = mmPairsForStation(ps.st, crit, ps.rows);
+      if(ps.st === stKey) wavesOfMain = waves;
+      if(!mmSettings.pool || pp.length >= 3) c._stUsed++;
+      pairs = pairs.concat(mmSettings.pool ? (pp.length >= 3 ? mmZ(pp) : []) : pp);
+    });
+    return Object.assign({ crit: c, pairs, waves: wavesOfMain }, mmAnalyze(pairs));
+  }).filter(a => a.n > 0 && !(a.r == null && a.n >= 3));
+  const qs = clBH(results.map(a => a.n >= 4 ? a.p : null));
+  results.forEach((a,i) => { a.q = qs[i]; a.verdict = mmVerdict(a); });
+  const nObs = results.reduce((m,a) => Math.max(m, a.n), 0);
+  mmLast = { stKey, rows, results, nObs };
+
+  const validated = mmPeriods(stKey).filter(p => mmWaveValue(stKey, p, mmSettings.cible, mmSettings.metric) != null).length;
+  const rc = nObs >= 4 ? clRcrit(nObs) : null;
+  document.getElementById('mmHealth').innerHTML = `
+    <div class="clab-stat"><b>${mmPeriods(stKey).length}</b><span>vagues depuis JM 2026</span></div>
+    <div class="clab-stat"><b>${validated}</b><span>avec résultat (${escHtml(mmCibles(stKey).find(c=>c.key===mmSettings.cible).label)} · ${mmSettings.metric})</span></div>
+    <div class="clab-stat" title="${mmSettings.pool ? 'Une station n\'entre dans le regroupement qu\'avec au moins 3 vagues exploitables' : ''}"><b>${nObs}</b><span>observations ${mmSettings.mode === 'delta' ? '(évolutions)' : ''}${mmSettings.pool ? ' · ' + Math.max(0, ...results.map(a => a.crit._stUsed || 0), 0) + ' station(s) regroupée(s)' : ''}</span></div>
+    <div class="clab-stat" title="Avec ce nombre d'observations, un coefficient plus faible que ce seuil ne peut pas être distingué du hasard (test bilatéral à 5 %)"><b>${rc == null ? '—' : '|r| ≥ ' + clFmt(rc,2)}</b><span>seuil de détection</span></div>`;
+  if(!results.some(a => a.crit.key === mmSettings.focus)){
+    const best = results.filter(a => a.r != null).sort((a,b) => Math.abs(b.r) - Math.abs(a.r))[0];
+    mmSettings.focus = best ? best.crit.key : null;
+  }
+  mmRenderForest();
+  mmRenderDetail();
+}
+
+function mmRenderWaves(stKey, rows){
+  const el = document.getElementById('mmWaves');
+  const periods = mmPeriods(stKey);
+  const lagW = (MM_LAGS.find(l => l.v === mmSettings.lag) || MM_LAGS[0]).w;
+  const cell = (p, cible, metric) => {
+    const v = mmWaveValue(stKey, p, cible, metric);
+    const hint = v == null ? mmQuinzHint(stKey, p, cible, metric) : null;
+    return `<td class="num"><input type="text" inputmode="decimal" class="mm-in${v == null ? ' miss' : ''}" value="${v == null ? '' : String(v).replace('.', ',')}" placeholder="${hint != null ? String(hint).replace('.', ',') : '—'}" title="${hint != null ? 'Dernière quinzaine saisie : ' + String(hint).replace('.', ',') + ' (indication seulement — saisissez le résultat validé de la vague)' : 'Résultat validé de la vague'}" onchange="mmSetValue('${stKey}','${p.id}','${cible}','${metric}',this.value)"></td>`;
+  };
+  const rowsHtml = periods.map(p => {
+    const d = mmWaveDates(p);
+    const cov = d ? mmWindowMean(rows, { get: r => 1 }, clWeekAdd(d.start, -7*lagW), clWeekAdd(d.end, -7*lagW)) : null;
+    return `<tr>
+      <td><b>${escHtml(p.label)}</b></td>
+      <td class="mm-dates"><input type="date" value="${d ? d.start : ''}" onchange="mmSetDate('${stKey}','${p.id}','start',this.value)"> → <input type="date" value="${d ? d.end : ''}" onchange="mmSetDate('${stKey}','${p.id}','end',this.value)">
+        <div class="clab-muted">${d ? (d.src === 'saisie' ? 'dates saisies' : d.src === 'quinzaines' ? 'dates des quinzaines' : 'dates calendaires par défaut') : ''}</div></td>
+      <td class="num" title="Semaines de programmation archivées dans la fenêtre analysée${lagW ? ' (décalée de ' + lagW + ' semaines)' : ''}">${cov ? `<span class="${cov.ok ? '' : 'mm-warn'}">${cov.nWeeks} / ${cov.expected}</span>` : '—'}</td>
+      ${mmCibles(stKey).map(c => Object.keys(MM_METRICS).map(m => cell(p, c.key, m)).join('')).join('')}
+    </tr>`;
+  }).join('');
+  const now = new Date().getFullYear();
+  el.innerHTML = `
+    <div style="overflow-x:auto">
+      <table class="clab-table mm-table">
+        <thead>
+          <tr><th rowspan="2">Vague validée</th><th rowspan="2">Période d'enquête</th><th rowspan="2" class="num">Sem. de prog.</th>${mmCibles(stKey).map(c => `<th colspan="3" class="mm-grp">${escHtml(c.label)}</th>`).join('')}</tr>
+          <tr>${mmCibles(stKey).map(() => '<th class="num">AC</th><th class="num">PDA</th><th class="num">DEA</th>').join('')}</tr>
+        </thead>
+        <tbody>${rowsHtml || '<tr><td colspan="12" class="clab-muted">Aucune vague depuis Janvier-Mars 2026 — ajoutez-en une ci-dessous.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="mm-add">
+      <span class="clab-muted">Vague manquante ?</span>
+      <select id="mmNewType">${Object.entries(MEDIA_WAVE_LABELS).map(([k,l]) => `<option value="${k}">${escHtml(l)}</option>`).join('')}</select>
+      <select id="mmNewYear">${[now-1, now, now+1].filter(y => y >= 2026).map(y => `<option ${y===now?'selected':''}>${y}</option>`).join('')}</select>
+      <button type="button" class="btn-ghost" style="font-size:11.5px;padding:6px 12px" onclick="mmAddWave('${stKey}')">+ Ajouter la vague</button>
+      <span class="clab-muted" style="margin-left:auto">Cases orange : résultat validé à saisir (la valeur grisée est la dernière quinzaine, pour repère). Ensemble = même donnée que le résultat final du module Médiamétrie.</span>
+    </div>`;
+}
+
+function mmRenderForest(){
+  const L = mmLast; if(!L) return;
+  const order = { robust:0, lead:1, indic:2, none:3, insuff:4 };
+  const res = L.results.slice().sort((a,b) => (order[a.verdict]-order[b.verdict]) || (Math.abs(b.r ?? 0) - Math.abs(a.r ?? 0)));
+  const cLab = mmCibles(L.stKey).find(c => c.key === mmSettings.cible).label;
+  const lagL = (MM_LAGS.find(l => l.v === mmSettings.lag) || MM_LAGS[0]).l.toLowerCase();
+  let headline, sub;
+  if(L.nObs < 3){
+    headline = 'Pas encore assez de vagues pour calculer quoi que ce soit';
+    sub = `${L.nObs} vague(s) exploitable(s) pour ${cLab} · ${mmSettings.metric}${mmSettings.mode === 'delta' ? ' en évolution' : ''}. Il faut au moins 3 points ; complétez les résultats validés ci-dessus ou essayez « Combiner Europe 2 et RFM ».`;
+  } else if(L.nObs < 6){
+    headline = `Tendances indicatives seulement (${L.nObs} observations)`;
+    sub = `Avec si peu de vagues, n'importe quel critère peut sembler très corrélé par pur hasard : il faudrait |r| ≥ ${clFmt(clRcrit(Math.max(L.nObs,3)),2)} pour qu'un lien se distingue du hasard. Les coefficients ci-dessous servent à repérer des pistes à suivre, pas à décider. La page deviendra conclusive à partir de 6 à 8 vagues (fin 2027 environ), plus tôt en combinant les deux stations.`;
+  } else {
+    const nr = res.filter(a => a.verdict === 'robust').length, nl = res.filter(a => a.verdict === 'lead').length;
+    headline = nr ? `${nr} critère(s) se détachent du hasard` : nl ? 'Des pistes, mais aucun lien encore établi' : 'Aucun critère ne se détache du hasard';
+    sub = `${L.nObs} observations, ${res.filter(a=>a.p!=null).length} critères testés simultanément (résultats corrigés en conséquence).`;
+  }
+  document.getElementById('mmSummary').innerHTML = `<div class="clab-summary"><h3 class="clab-h3">${escHtml(headline)}</h3><p>${escHtml(sub)}</p>
+    <p class="clab-muted">Lecture : ${escHtml(cLab)} · ${mmSettings.metric} · ${mmSettings.mode === 'delta' ? 'évolution vague à vague' : 'niveau par vague'} · programmation ${mmSettings.lag ? 'décalée de ' + lagL : 'sur la période de la vague'}${mmSettings.pool ? ' · Europe 2 et RFM combinées (valeurs centrées-réduites par station)' : ''}.</p></div>`;
+  const groups = CL_GROUPS.filter(g => res.some(a => a.crit.group === g));
+  if(mmSettings.group !== 'all' && !groups.includes(mmSettings.group)) mmSettings.group = 'all';
+  document.getElementById('mmGroupChips').innerHTML = clSeg([{ v:'all', l:'Tous les critères' }, ...groups.map(g => ({ v:g, l:g }))], mmSettings.group, v => `mmSetGroup('${v}')`);
+  const shown = res.filter(a => mmSettings.group === 'all' || a.crit.group === mmSettings.group);
+  const pos = v => ((Math.max(-1, Math.min(1, v)) + 1) / 2 * 100).toFixed(2) + '%';
+  document.getElementById('mmForest').innerHTML = `
+    <div class="clf-head"><span>Critère</span><span class="clf-axis"><i>−1</i><i>0</i><i>+1</i></span><span class="clf-r">r</span><span class="clf-q">n</span><span>Verdict</span></div>
+    ${shown.map(a => {
+      const v = MM_VERDICTS[a.verdict];
+      let plot = '';
+      if(a.r != null){
+        const band = a.n >= 3 ? clRcrit(Math.max(a.n, 3)) : 1;
+        const col = (a.verdict === 'robust' || a.verdict === 'lead') ? (a.r > 0 ? 'var(--blue)' : 'var(--orange)') : '#9AA7BD';
+        plot = `<span class="clf-noise" style="left:${pos(-band)};width:calc(${pos(band)} - ${pos(-band)})"></span>${a.ci ? `<span class="clf-ci" style="left:${pos(a.ci[0])};width:calc(${pos(a.ci[1])} - ${pos(a.ci[0])});background:${col}"></span>` : ''}<span class="clf-dot" style="left:${pos(a.r)};background:${col}"></span>`;
+      }
+      return `<button type="button" class="clf-row${mmSettings.focus === a.crit.key ? ' sel' : ''}" data-key="${escHtml(a.crit.key)}" onclick="mmFocus(this.dataset.key)" title="${escHtml(a.r == null ? 'Pas assez de vagues' : 'r = ' + clFmtSigned(a.r,2) + ' · Spearman ' + clFmtSigned(a.rs,2) + ' · n = ' + a.n + (a.p != null ? ' · p = ' + clFmtP(a.p) : ''))}">
+        <span class="clf-name">${escHtml(a.crit.label)}<small>${escHtml(a.crit.group)}</small></span>
+        <span class="clf-plot"><span class="clf-zero"></span>${plot}</span>
+        <span class="clf-r">${a.r == null ? '—' : clFmtSigned(a.r,2)}</span>
+        <span class="clf-q">${a.n}</span>
+        <span class="clf-verdict ${v.cls}">${v.label}</span></button>`;
+    }).join('') || '<div class="clab-muted" style="padding:14px">Aucun critère exploitable.</div>'}
+    <div class="clf-legend"><span><i class="clf-legend-noise"></i>Zone compatible avec le hasard (très large tant qu'il y a peu de vagues)</span></div>`;
+}
+
+function mmRenderDetail(){
+  const L = mmLast; const panel = document.getElementById('mmDetailPanel');
+  const a = L && L.results.find(x => x.crit.key === mmSettings.focus);
+  if(!a || !a.pairs.length){ panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const c = a.crit;
+  const unitY = mmSettings.metric === 'DEA' ? 'min' : 'pt';
+  const waveRows = (a.waves || []).map(w => `<tr class="${w.ok ? '' : 'mm-dim'}">
+      <td>${escHtml(w.label)}</td>
+      <td>${digitalAudienceFmtDate(w.ws)} → ${digitalAudienceFmtDate(w.we)}</td>
+      <td class="num">${w.cover.nWeeks} / ${w.cover.expected}</td>
+      <td class="num">${w.x == null ? '—' : clFmt(w.x, Math.abs(w.x) < 10 ? 1 : 0) + ' ' + escHtml(c.unit)}</td>
+      <td class="num">${w.y == null ? '<span class="mm-warn">à saisir</span>' : clFmt(w.y, mmSettings.metric === 'DEA' ? 0 : 1)}</td>
+      <td>${w.ok ? '' : '<span class="clab-muted">' + (w.y == null ? 'résultat manquant' : 'pas assez de semaines de programmation') + '</span>'}</td></tr>`).join('');
+  document.getElementById('mmDetailHead').innerHTML = `
+    <h3 class="clab-h3">${escHtml(c.label)} <span class="clf-verdict ${MM_VERDICTS[a.verdict].cls}">${MM_VERDICTS[a.verdict].label}</span></h3>
+    <p class="clab-effect">${a.r == null ? 'Pas assez de vagues exploitables.' : `Coefficient r = ${clFmtSigned(a.r,2)} (Spearman ${clFmtSigned(a.rs,2)}) sur ${a.n} observation(s)${a.p != null ? ', p = ' + clFmtP(a.p) : ''}${mmSettings.pool ? '' : ` : quand « ${c.label} » ${mmSettings.mode === 'delta' ? 'progresse' : 'est plus élevé'} de ${clFmt(a.sdx, a.sdx < 10 ? 1 : 0)} ${c.unit}, ${mmSettings.metric} ${mmSettings.mode === 'delta' ? 'évolue' : 'est'} en moyenne de ${clFmtSigned(a.slope*a.sdx, 2)} ${unitY}`}.`}${a.n < 6 ? ' Lecture indicative : trop peu de vagues pour conclure.' : ''}</p>
+    ${mmSettings.pool ? '' : `<div style="overflow-x:auto"><table class="clab-table" style="margin-top:10px"><thead><tr><th>Vague</th><th>Semaines de programmation prises en compte</th><th class="num">Sem.</th><th class="num">${escHtml(c.label)} (moy.)</th><th class="num">${mmSettings.metric}</th><th></th></tr></thead><tbody>${waveRows}</tbody></table></div>`}`;
+  const pts = a.pairs.map(p => ({ x:p.x, y:p.y, label:p.label + (mmSettings.pool ? ' · ' + (STATION_LABELS[p.st] || p.st) : '') }));
+  graphSafeNewChart('mmScatterChart', {
+    data: { datasets: [{ type:'scatter', data: pts, backgroundColor: pts.map((p,i) => a.pairs[i].st === 'RFM' ? '#E61E82' : '#0B1D3A'), pointRadius: 6, pointHoverRadius: 8 }] },
+    options: { responsive:true, maintainAspectRatio:false, animation:{ duration:400 },
+      plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => pts[ctx.dataIndex].label + ' : x ' + clFmtSigned(ctx.parsed.x,2) + ' · y ' + clFmtSigned(ctx.parsed.y,2) } } },
+      scales:{ x:{ type:'linear', title:{ display:true, text:(mmSettings.mode === 'delta' ? 'Évolution ' : 'Moyenne ') + c.label + (mmSettings.pool ? ' (écarts-types)' : ' (' + c.unit + ')'), font:{ size:10.5 } }, grid:{ color:'#EEF1F6' } },
+               y:{ title:{ display:true, text:(mmSettings.mode === 'delta' ? 'Évolution ' : '') + mmSettings.metric + (mmSettings.pool ? ' (écarts-types)' : ''), font:{ size:10.5 } }, grid:{ color:'#EEF1F6' } } } }
+  });
 }
 
 /** La semaine en cours (potentiellement 500+ titres) est gardée en
