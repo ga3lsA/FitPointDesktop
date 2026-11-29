@@ -2860,7 +2860,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <section class="clab-panel clab-setup">
           <div class="clab-setup-grid">
             <div class="clab-field">
-              <label for="clTarget">Audience à expliquer</label>
+              <label for="clTarget" style="display:flex;justify-content:space-between;align-items:center">Audience à expliquer <button type="button" onclick="openMusicalTranchesModal()" style="background:transparent;border:none;padding:0;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer" title="Définir les tranches musicales de la station">⚙️ tranches musicales</button></label>
               <select id="clTarget" onchange="clOnSetting('target',this.value)"></select>
             </div>
             <div class="clab-field">
@@ -4757,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.269';
-const FPA_BUILD_ISO = '2026-11-29T15:00:00+01:00';
+const FPA_VERSION   = 'v30.270';
+const FPA_BUILD_ISO = '2026-11-29T16:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -19773,6 +19773,122 @@ const EUROPE2_MUSICAL_TRANCHES = [
   { tranche:'11h-15h30', hours:4.5 },
   { tranche:'18h-20h',   hours:2 }
 ];
+/* ── Tranches musicales configurables (v30.270) ─────────────────────────
+   Par station, la liste des tranches du rapport d'audience digitale jugées
+   « 100 % musicales » (sans matinale ni talk), avec leur durée en heures
+   (pondération de la moyenne). Défaut : Europe 2 = 11h-15h30 + 18h-20h,
+   RFM = aucune. Modifiable depuis le bouton ⚙️ à côté de « Focus tranches
+   musicales » (Graphiques) ; enregistré sur ce poste et sur Drive. */
+const MUSICAL_TRANCHES_KEY = 'fpa_musical_tranches_v1';
+const MUSICAL_TRANCHES_DRIVE_KEY = 'musical_tranches';
+let musicalTranchesCfg = null;
+function musicalTranchesLoad(){
+  if(musicalTranchesCfg) return musicalTranchesCfg;
+  try{ musicalTranchesCfg = JSON.parse(localStorage.getItem(MUSICAL_TRANCHES_KEY) || 'null'); }catch(e){}
+  if(!musicalTranchesCfg || typeof musicalTranchesCfg !== 'object') musicalTranchesCfg = { EUROPE2: EUROPE2_MUSICAL_TRANCHES.map(t => ({...t})), RFM: [] };
+  return musicalTranchesCfg;
+}
+function musicalTranches(stKey){ return (musicalTranchesLoad()[stKey] || []).filter(t => t && t.tranche && t.hours > 0); }
+/** Durée d'une tranche lue dans son libellé : « 11h-15h30 » → 4,5 h. */
+function musicalTrancheHours(label){
+  const m = /^(\d{1,2})h(\d{2})?-(\d{1,2})h(\d{2})?$/.exec(String(label || '').trim());
+  if(!m) return null;
+  let a = +m[1] + (+m[2] || 0)/60, b = +m[3] + (+m[4] || 0)/60;
+  if(b <= a) b += 24;
+  return Math.round((b - a) * 100) / 100;
+}
+let musicalTranchesDriveAsked = false;
+function musicalTranchesSyncFromDrive(){
+  if(musicalTranchesDriveAsked || typeof DRIVE_SYNC_URL === 'undefined' || !DRIVE_SYNC_URL) return;
+  musicalTranchesDriveAsked = true;
+  driveCall('load', MUSICAL_TRANCHES_DRIVE_KEY).then(r => {
+    if(!r || !r.data) return;
+    const remote = JSON.parse(r.data);
+    const local = musicalTranchesLoad();
+    if((remote.updatedAt || '') > (local.updatedAt || '')){
+      musicalTranchesCfg = remote;
+      try{ localStorage.setItem(MUSICAL_TRANCHES_KEY, JSON.stringify(remote)); }catch(e){}
+      try{ if(analyseSubView === 'graph') renderGraphPage(); if(analyseSubView === 'corr') renderCorrPage(); }catch(e){}
+    }
+  }).catch(() => {});
+}
+function musicalTranchesSave(cfg){
+  cfg.updatedAt = new Date().toISOString();
+  musicalTranchesCfg = cfg;
+  try{ localStorage.setItem(MUSICAL_TRANCHES_KEY, JSON.stringify(cfg)); }catch(e){}
+  if(typeof DRIVE_SYNC_URL !== 'undefined' && DRIVE_SYNC_URL) driveCall('save', MUSICAL_TRANCHES_DRIVE_KEY, JSON.stringify(cfg)).catch(() => {});
+}
+/** Fenêtre de réglage des tranches musicales d'une station. */
+function openMusicalTranchesModal(stKey){
+  stKey = stKey || ACTIVE_STATION;
+  document.getElementById('musicalTranchesModal')?.remove();
+  try{ if(!digitalAudienceDriveLoaded) digitalAudienceLoadLocal(); }catch(e){}
+  // Tranches connues : toutes celles lues dans les rapports de la station
+  const seen = {};
+  Object.values((digitalAudienceHistory && digitalAudienceHistory[stKey]) || {}).forEach(rec => (rec.tranches || []).forEach(t => {
+    if(!t || !t.tranche) return;
+    const e = seen[t.tranche] || (seen[t.tranche] = { tranche: t.tranche, programmes: {}, n: 0 });
+    e.n++; if(t.programme) e.programmes[t.programme] = (e.programmes[t.programme] || 0) + 1;
+  }));
+  const cur = musicalTranches(stKey);
+  cur.forEach(t => { if(!seen[t.tranche]) seen[t.tranche] = { tranche: t.tranche, programmes: {}, n: 0 }; });
+  const startOf = l => { const h = musicalTrancheHours(l); const m = /^(\d{1,2})h(\d{2})?/.exec(l); return m ? (+m[1]) * 60 + (+m[2] || 0) : 9999; };
+  const list = Object.values(seen).sort((a,b) => startOf(a.tranche) - startOf(b.tranche));
+  const ov = document.createElement('div');
+  ov.id = 'musicalTranchesModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.45);z-index:1200;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
+  const rowsHtml = list.length ? list.map(t => {
+    const sel = cur.find(c => c.tranche === t.tranche);
+    const prog = Object.entries(t.programmes).sort((a,b) => b[1]-a[1])[0];
+    const hrs = sel ? sel.hours : (musicalTrancheHours(t.tranche) ?? '');
+    return `<label style="display:grid;grid-template-columns:22px 110px 1fr 86px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer">
+      <input type="checkbox" class="mtChk" data-tranche="${escHtml(t.tranche)}" ${sel ? 'checked' : ''} style="width:15px;height:15px">
+      <b style="font-size:13px;color:var(--navy)">${escHtml(t.tranche)}</b>
+      <span style="font-size:11.5px;color:var(--text2)">${prog ? escHtml(prog[0]) : '<span style="color:var(--muted)">programme non lu</span>'}</span>
+      <span style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)"><input type="text" inputmode="decimal" class="mtHrs" data-tranche="${escHtml(t.tranche)}" value="${String(hrs).replace('.', ',')}" style="width:48px;font-size:12px;padding:4px 6px;text-align:right"> h</span>
+    </label>`;
+  }).join('') : '<p style="font-size:12.5px;color:var(--text2);padding:10px 0">Aucune tranche lue dans les rapports d\'audience de cette station pour l\'instant. Importez au moins une semaine d\'audience digitale.</p>';
+  ov.innerHTML = `
+    <div style="background:var(--white);border-radius:16px;width:min(560px,100%);max-height:85vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px">
+        <div>
+          <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">🎵 Tranches musicales · ${escHtml(STATION_LABELS[stKey] || stKey)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Tranches sans matinale ni talk, utilisées par le « Focus tranches musicales » des Graphiques et l'audience « tranches musicales » de la Corrélation Digitale.</div>
+        </div>
+        <button type="button" onclick="document.getElementById('musicalTranchesModal').remove()" style="background:var(--bg);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;color:var(--text2)">✕</button>
+      </div>
+      <div style="padding:0 20px;overflow:auto">${rowsHtml}
+        <p style="font-size:11px;color:var(--muted);line-height:1.5;margin:10px 0 4px">La durée (en heures) pondère la moyenne : une tranche de 4h30 compte plus qu'une tranche de 2h. Elle est lue dans le libellé, modifiable si besoin.</p>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:14px 20px">
+        <button type="button" class="btn-ghost" style="font-size:12px;padding:8px 14px" onclick="musicalTranchesApply('${stKey}', true)">Rétablir le réglage par défaut</button>
+        <button type="button" class="btn-primary" style="font-size:12px;padding:8px 14px" onclick="musicalTranchesApply('${stKey}')">Enregistrer</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+function musicalTranchesApply(stKey, reset){
+  const cfg = JSON.parse(JSON.stringify(musicalTranchesLoad()));
+  if(reset){
+    cfg[stKey] = stKey === 'EUROPE2' ? EUROPE2_MUSICAL_TRANCHES.map(t => ({...t})) : [];
+  } else {
+    const out = [];
+    document.querySelectorAll('#musicalTranchesModal .mtChk').forEach(chk => {
+      if(!chk.checked) return;
+      const tr = chk.dataset.tranche;
+      const hEl = Array.from(document.querySelectorAll('#musicalTranchesModal .mtHrs')).find(x => x.dataset.tranche === tr);
+      const h = parseFloat(String(hEl ? hEl.value : '').replace(',', '.')) || musicalTrancheHours(tr) || 1;
+      out.push({ tranche: tr, hours: h });
+    });
+    cfg[stKey] = out;
+  }
+  musicalTranchesSave(cfg);
+  document.getElementById('musicalTranchesModal')?.remove();
+  const list = musicalTranches(stKey);
+  showToast('Tranches musicales ' + (STATION_LABELS[stKey] || stKey) + ' : ' + (list.length ? list.map(t => t.tranche).join(' + ') : 'aucune'), 'success');
+  try{ if(analyseSubView === 'graph') renderGraphPage(); if(analyseSubView === 'corr') renderCorrPage(); }catch(e){}
+}
 /** Audience moyenne pondérée sur les seules tranches purement musicales
  *  d'Europe 2 — permet d'isoler l'effet de la programmation musicale de
  *  celui des programmes parlés (matinale, talk) sur l'audience globale. */
@@ -19780,7 +19896,7 @@ function graphAudienceMusicalForWeek(stKey, week){
   const rec = graphFindAudienceRecord(stKey, week);
   if(!rec || !rec.tranches) return null;
   let sumWeighted = 0, sumHours = 0;
-  EUROPE2_MUSICAL_TRANCHES.forEach(mt => {
+  musicalTranches(stKey).forEach(mt => {
     const t = rec.tranches.find(x => x.tranche === mt.tranche);
     if(t && t.audience != null){ sumWeighted += t.audience * mt.hours; sumHours += mt.hours; }
   });
@@ -19827,7 +19943,7 @@ function graphBuildMixedChart(canvasId, weeks, barSeries, showAudience, stKey, y
     borderRadius:6, maxBarThickness: barSeries.length>1 ? 26 : 42, yAxisID:'y', order:3
   }));
   const metricCfg = AUDIENCE_METRICS[audienceMetric] || AUDIENCE_METRICS.audienceMoyenne;
-  const useMusical = showAudience && musicalFocus && stKey==='EUROPE2' && metricCfg.musicalCompatible;
+  const useMusical = showAudience && musicalFocus && musicalTranches(stKey).length > 0 && metricCfg.musicalCompatible;
   const audienceGetter = useMusical ? graphAudienceMusicalForWeek : (stK, w) => graphAudienceForWeek(stK, w, audienceMetric);
   const audienceLabel = metricCfg.label + (useMusical ? ' (tranches musicales)' : '');
   const audienceData = showAudience ? weeks.map(w => audienceGetter(stKey, w)) : null;
@@ -19957,9 +20073,12 @@ function graphAudienceMetricSelectHtml(key, current, disabled){
  *  durée : elles ne sont mesurées qu'au global de la semaine, pas par
  *  tranche horaire. */
 function graphMusicalToggleHtml(key, checked, disabled){
-  return `<label style="font-size:11px;color:${disabled?'var(--muted)':'var(--text2)'};display:flex;align-items:center;gap:5px;cursor:${disabled?'default':'pointer'}" title="Isole l'audience sur les tranches 11h-15h30 et 18h-20h (sans matinale ni talk)">
+  musicalTranchesSyncFromDrive();
+  const list = musicalTranches(ACTIVE_STATION);
+  const desc = list.length ? 'Isole l\'audience sur les tranches ' + list.map(t => t.tranche).join(' et ') + ' (sans matinale ni talk)' : 'Aucune tranche musicale définie pour cette station — cliquez sur ⚙️ pour en choisir';
+  return `<span style="display:inline-flex;align-items:center;gap:4px"><label style="font-size:11px;color:${disabled?'var(--muted)':'var(--text2)'};display:flex;align-items:center;gap:5px;cursor:${disabled?'default':'pointer'}" title="${escHtml(desc)}">
     <input type="checkbox" id="graph${key}MusicalToggle" ${checked?'checked':''} ${disabled?'disabled':''} onchange="graphOnMusicalToggle('${key}')"> 🎵 Focus tranches musicales
-  </label>`;
+  </label><button type="button" onclick="openMusicalTranchesModal()" title="Définir les tranches musicales (${escHtml(list.map(t => t.tranche).join(', ') || 'aucune')})" style="background:transparent;border:none;padding:0 2px;cursor:pointer;font-size:12px;line-height:1">⚙️</button></span>`;
 }
 function graphZoomToggleHtml(key, checked){
   return `<label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer;margin-left:auto" title="Ajuste l'échelle sur la plage réelle des valeurs plutôt que de toujours partir de 0 — utile pour bien voir de petites variations">
@@ -20083,7 +20202,7 @@ function graphRenderDecadesCard(stKey, weeks){
     ${graphWeekControlsHtml('decades', weeks, f.from, f.to)}
     ${graphAudToggleHtml('decades', f.showAudience)}
     ${graphAudienceMetricSelectHtml('decades', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('decades', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('decades', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('decades', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('decades', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('decades', f.mediametriePeriod, !f.showMediametrie)}
@@ -20115,7 +20234,7 @@ function graphBuildStackedChart(canvasId, weeks, barSeries, showAudience, stKey,
     stack:'decades', borderRadius:2, maxBarThickness:56, yAxisID:'y', order:3
   }));
   const metricCfg = AUDIENCE_METRICS[audienceMetric] || AUDIENCE_METRICS.audienceMoyenne;
-  const useMusical = showAudience && musicalFocus && stKey==='EUROPE2' && metricCfg.musicalCompatible;
+  const useMusical = showAudience && musicalFocus && musicalTranches(stKey).length > 0 && metricCfg.musicalCompatible;
   const audienceGetter = useMusical ? graphAudienceMusicalForWeek : (stK, w) => graphAudienceForWeek(stK, w, audienceMetric);
   const audienceLabel = metricCfg.label + (useMusical ? ' (tranches musicales)' : '');
   const audienceData = showAudience ? weeks.map(w => audienceGetter(stKey, w)) : null;
@@ -20183,7 +20302,7 @@ function graphRenderGenreCard(stKey, weeks){
     </label>
     ${graphAudToggleHtml('genre', f.showAudience)}
     ${graphAudienceMetricSelectHtml('genre', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('genre', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('genre', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('genre', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('genre', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('genre', f.mediametriePeriod, !f.showMediametrie)}
@@ -20214,7 +20333,7 @@ function graphRenderRechercheCard(stKey, weeks){
     </label>
     ${graphAudToggleHtml('recherche', f.showAudience)}
     ${graphAudienceMetricSelectHtml('recherche', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('recherche', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('recherche', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('recherche', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('recherche', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('recherche', f.mediametriePeriod, !f.showMediametrie)}
@@ -20234,7 +20353,7 @@ function graphRenderFitCard(stKey, weeks){
     ${graphWeekControlsHtml('fit', weeks, f.from, f.to)}
     ${graphAudToggleHtml('fit', f.showAudience)}
     ${graphAudienceMetricSelectHtml('fit', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('fit', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('fit', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('fit', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('fit', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('fit', f.mediametriePeriod, !f.showMediametrie)}
@@ -20260,7 +20379,7 @@ function graphRenderExpositionCard(stKey, weeks){
     </label>
     ${graphAudToggleHtml('exposition', f.showAudience)}
     ${graphAudienceMetricSelectHtml('exposition', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('exposition', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('exposition', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('exposition', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('exposition', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('exposition', f.mediametriePeriod, !f.showMediametrie)}
@@ -20426,7 +20545,7 @@ function graphRenderLabelsCard(stKey, weeks){
     <button class="btn-ghost" style="font-size:10.5px;padding:6px 12px" onclick="graphToggleLabelsManage()">⚙️ Gérer les majors</button>
     ${graphAudToggleHtml('labels', f.showAudience)}
     ${graphAudienceMetricSelectHtml('labels', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('labels', f.musicalFocus, stKey!=='EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
+    ${graphMusicalToggleHtml('labels', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric]||{}).musicalCompatible)}
     ${graphMediametrieToggleHtml('labels', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('labels', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('labels', f.mediametriePeriod, !f.showMediametrie)}
@@ -21068,10 +21187,10 @@ function clWeekAdd(iso, days){
 function clDayIndex(iso){ return Math.round(new Date(iso + 'T12:00:00').getTime() / 86400000); }
 
 // ── Audiences cibles ────────────────────────────────────────────────────
-function clMusicalAudience(rec){
+function clMusicalAudience(rec, stKey){
   if(!rec || !Array.isArray(rec.tranches)) return null;
   let sw = 0, sh = 0;
-  EUROPE2_MUSICAL_TRANCHES.forEach(mt => {
+  musicalTranches(stKey || ACTIVE_STATION).forEach(mt => {
     const t = rec.tranches.find(x => x.tranche === mt.tranche);
     if(t && t.audience != null){ sw += t.audience*mt.hours; sh += mt.hours; }
   });
@@ -21081,7 +21200,7 @@ const CL_TARGETS = [
   { key:'sessions',        label:'Sessions',                         yoyField:'evol1anSessions', get: r => r.sessions },
   { key:'uniques',         label:'Visiteurs uniques',                yoyField:'evol1anUniques',  get: r => r.uniques },
   { key:'audienceMoyenne', label:'Audience moyenne 5h-24h',          yoyField:'evol1anAudience', get: r => r.audienceMoyenne },
-  { key:'musical',         label:'Audience des tranches musicales',  stations:['EUROPE2'],        get: r => clMusicalAudience(r) },
+  { key:'musical',         label:'Audience des tranches musicales',  avail: st => musicalTranches(st).length > 0, get: r => clMusicalAudience(r) },
   { key:'dureeSec',        label:'Durée moyenne d\'écoute',          get: r => r.dureeSec }
 ];
 const CL_MODES = {
@@ -21526,7 +21645,7 @@ function renderCorrPage(){
   clEnsureDigitalHistory();
 
   // Réglages (audience cible, mesure, décalage)
-  const targets = CL_TARGETS.filter(t => !t.stations || t.stations.includes(stKey));
+  const targets = CL_TARGETS.filter(t => (!t.stations || t.stations.includes(stKey)) && (!t.avail || t.avail(stKey)));
   if(!targets.some(t => t.key === clSettings.target)) clSettings.target = targets[0].key;
   const target = targets.find(t => t.key === clSettings.target);
   if(clSettings.mode === 'yoy' && !target.yoyField) clSettings.mode = 'diff';
@@ -31549,6 +31668,15 @@ const OVERVIEW_WIDGETS = [
         rows: rows.slice(0, OVERVIEW_TOP).map((r, i) => ({ rank: i + 1, title: r.title, artist: r.artist,
           value: Math.round(r.fit), valueTitle:'Fit Score' + (QUAD[r.q] ? ' · ' + QUAD[r.q].label : ''), color: typeof fitScoreColor === 'function' ? fitScoreColor(r.fit) : undefined })) };
     } },
+  { id:'predentry', icon:'🔮', label:'Recommandations d\'entrée', go: () => overviewGoDec('predEntry'),
+    get(){
+      let rows = [];
+      try{ rows = predEntryEligibleRows(buildPredictionEntryRows()); }catch(e){ rows = []; }
+      if(!rows.length) return { empty:'Aucune recommandation pour le moment (analyse Call Out / OMT et classements requis).' };
+      return { note:'Top 5 de Prédiction → Entrées · ' + (STATION_LABELS[ACTIVE_STATION] || ''),
+        rows: rows.slice(0, OVERVIEW_TOP).map((r, i) => ({ rank: i + 1, title: r.title, artist: r.artist,
+          value: r.score, color: r.levelColor, valueTitle: r.level + ' · ' + (r.sourceLabel || '') + ' · ' + r.coverage + '/4 signaux' })) };
+    } },
   { id:'radar', icon:'🎯', label:'Radar', go: () => overviewGoDec('radar'),
     async getAsync(){
       if(!analysisResult || !analysisResult.length) return { empty:'Analyse Call Out / OMT requise.' };
@@ -37734,6 +37862,15 @@ function updatePredEntryWeight(key, value){
 }
 
 /* ── Render principal ── */
+/** Ordre et éligibilité des recommandations d'entrée (partagés par la page
+ *  Prédiction → Entrées et la carte Overview, v30.270) : titres actifs (sans
+ *  réponse, ou Oui / Peut-être), artistes « hors format » exclus sauf retour
+ *  explicite sur le titre, classés sur le score brut non plafonné. */
+function predEntryByRank(a,b){ return (b.rankScore ?? b.score) - (a.rankScore ?? a.score) || (b.coverage || 0) - (a.coverage || 0) || (b.baseScore || 0) - (a.baseScore || 0); }
+function predEntryEligibleRows(allRows){
+  const isHorsFormat = r => r.artistStatus && r.artistStatus.status === 'penalty' && !r.feedback;
+  return (allRows || []).filter(r => r.feedbackStatus === 'active' && !isHorsFormat(r)).sort(predEntryByRank);
+}
 function renderPredictionEntryPage(){
   renderPredEntryWeightsPanel();
   renderPredEntryParamsTable();
@@ -37762,9 +37899,8 @@ function renderPredictionEntryPage(){
   // tout (sauf un titre précis pour lequel un Oui / Peut-être a été donné
   // explicitement), et la liste est limitée aux N meilleures recommandations
   // (30 par défaut, réglable), classées sur le score brut non plafonné.
-  const isHorsFormat = r => r.artistStatus && r.artistStatus.status === 'penalty' && !r.feedback;
-  const byRank = (a,b) => (b.rankScore ?? b.score) - (a.rankScore ?? a.score) || (b.coverage || 0) - (a.coverage || 0) || (b.baseScore || 0) - (a.baseScore || 0);
-  const eligibleRows = allRows.filter(r => r.feedbackStatus === 'active' && !isHorsFormat(r)).sort(byRank);
+  const byRank = predEntryByRank;
+  const eligibleRows = predEntryEligibleRows(allRows);
   const maxReco = Math.max(1, Math.round(predEntryParams().maxRecommendations || 30));
   // Recherche : porte sur tous les candidats éligibles (pour retrouver un
   // titre hors du top), sinon on n'affiche que les N meilleurs.
@@ -49429,7 +49565,7 @@ function graphRenderFormatCard(stKey, weeks){
     ${graphWeekControlsHtml('format', weeks, f.from, f.to)}
     ${graphAudToggleHtml('format', f.showAudience)}
     ${graphAudienceMetricSelectHtml('format', f.audienceMetric, !f.showAudience)}
-    ${graphMusicalToggleHtml('format', f.musicalFocus, stKey !== 'EUROPE2' || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric] || {}).musicalCompatible)}
+    ${graphMusicalToggleHtml('format', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric] || {}).musicalCompatible)}
     ${graphMediametrieToggleHtml('format', f.showMediametrie)}
     ${graphMediametrieMetricSelectHtml('format', f.mediametrieMetric, !f.showMediametrie)}
     ${graphMediametriePeriodSelectHtml('format', f.mediametriePeriod, !f.showMediametrie)}
