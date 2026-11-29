@@ -4757,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.267';
-const FPA_BUILD_ISO = '2026-11-29T13:00:00+01:00';
+const FPA_VERSION   = 'v30.269';
+const FPA_BUILD_ISO = '2026-11-29T15:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -21632,7 +21632,8 @@ function clRenderTimeline(){
     if(L.isExcluded(r.weekStart)){ const e = clExclGet(L.stKey, r.weekStart); return e && CL_EXCL_REASONS[e.reason]?.kind === 'technique' ? 'rgba(204,34,34,.35)' : 'rgba(224,123,0,.38)'; }
     return (r.weekStart >= L.fromW && r.weekStart <= L.toW) ? '#0B1D3A' : '#C9D2E0';
   });
-  const borders = L.rowsAll.map(r => L.opsWeeks.includes(r.weekStart) ? '#00B8C8' : 'transparent');
+  // v30.268 : plus de distinction visuelle des semaines d'opération spéciale sur la frise
+  const borders = L.rowsAll.map(() => 'transparent');
   graphSafeNewChart('clTimelineChart', {
     type: 'bar',
     data: { labels, datasets: [{ data: vals, backgroundColor: colors, borderColor: borders, borderWidth: 2, borderRadius: 3, borderSkipped: false, maxBarThickness: 18 }] },
@@ -21641,7 +21642,7 @@ function clRenderTimeline(){
       plugins: { legend: { display:false }, tooltip: { callbacks: {
         title: items => { const r = L.rowsAll[items[0].dataIndex]; return 'Semaine du ' + digitalAudienceFmtDate(r.weekStart) + ' · ' + r.progLabel; },
         label: c => L.target.label + ' : ' + (c.parsed.y == null ? '—' : Math.round(c.parsed.y).toLocaleString('fr-FR')),
-        afterLabel: c => { const r = L.rowsAll[c.dataIndex]; const lines = []; if(L.isExcluded(r.weekStart)){ const e = clExclGet(L.stKey, r.weekStart); lines.push('Écartée' + (e ? ' : ' + (CL_EXCL_REASONS[e.reason]?.label || '') + (e.note ? ' (' + e.note + ')' : '') : ' : opération spéciale')); } lines.push('Cliquer pour ' + (L.isExcluded(r.weekStart) ? 'modifier ou réintégrer' : 'écarter cette semaine')); if(L.opsWeeks.includes(r.weekStart)) lines.push('Opération : ' + (r.aud.contexte || []).join(' ').slice(0,90)); return lines; }
+        afterLabel: c => { const r = L.rowsAll[c.dataIndex]; const lines = []; if(L.isExcluded(r.weekStart)){ const e = clExclGet(L.stKey, r.weekStart); lines.push('Écartée' + (e ? ' : ' + (CL_EXCL_REASONS[e.reason]?.label || '') + (e.note ? ' (' + e.note + ')' : '') : ' : opération spéciale')); } lines.push('Cliquer pour ' + (L.isExcluded(r.weekStart) ? 'modifier ou réintégrer' : 'écarter cette semaine')); return lines; }
       } } },
       scales: { x: { grid:{ display:false }, ticks:{ color:'#8A9AB5', font:{ size:9 }, maxRotation:0, autoSkip:true, autoSkipPadding:6 } },
                 y: { display:false, beginAtZero:false } },
@@ -37794,11 +37795,12 @@ function renderPredictionEntryPage(){
       style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;color:${color};background:${bg};border:1px solid ${color}55;border-radius:10px;padding:1px 7px;margin-left:6px;cursor:pointer;white-space:nowrap">${isPenalty?'⚠️':isMalus?'↘︎':'⭐'} ${label}</span>`;
   };
 
-  const gridCols = '24px 32px 24px 0.8fr 100px 100px 1.2fr 150px 40px';
+  const gridCols = '24px 28px 32px 24px 0.8fr 100px 100px 1.2fr 150px 40px'; // v30.269 : + colonne écoute Spotify
   const header = `<div style="display:grid;grid-template-columns:${gridCols};gap:0;background:var(--bg);border-bottom:2px solid var(--border)">
     <div style="display:flex;align-items:center;justify-content:center;padding:8px 0">
       <input type="checkbox" id="predEntrySelectAllCheckbox" onchange="predEntryToggleSelectAll(this.checked)" title="Tout sélectionner / tout désélectionner (pour un retour terrain groupé)" style="width:14px;height:14px;cursor:pointer">
     </div>
+    <div></div>
     <div></div>
     <div></div>
     <div style="padding:8px 10px 8px 4px;font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Titre / Artiste</div>
@@ -37830,6 +37832,7 @@ function renderPredictionEntryPage(){
         <input type="checkbox" class="predEntrySelectRow" data-key="${jsAttrEscape(r.key)}" data-title="${jsAttrEscape(r.title)}" data-artist="${jsAttrEscape(r.artist)}"
           ${predEntrySelectedKeys.has(r.key)?'checked':''} onchange="predEntryToggleRowSelect('${jsAttrEscape(r.key)}', this.checked, '${jsAttrEscape(r.title)}', '${jsAttrEscape(r.artist)}')" style="width:14px;height:14px;cursor:pointer">
       </div>
+      <div style="display:flex;align-items:center;justify-content:center" onclick="event.stopPropagation()">${spotifyLink(r.artist, r.title)}</div>
       <div style="padding:10px 0 10px 8px" onclick="event.stopPropagation()">${comiteCheckbox(r.title, r.artist)}</div>
       <div style="padding:10px 0;text-align:center" onclick="event.stopPropagation()">
         <button onclick="openPredEntryFeedbackModal('${jsAttrEscape(r.title)}','${jsAttrEscape(r.artist)}')" title="Donner un retour terrain (Oui/Non/Peut-être)"
