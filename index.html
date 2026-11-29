@@ -4698,8 +4698,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.263';
-const FPA_BUILD_ISO = '2026-11-28T21:00:00+01:00';
+const FPA_VERSION   = 'v30.264';
+const FPA_BUILD_ISO = '2026-11-29T10:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -14547,6 +14547,47 @@ async function digitalAudienceSaveToDrive(){
    chiffre n'a pas pu être lu ou si une erreur survient.
    ══════════════════════════════════════════════════════════════════════ */
 let daudAutoBusy = false;
+/** v30.264 — Charge réellement l'historique (localStorage, IndexedDB, puis
+ *  Drive) AVANT de comparer avec les PDF disponibles. Auparavant, la
+ *  vérification lancée 12 s après l'ouverture tournait sur un historique
+ *  encore vide (il n'était chargé qu'à l'ouverture de la page Analyse) :
+ *  toutes les semaines du dossier Drive semblaient nouvelles et étaient
+ *  réimportées à chaque rechargement — en écrasant au passage les
+ *  corrections manuelles (la réimportation, plus récente, l'emportait à la
+ *  fusion). Renvoie false si l'historique n'a pas pu être chargé. */
+async function digitalAudienceEnsureLoaded(){
+  const count = () => DIGITAL_AUDIENCE_STATIONS.reduce((n, st) => n + Object.keys(digitalAudienceHistory[st] || {}).length, 0);
+  if(!count()){
+    try{
+      const raw = localStorage.getItem(DIGITAL_AUDIENCE_LOCAL_KEY);
+      if(raw) digitalAudienceMerge(digitalAudienceHistory, JSON.parse(raw));
+    }catch(e){}
+    try{ const v = await idbGet(DIGITAL_AUDIENCE_LOCAL_KEY); if(v) digitalAudienceMerge(digitalAudienceHistory, v); }catch(e){}
+  }
+  let driveOk = true;
+  if(typeof DRIVE_SYNC_URL !== 'undefined' && DRIVE_SYNC_URL && !digitalAudienceDriveLoaded){
+    try{
+      const r = await driveCall('load', DIGITAL_AUDIENCE_DRIVE_KEY);
+      digitalAudienceDriveLoaded = true;
+      if(r && r.data){ digitalAudienceMerge(digitalAudienceHistory, JSON.parse(r.data)); digitalAudienceSaveLocal(); }
+    }catch(e){
+      if(/ntrouvable/i.test(e.message || '')) digitalAudienceDriveLoaded = true; // fichier pas encore créé : historique réellement vide
+      else driveOk = false;
+    }
+  }
+  // Sans Drive joignable et sans aucune copie locale, on ne peut pas savoir
+  // ce qui a déjà été importé : mieux vaut attendre que tout réimporter.
+  return count() > 0 || driveOk;
+}
+/** Dernière relève Gmail programmée (jeudi 18h20) avant `now`. */
+function daudLastScheduledRun(now){
+  const d = new Date(now);
+  const back = (d.getDay() - 4 + 7) % 7;
+  d.setDate(d.getDate() - back); d.setHours(18, 20, 0, 0);
+  if(d > now) d.setDate(d.getDate() - 7);
+  return d;
+}
+const DAUD_LAST_CHECK_KEY = 'fpa_daud_last_check';
 function daudAddDays(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
 async function digitalAudienceAutoSync(manual){
   if(daudAutoBusy || typeof dailyGasUrl !== 'function' || !dailyGasUrl()) { if(manual && !dailyGasUrl()) showToast('Script Google non configuré (Configuration FPA → Import automatique)', 'err'); return; }
@@ -14556,7 +14597,12 @@ async function digitalAudienceAutoSync(manual){
     const ping = await dailyGasCall({ action:'ping' }, 20000);
     if((ping.build || 0) < 34){ if(manual) showToast('Mettez à jour le script Google « FPA_Conducteurs_Gmail » (version 3.4)', 'err'); return; }
     if(manual){ try{ await dailyGasCall({ action:'daud_fetch_now' }, 120000); }catch(e){} }
+    if(!(await digitalAudienceEnsureLoaded())){
+      if(manual) showToast('Audience digitale : historique Drive injoignable, intégration reportée pour ne rien réimporter en double', 'err');
+      return;
+    }
     const r = await dailyGasCall({ action:'daud_list' }, 30000);
+    try{ localStorage.setItem(DAUD_LAST_CHECK_KEY, new Date().toISOString()); }catch(e){}
     const tomb = digitalAudienceHistory.__deleted || {};
     const todo = (r.files || []).filter(f => DIGITAL_AUDIENCE_STATIONS.includes(f.station)
       && !((digitalAudienceHistory[f.station] || {})[f.weekStart])
@@ -14612,8 +14658,15 @@ async function digitalAudienceAutoSync(manual){
     try{ await dailyGasCall({ action:'notify', subject:'FPA · Audience digitale — ✗ erreur d\'intégration', body:'L\'intégration automatique a échoué : ' + (e.message || e) }, 30000); }catch(e2){}
   }finally{ daudAutoBusy = false; }
 }
-// À l'ouverture de FPA, puis le jeudi soir (après la relève de 18h) si FPA reste ouvert
-setTimeout(() => { digitalAudienceAutoSync(false).catch(() => {}); }, 12000);
+// À l'ouverture de FPA : seulement si une relève du jeudi a eu lieu depuis la
+// dernière vérification (rattrapage d'une semaine manquée, poste éteint le
+// jeudi soir…) — plus à chaque rechargement. Puis le jeudi soir (après la
+// relève de 18h) si FPA reste ouvert. Le bouton manuel vérifie toujours.
+setTimeout(() => {
+  let last = 0;
+  try{ last = new Date(localStorage.getItem(DAUD_LAST_CHECK_KEY) || 0).getTime() || 0; }catch(e){}
+  if(last < daudLastScheduledRun(new Date()).getTime()) digitalAudienceAutoSync(false).catch(() => {});
+}, 12000);
 setInterval(() => {
   const d = new Date(), key = 'fpa_daud_auto_' + d.toISOString().slice(0, 10);
   if(d.getDay() === 4 && d.getHours() >= 18 && d.getMinutes() >= 20 && !localStorage.getItem(key)){
