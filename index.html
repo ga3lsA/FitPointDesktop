@@ -4757,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.272';
-const FPA_BUILD_ISO = '2026-11-29T18:00:00+01:00';
+const FPA_VERSION   = 'v30.273';
+const FPA_BUILD_ISO = '2026-11-29T19:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -19632,8 +19632,38 @@ function minOverlapThreshold(lenA, lenB){
  *  programmation (voir overlapDays/minOverlapThreshold ci-dessus) —
  *  retournée telle quelle (utilisée aussi bien pour l'audience moyenne
  *  5h-24h que pour le focus tranches musicales ci-dessous). */
+/* v30.273 — Repli sur l'appariement de la Corrélation Digitale
+ * (corrBuildMatches : recouvrement de dates, puis numéro de semaine Yacast,
+ * puis corrections manuelles de la table « Appariement des semaines »).
+ * Les graphiques n'utilisaient que le recouvrement de dates : une semaine de
+ * programmation archivée sans dates (en-tête du fichier hebdo non lu, cas
+ * rencontré sur Europe 2) ou dont les dates ne recouvraient pas assez la
+ * semaine d'audience restait sans point d'audience, alors que la Corrélation
+ * Digitale, elle, l'appariait. Les deux pages utilisent désormais la même
+ * correspondance. */
+let _graphMatchCache = { key:null, map:null };
+function graphCorrMatchFor(stKey, week){
+  if(typeof corrBuildMatches !== 'function') return null;
+  const aud = digitalAudienceHistory[stKey] || {};
+  const prog = analyseLoadHistory()[stKey] || [];
+  let manualSig = '';
+  try{ manualSig = localStorage.getItem(CORR_MANUAL_MAP_KEY) || ''; }catch(e){}
+  const key = stKey + '|' + Object.keys(aud).length + '|' + prog.length + '|' + (prog.length ? prog[prog.length-1].weekLabel : '') + '|' + manualSig.length;
+  if(_graphMatchCache.key !== key){
+    const byRef = new Map(), byLabel = {};
+    corrBuildMatches(stKey).forEach(m => {
+      if(!m.progEntry) return;
+      byRef.set(m.progEntry, m.audRecord);
+      byLabel[m.progEntry.weekLabel + '|' + (m.progEntry.savedAt || '')] = m.audRecord;
+    });
+    _graphMatchCache = { key, map: { byRef, byLabel } };
+  }
+  const mp = _graphMatchCache.map;
+  return mp.byRef.get(week) || mp.byLabel[week.weekLabel + '|' + (week.savedAt || '')] || null;
+}
 function graphFindAudienceRecord(stKey, week){
-  if(!week.weekStart) return null;
+  if(!week) return null;
+  if(!week.weekStart) return week.audOnly ? null : graphCorrMatchFor(stKey, week);
   const audWeeks = digitalAudienceHistory[stKey] || {};
   if(audWeeks[week.weekStart]) return audWeeks[week.weekStart];
   const progLen = periodLenDays(week.weekStart, week.weekEnd);
@@ -19644,7 +19674,7 @@ function graphFindAudienceRecord(stKey, week){
     const threshold = minOverlapThreshold(progLen, periodLenDays(aw, rec.weekEnd));
     if(ov >= threshold && ov > bestOverlap){ bestOverlap = ov; best = rec; }
   });
-  return best;
+  return best || (week.audOnly ? null : graphCorrMatchFor(stKey, week));
 }
 /** Les 4 données d'audience digitale disponibles pour l'overlay des
  *  graphiques d'évolution (un seul choix à la fois — l'ancien comportement
@@ -19971,7 +20001,8 @@ function graphExtendWithAudienceWeeks(stKey, weeks, barSeries, showAudience){
   const all = graphAvailableWeeks(stKey);
   const last = all[all.length-1];
   if(!last || weeks[weeks.length-1] !== last) return { weeks, barSeries };
-  const lastEnd = last.weekEnd || last.weekStart;
+  const lastDated = all.slice().reverse().find(w => w.weekStart);
+  const lastEnd = last.weekEnd || last.weekStart || (lastDated && (lastDated.weekEnd || lastDated.weekStart));
   if(!lastEnd) return { weeks, barSeries };
   const extra = Object.keys(digitalAudienceHistory[stKey] || {}).sort()
     .filter(aw => aw > lastEnd && !all.some(w => graphFindAudienceRecord(stKey, w) === digitalAudienceHistory[stKey][aw]))
