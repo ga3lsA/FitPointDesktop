@@ -4757,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.273';
-const FPA_BUILD_ISO = '2026-11-29T19:00:00+01:00';
+const FPA_VERSION   = 'v30.274';
+const FPA_BUILD_ISO = '2026-11-29T20:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -20835,10 +20835,10 @@ function corrBuildMatches(stKey){
   const audWeeks = Object.keys(digitalAudienceHistory[stKey] || {}).sort();
   const manualMap = corrLoadManualMap();
 
-  return audWeeks.map(weekStart => {
+  const matches = audWeeks.map(weekStart => {
     const audRecord = digitalAudienceHistory[stKey][weekStart];
     const mKey = corrManualKey(stKey, weekStart);
-    let progEntry = null, matchType = 'none';
+    let progEntry = null, matchType = 'none', ov = 0;
 
     if(manualMap[mKey]){
       progEntry = progHistory.find(e => e.weekLabel === manualMap[mKey]) || null;
@@ -20863,16 +20863,21 @@ function corrBuildMatches(stKey){
           const threshold = minOverlapThreshold(periodLenDays(e.weekStart, e.weekEnd), audLen);
           if(ov >= threshold && ov > bestOverlap){ bestOverlap = ov; best = e; }
         });
-        if(best){ progEntry = best; matchType = 'date'; }
+        if(best){ progEntry = best; matchType = 'date'; ov = bestOverlap; }
       }
     }
     if(!progEntry){
       // 2) Repli : correspondance heuristique par numéro de semaine (pour
       //    les semaines de programmation archivées avant l'ajout des dates
       //    réelles, qui n'ont qu'un libellé texte type « S32 »).
+      // v30.274 : uniquement parmi les semaines SANS dates. Une semaine datée
+      // a déjà été jugée sur ses vraies dates à l'étape 1 ; la reprendre ici
+      // sur son seul numéro la rattachait à tort à une semaine d'audience
+      // voisine (la découpe vendredi→jeudi de Yacast décale la numérotation),
+      // d'où deux semaines d'audience appariées à la même programmation.
       const yac = corrYacastWeekOf(weekStart);
       if(yac){
-        const candidates = progHistory.filter(e => corrExtractWeekNumber(e.weekLabel) === yac.week);
+        const candidates = progHistory.filter(e => !e.weekStart && corrExtractWeekNumber(e.weekLabel) === yac.week);
         if(candidates.length === 1){
           progEntry = candidates[0]; matchType = 'auto';
         } else if(candidates.length > 1){
@@ -20884,8 +20889,23 @@ function corrBuildMatches(stKey){
         }
       }
     }
-    return { weekStart, audRecord, progEntry, matchType };
+    return { weekStart, audRecord, progEntry, matchType, ov };
   });
+  // Une semaine de programmation ne peut servir qu'à UNE semaine d'audience
+  // (sinon ses critères comptent deux fois dans la corrélation, et l'une des
+  // deux semaines d'audience disparaît des graphiques). En cas de conflit :
+  // le lien manuel l'emporte, puis le meilleur recouvrement de dates, puis la
+  // date la plus proche ; les autres passent en « Doublon écarté », à
+  // réapparier à la main si besoin.
+  const rank = m => (m.matchType === 'manual' ? 1e6 : 0) + (m.ov || 0) * 1000 - (m.progEntry && m.progEntry.weekStart ? Math.abs(new Date(m.progEntry.weekStart) - new Date(m.weekStart)) / 86400000 : 500);
+  const groups = new Map();
+  matches.forEach(m => { if(m.progEntry){ if(!groups.has(m.progEntry)) groups.set(m.progEntry, []); groups.get(m.progEntry).push(m); } });
+  groups.forEach(list => {
+    if(list.length < 2) return;
+    list.sort((a,b) => rank(b) - rank(a));
+    list.slice(1).forEach(m => { m.conflictWith = list[0].weekStart; m.progEntry = null; m.matchType = 'conflict'; });
+  });
+  return matches;
 }
 
 
@@ -22165,9 +22185,9 @@ function renderCorrCombined(){
 function clRenderMatchTable(stKey, matches){
   const progHistory = analyseLoadHistory()[stKey] || [];
   const opts = sel => `<option value="" ${sel ? '' : 'selected'}>— aucune —</option>` + progHistory.map(e => `<option value="${escHtml(e.weekLabel)}" ${e.weekLabel===sel?'selected':''}>${escHtml(e.weekLabel)}</option>`).join('');
-  const matchLabel = { date:'Date exacte', auto:'N° de semaine', 'auto-ambiguous':'N° de semaine (ambigu)', manual:'Manuel', none:'Non apparié' };
-  const matchCls = { date:'ok', auto:'ok', 'auto-ambiguous':'warn', manual:'man', none:'none' };
-  const nOk = matches.filter(m => m.progEntry).length, nAmb = matches.filter(m => m.matchType === 'auto-ambiguous').length;
+  const matchLabel = { date:'Date exacte', auto:'N° de semaine', 'auto-ambiguous':'N° de semaine (ambigu)', manual:'Manuel', none:'Non apparié', conflict:'Doublon écarté' };
+  const matchCls = { date:'ok', auto:'ok', 'auto-ambiguous':'warn', manual:'man', none:'none', conflict:'warn' };
+  const nOk = matches.filter(m => m.progEntry).length, nAmb = matches.filter(m => m.matchType === 'auto-ambiguous' || m.matchType === 'conflict').length;
   const sum = document.getElementById('clMatchSummary');
   if(sum) sum.textContent = nOk + ' / ' + matches.length + ' semaines appariées' + (nAmb ? ' · ' + nAmb + ' à vérifier' : '');
   document.getElementById('corrMatchTableArea').innerHTML = `
@@ -22176,7 +22196,7 @@ function clRenderMatchTable(stKey, matches){
     ${matches.slice().reverse().map(m => `<tr>
       <td>${digitalAudienceFmtDate(m.weekStart)}${m.audRecord.weekEnd ? ' → ' + digitalAudienceFmtDate(m.audRecord.weekEnd) : ''}</td>
       <td><select onchange="corrSetManualMatch('${stKey}','${m.weekStart}',this.value)">${opts(m.progEntry ? m.progEntry.weekLabel : null)}</select></td>
-      <td><span class="clab-pill ${matchCls[m.matchType]}">${matchLabel[m.matchType]}</span></td></tr>`).join('')}
+      <td><span class="clab-pill ${matchCls[m.matchType]}" ${m.conflictWith ? `title="Cette programmation est déjà appariée à la semaine d'audience du ${digitalAudienceFmtDate(m.conflictWith)}"` : ''}>${matchLabel[m.matchType]}</span></td></tr>`).join('')}
     </tbody></table>`;
 }
 
