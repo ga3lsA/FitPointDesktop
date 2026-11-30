@@ -4757,8 +4757,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.270';
-const FPA_BUILD_ISO = '2026-11-29T16:00:00+01:00';
+const FPA_VERSION   = 'v30.272';
+const FPA_BUILD_ISO = '2026-11-29T18:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -19935,7 +19935,55 @@ function graphAutoScale(values){
   return { min: round2(allPositive ? Math.max(0, min - pad) : min - pad), max: round2(max + pad) };
 }
 
+/** v30.271 — L'axe des graphiques d'évolution suit les semaines de
+ *  PROGRAMMATION archivées : une semaine d'audience digitale déjà importée
+ *  mais dont la semaine de programmation n'est pas encore archivée
+ *  n'apparaissait donc pas. Quand la période affichée va jusqu'à la semaine
+ *  la plus récente, on ajoute à droite ces semaines d'audience « seules »
+ *  (barres vides, courbe d'audience renseignée, libellé « Aud. JJ/MM »). */
+/** v30.272 — Avertit, sous un graphique, quand le « Focus tranches
+ *  musicales » masque des semaines : l'audience globale de la semaine
+ *  existe, mais aucune des tranches musicales configurées n'apparaît dans son
+ *  rapport (cas typique : la grille a changé et les libellés de tranches ne
+ *  sont plus les mêmes, ex. 11h-15h30 devenu 11h-16h). Sans cet avertissement,
+ *  la semaine disparaissait de la courbe sans explication. */
+function graphMusicalGapNote(canvasId, stKey, weeks, useMusical){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const holder = canvas.closest('div') ? canvas.closest('div').parentElement : canvas.parentElement;
+  let note = document.getElementById(canvasId + 'MusicalNote');
+  const gaps = useMusical ? weeks.filter(w => graphAudienceForWeek(stKey, w, 'audienceMoyenne') != null && graphAudienceMusicalForWeek(stKey, w) == null) : [];
+  if(!gaps.length){ if(note) note.remove(); return; }
+  const labels = new Set();
+  gaps.forEach(w => { const rec = graphFindAudienceRecord(stKey, w); (rec && rec.tranches || []).forEach(t => labels.add(t.tranche)); });
+  if(!note){
+    note = document.createElement('div');
+    note.id = canvasId + 'MusicalNote';
+    note.style.cssText = 'font-size:11px;color:var(--orange-text);background:var(--orange-bg);border:1px solid var(--orange-border);border-radius:8px;padding:7px 10px;margin-top:8px;line-height:1.5';
+    holder.appendChild(note);
+  }
+  note.innerHTML = '🎵 ' + gaps.length + ' semaine(s) masquée(s) par le focus tranches musicales (' + gaps.map(w => escHtml(w.weekLabel)).join(', ') + ') : leur rapport ne contient aucune des tranches configurées (' + escHtml(musicalTranches(stKey).map(t => t.tranche).join(', ')) + ')'
+    + (labels.size ? '. Tranches présentes dans ces rapports : ' + escHtml(Array.from(labels).join(', ')) : '. Ces rapports ne contiennent aucun détail par tranche')
+    + '. <a href="#" onclick="openMusicalTranchesModal();return false" style="color:inherit;font-weight:700">⚙️ Ajuster les tranches musicales</a>';
+}
+function graphExtendWithAudienceWeeks(stKey, weeks, barSeries, showAudience){
+  if(!showAudience || !weeks.length) return { weeks, barSeries };
+  const all = graphAvailableWeeks(stKey);
+  const last = all[all.length-1];
+  if(!last || weeks[weeks.length-1] !== last) return { weeks, barSeries };
+  const lastEnd = last.weekEnd || last.weekStart;
+  if(!lastEnd) return { weeks, barSeries };
+  const extra = Object.keys(digitalAudienceHistory[stKey] || {}).sort()
+    .filter(aw => aw > lastEnd && !all.some(w => graphFindAudienceRecord(stKey, w) === digitalAudienceHistory[stKey][aw]))
+    .map(aw => ({ weekLabel: 'Aud. ' + digitalAudienceFmtDate(aw).slice(0,5), weekStart: aw, weekEnd: digitalAudienceHistory[stKey][aw].weekEnd || aw, audOnly: true }));
+  if(!extra.length) return { weeks, barSeries };
+  return {
+    weeks: weeks.concat(extra),
+    barSeries: barSeries.map(b => Object.assign({}, b, { data: (b.data || []).concat(extra.map(() => null)) }))
+  };
+}
 function graphBuildMixedChart(canvasId, weeks, barSeries, showAudience, stKey, yLabel, zoomed, musicalFocus, audienceMetric, showMediametrie, mediametrieMetric, mediametriePeriod){
+  ({ weeks, barSeries } = graphExtendWithAudienceWeeks(stKey, weeks, barSeries, showAudience));
   const labels = weeks.map(w => w.weekLabel);
   const datasets = barSeries.map((s,i) => ({
     type:'bar', label:s.label, data:s.data,
@@ -20000,6 +20048,7 @@ function graphBuildMixedChart(canvasId, weeks, barSeries, showAudience, stKey, y
     y2Scale.beginAtZero = true;
   }
 
+  try{ graphMusicalGapNote(canvasId, stKey, weeks, useMusical); }catch(e){}
   return graphSafeNewChart(canvasId, {
     plugins: [graphSeasonBandsPlugin],
     data: { labels, datasets },
@@ -20180,6 +20229,11 @@ function graphOnExpositionMetricChange(){
 function graphRenderCard(key){
   const stKey = graphUI.station;
   const weeks = graphAvailableWeeks(stKey);
+  // Si la période affichée allait jusqu'à la dernière semaine, elle suit les
+  // semaines archivées ensuite pendant la session (sinon la nouvelle semaine
+  // restait hors du graphique jusqu'au rechargement de FPA).
+  const fK = graphFilters[key], lastLbl = weeks.length ? weeks[weeks.length-1].weekLabel : null;
+  if(fK && lastLbl){ if(fK._lastSeen && fK.to === fK._lastSeen && fK.to !== lastLbl) fK.to = lastLbl; fK._lastSeen = lastLbl; }
   if(key==='genre')      graphRenderGenreCard(stKey, weeks);
   if(key==='decades')    graphRenderDecadesCard(stKey, weeks);
   if(key==='recherche')  graphRenderRechercheCard(stKey, weeks);
@@ -20227,6 +20281,7 @@ function graphRenderDecadesCard(stKey, weeks){
  *  utile ici est justement la proportion globale, pas l'amplitude d'une
  *  variation). */
 function graphBuildStackedChart(canvasId, weeks, barSeries, showAudience, stKey, yLabel, musicalFocus, audienceMetric, showMediametrie, mediametrieMetric, mediametriePeriod){
+  ({ weeks, barSeries } = graphExtendWithAudienceWeeks(stKey, weeks, barSeries, showAudience));
   const labels = weeks.map(w => w.weekLabel);
   const datasets = barSeries.map((s,i) => ({
     type:'bar', label:s.label, data:s.data,
@@ -20261,6 +20316,7 @@ function graphBuildStackedChart(canvasId, weeks, barSeries, showAudience, stKey,
   const y1Scale = { position:'right', display: showAudience, beginAtZero:true, title:{ display:true, text:audienceLabel, font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: metricCfg.isDuration ? (v => digitalAudienceFmtDuration(v)) : (v => graphFmtAxisTick(v)) }, grid:{ drawOnChartArea:false } };
   const y2Scale = { position:'right', display: showMediametrie, beginAtZero:true, title:{ display:true, text: (MARCHE_GRAPH_METRICS[mediametrieMetric]||'') + ' Médiamétrie', font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: mediametrieMetric==='dea' ? (v => marcheFmtMinToHM(v)) : (v => graphFmtAxisTick(v) + '%') }, grid:{ drawOnChartArea:false } };
 
+  try{ graphMusicalGapNote(canvasId, stKey, weeks, useMusical); }catch(e){}
   return graphSafeNewChart(canvasId, {
     plugins: [graphSeasonBandsPlugin],
     data: { labels, datasets },
