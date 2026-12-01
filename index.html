@@ -2281,6 +2281,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <span id="playlistCountBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;white-space:nowrap"></span>
         <button onclick="toggleActiveStation();renderPlaylistPage()" title="Changer de station (Europe 2 / RFM)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔁 <span class="station-name">Europe 2</span></button>
         <button id="playlistLinkModeBtn" onclick="togglePlaylistLinkMode()" title="Lier 2 titres d'une même catégorie en un paquet" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔗 Créer un paquet</button>
+        <button onclick="openPlaylistDraft()" title="Brouillon en miroir pour simuler des changements de catégorie sans toucher à la Playlist (rien n'est enregistré)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--cyan-light);border:1.5px solid var(--cyan-mid);color:var(--navy);cursor:pointer;font-weight:800;white-space:nowrap">📝 Draft</button>
         <button onclick="openPlaylistCategoriesModal()" title="Créer, ordonner, colorer ou supprimer les catégories de la Playlist de cette station" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🏷 Catégories</button>
         <button onclick="toggleArchivePanel()" title="Rechercher et consulter les Playlists archivées sur Drive" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🗄️ Archives</button>
         <button onclick="savePlaylistArchive()" title="Sauvegarder la Playlist de cette semaine sur Drive (archive indépendante des classements)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:#0DA76B;border:1.5px solid #0DA76B;color:#fff;cursor:pointer;font-weight:700;white-space:nowrap">💾 Sauvegarder</button>
@@ -4760,8 +4761,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.282';
-const FPA_BUILD_ISO = '2026-12-01T10:00:00+01:00';
+const FPA_VERSION   = 'v30.283';
+const FPA_BUILD_ISO = '2026-12-01T12:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28857,6 +28858,143 @@ function playlistCategoryOrderFor(st){
   return (c && Array.isArray(c.order)) ? c.order.slice() : (PLAYLIST_CATEGORY_DEFAULTS[st] || []).slice();
 }
 const PLAYLIST_CATEGORY_ORDER = new Proxy({}, { get: (_, st) => typeof st === 'string' ? playlistCategoryOrderFor(st) : undefined });
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PLAYLIST — BROUILLON « DRAFT » (v30.283)
+   ══════════════════════════════════════════════════════════════════════════
+   Fenêtre plein écran en deux colonnes : à gauche le brouillon (catégories
+   modifiables), à droite la Playlist actuelle (lecture seule), en miroir.
+   Colonnes réduites à l'essentiel pour la réunion : Fit Score, passages
+   (diffusions cumulées), Pot Score Ensemble et P1, catégorie. Le brouillon
+   n'est JAMAIS enregistré : il vit uniquement en mémoire et disparaît à la
+   fermeture de la fenêtre (la Playlist n'est pas modifiée). */
+let plDraft = null; // { st, items:[{key,title,artist,cur,draft,fit,diff,pot,potP1}] }
+function openPlaylistDraft(){
+  const st = ACTIVE_STATION;
+  const titles = playlistTitles.filter(t => t.station === st);
+  if(!titles.length){ showToast('Aucun titre dans la Playlist ' + (STATION_LABELS[st] || st), 'err'); return; }
+  let rows360 = [];
+  try{ rows360 = build360Rows(); }catch(e){}
+  const field = st === 'RFM' ? 'rfm' : 'europe2';
+  plDraft = { st, items: titles.map(t => {
+    let m = {}, r360 = null, fit = null, diff = null;
+    try{ m = getPlaylistCallOutMetrics(t.title, t.artist) || {}; }catch(e){}
+    try{ r360 = findRow360Match(rows360, t.title, t.artist); }catch(e){}
+    try{ fit = fpaRefFitValue(t.title, t.artist, r360 && r360.fit != null ? r360.fit : null); }catch(e){}
+    try{ diff = (r360 && r360.cumPlays != null) ? r360.cumPlays : ((getSongDiffusion(t.title, t.artist) || {})[field] ?? null); }catch(e){}
+    const cat = (t.categorie || '').toUpperCase().trim();
+    return { key: t.key, title: t.title, artist: t.artist, cur: cat, draft: cat, fit, diff, pot: m.potTous ?? null, potP1: m.potP1 ?? null };
+  }) };
+  plDraftRender();
+}
+function plDraftCats(){
+  const order = PLAYLIST_CATEGORY_ORDER[plDraft.st] || [];
+  const extra = new Set();
+  plDraft.items.forEach(it => [it.cur, it.draft].forEach(c => { if(c && !order.includes(c)) extra.add(c); }));
+  return order.concat(Array.from(extra).filter(c => c !== 'OUT').sort(), ['OUT']);
+}
+function plDraftSet(key, cat){
+  const it = plDraft.items.find(x => x.key === key);
+  if(it) it.draft = cat;
+  plDraftRender();
+}
+function plDraftReset(){ plDraft.items.forEach(it => { it.draft = it.cur; }); plDraftRender(); }
+function plDraftClose(force){
+  const moves = plDraft ? plDraft.items.filter(it => it.draft !== it.cur).length : 0;
+  if(!force && moves && !confirm('Fermer le brouillon ? Les ' + moves + ' mouvement(s) seront effacés (la Playlist n\'a pas été modifiée).')) return;
+  document.getElementById('playlistDraftModal')?.remove();
+  plDraft = null;
+}
+function plDraftFmt(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d || 0); }
+function plDraftColumn(side){
+  const cats = plDraftCats();
+  const key = side === 'draft' ? 'draft' : 'cur';
+  const groups = cats.map(c => ({ cat: c, items: plDraft.items.filter(it => it[key] === c) }));
+  const none = plDraft.items.filter(it => !it[key]);
+  if(none.length) groups.push({ cat: '', items: none });
+  const avg = (arr, f) => { const v = arr.map(x => x[f]).filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+  return groups.filter(g => g.items.length || (side === 'draft' && g.cat && plDraft.items.some(it => it.cur === g.cat))).map(g => {
+    const col = g.cat ? (PLAYLIST_CAT_COLORS[g.cat] || PLAYLIST_CAT_DEFAULT_COLOR) : [220,226,236];
+    const other = plDraft.items.filter(it => it[side === 'draft' ? 'cur' : 'draft'] === g.cat).length;
+    const delta = g.items.length - other;
+    const deltaHtml = side === 'draft' && delta ? `<span style="font-size:10.5px;font-weight:800;color:${delta > 0 ? 'var(--green-text)' : '#CC2222'}">${delta > 0 ? '+' : ''}${delta}</span>` : '';
+    const rows = g.items.sort((a,b) => (b.fit ?? -1) - (a.fit ?? -1)).map(it => {
+      const moved = it.draft !== it.cur;
+      const fitCol = (typeof fpaScoreColor === 'function' && it.fit != null && fpaScoreColor('fit', it.fit)) || 'var(--navy)';
+      const catCell = side === 'draft'
+        ? `<select onchange="plDraftSet('${jsAttrEscape(it.key)}', this.value)" style="font-size:11px;font-weight:800;padding:3px 4px;border-radius:6px;width:100%;${moved ? 'border-color:var(--cyan);background:var(--cyan-light)' : ''}">${cats.concat(['']).map(c => `<option value="${escHtml(c)}" ${c === it.draft ? 'selected' : ''}>${c ? escHtml(c) : '—'}</option>`).join('')}</select>`
+        : `<span style="font-size:11px;font-weight:800">${escHtml(it.cur || '—')}</span>${moved ? `<div style="font-size:9.5px;font-weight:800;color:var(--cyan)" title="Catégorie dans le brouillon">→ ${escHtml(it.draft || '—')}</div>` : ''}`;
+      return `<div class="pld-row${moved ? ' moved' : ''}">
+        <div style="min-width:0"><div class="pld-t">${escHtml(titleCaseDisplay(it.title))}</div><div class="pld-a">${escHtml(titleCaseDisplay(it.artist))}${moved && side === 'draft' ? ` <b style="color:var(--cyan)">· ${escHtml(it.cur || '—')} → ${escHtml(it.draft || '—')}</b>` : ''}</div></div>
+        <div class="pld-n" style="color:${fitCol};font-weight:800">${plDraftFmt(it.fit)}</div>
+        <div class="pld-n">${plDraftFmt(it.diff)}</div>
+        <div class="pld-n">${plDraftFmt(it.pot)}</div>
+        <div class="pld-n">${plDraftFmt(it.potP1)}</div>
+        <div>${catCell}</div>
+      </div>`;
+    }).join('');
+    return `<div class="pld-grp">
+      <div class="pld-gh"><span class="pld-badge" style="background:rgb(${col.join(',')})">${escHtml(g.cat || 'Sans catégorie')}</span>
+        <span>${g.items.length} titre${g.items.length > 1 ? 's' : ''}</span>${deltaHtml}
+        <span class="pld-avg">Fit moy. ${plDraftFmt(avg(g.items,'fit'))} · Pot moy. ${plDraftFmt(avg(g.items,'pot'))}</span></div>
+      ${rows || '<div class="pld-empty">Plus aucun titre dans cette catégorie</div>'}
+    </div>`;
+  }).join('');
+}
+function plDraftRender(){
+  if(!plDraft) return;
+  const scrollL = document.getElementById('pldLeft')?.scrollTop || 0, scrollR = document.getElementById('pldRight')?.scrollTop || 0;
+  document.getElementById('playlistDraftModal')?.remove();
+  const moves = plDraft.items.filter(it => it.draft !== it.cur);
+  const head = `<div class="pld-colhead"><span>Titre</span><span>Fit</span><span>Passages</span><span>Pot Ens.</span><span>Pot P1</span><span>Catégorie</span></div>`;
+  const ov = document.createElement('div');
+  ov.id = 'playlistDraftModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.45);z-index:1150;display:flex;align-items:center;justify-content:center;padding:14px';
+  ov.innerHTML = `
+    <div style="background:var(--white);border-radius:16px;width:min(1500px,100%);height:94vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 20px">
+        <div>
+          <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:var(--navy)">📝 Draft Playlist · ${escHtml(STATION_LABELS[plDraft.st] || plDraft.st)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Brouillon pour préparer la réunion : changez les catégories à gauche, la Playlist actuelle reste à droite. Rien n'est enregistré, tout s'efface à la fermeture.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="btn-ghost" style="font-size:11.5px;padding:7px 12px" onclick="plDraftReset()" ${moves.length ? '' : 'disabled'}>↺ Tout annuler</button>
+          <button type="button" onclick="plDraftClose()" style="background:var(--bg);border:none;border-radius:8px;width:34px;height:34px;cursor:pointer;color:var(--text2)">✕</button>
+        </div>
+      </div>
+      <div style="padding:0 20px 8px;font-size:11.5px;color:var(--text2)">${moves.length
+        ? '<b style="color:var(--navy)">' + moves.length + ' mouvement' + (moves.length > 1 ? 's' : '') + ' :</b> ' + moves.map(it => escHtml(titleCaseDisplay(it.title)) + ' <b style="color:var(--cyan)">' + escHtml(it.cur || '—') + ' → ' + escHtml(it.draft || '—') + '</b>').join(' · ')
+        : '<span style="color:var(--muted)">Aucun mouvement pour l’instant.</span>'}</div>
+      <div class="pld-cols">
+        <div class="pld-col" id="pldLeft"><div class="pld-side"><span>✏️ Brouillon</span><span style="font-size:10.5px;color:var(--muted);font-weight:600">${plDraft.items.length} titres</span></div>${head}${plDraftColumn('draft')}</div>
+        <div class="pld-col" id="pldRight"><div class="pld-side"><span>🎵 Playlist actuelle</span><span style="font-size:10.5px;color:var(--muted);font-weight:600">lecture seule</span></div>${head}${plDraftColumn('cur')}</div>
+      </div>
+      <style>
+        #playlistDraftModal .pld-cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:0}
+        #playlistDraftModal .pld-col{overflow:auto;padding:0 16px 16px}
+        #playlistDraftModal .pld-col+.pld-col{border-left:2px solid var(--border);background:#FAFBFD}
+        #playlistDraftModal .pld-colhead,#playlistDraftModal .pld-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 64px 58px 52px 78px;gap:8px;align-items:center}
+        #playlistDraftModal .pld-colhead{position:sticky;top:0;z-index:2;background:inherit;padding:10px 8px 6px;font-size:9px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1.5px solid var(--border)}
+        #playlistDraftModal .pld-col+.pld-col .pld-colhead{background:#FAFBFD}
+        #playlistDraftModal .pld-colhead span:not(:first-child){text-align:center}
+        #playlistDraftModal .pld-row{padding:5px 8px;border-bottom:1px solid var(--border);border-radius:6px}
+        #playlistDraftModal .pld-row.moved{background:var(--cyan-light);box-shadow:inset 3px 0 0 var(--cyan)}
+        #playlistDraftModal .pld-t{font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #playlistDraftModal .pld-a{font-size:10.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #playlistDraftModal .pld-n{font-size:12px;text-align:center;font-variant-numeric:tabular-nums;color:var(--text)}
+        #playlistDraftModal .pld-grp{margin-top:14px}
+        #playlistDraftModal .pld-gh{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px}
+        #playlistDraftModal .pld-badge{font-size:13px;font-weight:800;color:#1e2838;border-radius:7px;padding:3px 12px}
+        #playlistDraftModal .pld-avg{margin-left:auto;font-size:10.5px;font-weight:600;color:var(--muted)}
+        #playlistDraftModal .pld-empty{font-size:11px;color:var(--muted);font-style:italic;padding:6px 8px}
+        #playlistDraftModal .pld-side{font-size:12px;font-weight:800;color:var(--navy);padding:12px 8px 0;display:flex;justify-content:space-between;align-items:center}
+      </style>
+    </div>`;
+  document.body.appendChild(ov);
+  document.getElementById('pldLeft').scrollTop = scrollL;
+  document.getElementById('pldRight').scrollTop = scrollR;
+}
 
 let plCatDraft = null;
 function playlistCatSave(st, order, colors){
