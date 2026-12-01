@@ -4758,8 +4758,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.277';
-const FPA_BUILD_ISO = '2026-11-30T15:00:00+01:00';
+const FPA_VERSION   = 'v30.278';
+const FPA_BUILD_ISO = '2026-11-30T16:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -45461,7 +45461,7 @@ function renderDriveSyncPanel() {
           </div>
           <div id="driveSyncCustomDateHint" style="font-size:9.5px;font-weight:700;color:var(--muted)">→ Semaine en cours</div>
           <div style="font-size:9px;color:var(--muted);line-height:1.4;max-width:220px">Vide = aujourd'hui. Renseignez une date passée pour reconstituer l'historique (Airplay/Shazam/Spotify seulement — Deezer, Apple Music, Billboard et Futurs Hits ne sont jamais disponibles rétroactivement).</div>
-          <div style="border-top:1px dashed var(--border);margin:4px 0;padding-top:8px">
+          <div style="display:none;border-top:1px dashed var(--border);margin:4px 0;padding-top:8px"><!-- v30.278 : masqué du panneau Drive (toujours accessible via le menu d'import) -->
             <label style="font-size:10.5px;font-weight:700;color:var(--navy);cursor:pointer;display:flex;align-items:center;gap:6px;background:var(--cyan-light);border:1.5px solid var(--cyan-mid);border-radius:7px;padding:6px 10px">
               📦📦 Archiver plusieurs Spotify
               <input type="file" accept=".csv" multiple style="display:none" onchange="(async()=>{
@@ -45475,7 +45475,7 @@ function renderDriveSyncPanel() {
             </label>
             <div style="font-size:9px;color:var(--muted);line-height:1.4;margin-top:4px;max-width:220px">Sélectionnez plusieurs fichiers Spotify (CSV) d'un coup — chacun est daté et classé automatiquement dans sa propre semaine, en se fusionnant avec Airplay/Shazam déjà archivés le cas échéant.</div>
           </div>
-          <div style="border-top:1px dashed var(--border);margin:4px 0;padding-top:8px">
+          <div style="display:none;border-top:1px dashed var(--border);margin:4px 0;padding-top:8px"><!-- v30.278 : masqué du panneau Drive (toujours accessible via le menu d'import) -->
             <label style="font-size:10.5px;font-weight:700;color:var(--navy);cursor:pointer;display:flex;align-items:center;gap:6px;background:var(--cyan-light);border:1.5px solid var(--cyan-mid);border-radius:7px;padding:6px 10px">
               📦📦 Archiver plusieurs Airplay
               <input type="file" accept=".xlsx,.xls" multiple style="display:none" onchange="(async()=>{
@@ -45495,41 +45495,7 @@ function renderDriveSyncPanel() {
           </button>
         </div>
       </div>
-      <!-- Migration vers un autre poste -->
-      <div style="padding:14px 18px;background:var(--white);border-bottom:1.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-        <div>
-          <div style="font-size:11px;font-weight:800;color:var(--navy)">💾 Migration vers un autre poste</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px;max-width:420px;line-height:1.5">Exporte en un fichier tout ce qui est propre à ce navigateur : URLs des backends, Comité/Playlist/Veille, Playlists Spotify clés, sound codes, Habs(R), Song Attributs (dates d'entrée, label, genre, décennie), historique des vagues et des quotas, <strong>apprentissage Prédiction</strong> (feedback, statuts artiste, paramètres). Ne couvre pas le Drive Sync lui-même (déjà côté serveur, indépendant du poste).</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-shrink:0">
-          <button onclick="exportFpaSettingsOpen()" style="font-size:11px;padding:7px 14px;border-radius:7px;background:var(--navy);color:#fff;border:none;cursor:pointer;font-weight:700">⬇ Tout exporter</button>
-          <label style="font-size:11px;padding:7px 14px;border-radius:7px;background:var(--white);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700">
-            ⬆ Tout importer
-            <input type="file" accept=".json,.gz,application/json,application/gzip" style="display:none" onchange="importFpaSettingsJSON(this)">
-          </label>
-        </div>
-      </div>
-      <!-- Sauvegarde Drive de l'apprentissage Prédiction — contrairement au
-           reste (Comité/Playlist/classements), le feedback appris n'était
-           couvert que par l'export manuel ci-dessus, jamais par une vraie
-           sauvegarde côté serveur. Ce bloc comble ce manque. -->
-      <div style="padding:14px 18px;background:var(--white);border-bottom:1.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-        <div>
-          <div style="font-size:11px;font-weight:800;color:var(--navy)">🧠 Apprentissage Prédiction (feedback, statuts artiste, paramètres)</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px;max-width:420px;line-height:1.5">
-            Contrairement aux classements ci-dessus, cette donnée n'est <strong>pas sauvegardée automatiquement</strong> — pensez à cliquer « Sauvegarder » après une session de retours terrain pour ne rien perdre en cas de vidage du navigateur. Fichier de sauvegarde <strong>indépendant</strong> des classements, taille bornée à 150 Ko (garde-fou explicite) — n'inclut volontairement <strong>pas</strong> l'historique de classement par titre en Veille (juste titre/artiste/station), qui se reconstitue de toute façon à la prochaine vérification.
-            ${(() => {
-              let last = null;
-              try{ last = localStorage.getItem('fpa_pred_feedback_last_backup'); }catch(e){}
-              return last ? `<br>Dernière sauvegarde : <strong>${new Date(last).toLocaleString('fr-FR')}</strong>` : '<br><em>Jamais sauvegardé sur Drive.</em>';
-            })()}
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-shrink:0">
-          <button id="predFeedbackBackupBtn" onclick="predFeedbackPushToDrive()" style="font-size:11px;padding:7px 14px;border-radius:7px;background:var(--cyan);color:var(--navy);border:none;cursor:pointer;font-weight:700">☁️ Sauvegarder maintenant</button>
-          <button onclick="predFeedbackRestoreFromDrive()" style="font-size:11px;padding:7px 14px;border-radius:7px;background:var(--white);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700">⬇ Restaurer depuis Drive</button>
-        </div>
-      </div>
+      <!-- v30.278 : « Migration vers un autre poste » et « Apprentissage Prédiction » retirés du panneau Drive — couverts par la synchronisation automatique (bloc ci-dessous) -->
       <!-- Historique détaillé -->
       <div>
         ${histRows || '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">Aucune semaine enregistrée</div>'}
