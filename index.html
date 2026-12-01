@@ -2280,6 +2280,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <span id="playlistCountBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;white-space:nowrap"></span>
         <button onclick="toggleActiveStation();renderPlaylistPage()" title="Changer de station (Europe 2 / RFM)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔁 <span class="station-name">Europe 2</span></button>
         <button id="playlistLinkModeBtn" onclick="togglePlaylistLinkMode()" title="Lier 2 titres d'une même catégorie en un paquet" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔗 Créer un paquet</button>
+        <button onclick="openPlaylistCategoriesModal()" title="Créer, ordonner, colorer ou supprimer les catégories de la Playlist de cette station" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🏷 Catégories</button>
         <button onclick="toggleArchivePanel()" title="Rechercher et consulter les Playlists archivées sur Drive" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🗄️ Archives</button>
         <button onclick="savePlaylistArchive()" title="Sauvegarder la Playlist de cette semaine sur Drive (archive indépendante des classements)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:#0DA76B;border:1.5px solid #0DA76B;color:#fff;cursor:pointer;font-weight:700;white-space:nowrap">💾 Sauvegarder</button>
         <button onclick="exportPlaylistPDF()" title="Exporter la playlist de la station en cours en PDF" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--navy);border:1.5px solid var(--navy);color:#fff;cursor:pointer;font-weight:700;white-space:nowrap">📄 PDF</button>
@@ -4758,8 +4759,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.278';
-const FPA_BUILD_ISO = '2026-11-30T16:00:00+01:00';
+const FPA_VERSION   = 'v30.280';
+const FPA_BUILD_ISO = '2026-11-30T17:30:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28837,10 +28838,131 @@ async function renderComitePage(){
 
 // Ordre de rotation des catégories, par station — définit à la fois le tri
 // d'affichage et l'ordre des groupes dans l'export PDF.
-const PLAYLIST_CATEGORY_ORDER = {
+// v30.279 — catégories PERSONNALISABLES par station (bouton « 🏷 Catégories »
+// de la page Playlist) : ordre, ajout, suppression, couleur. Les valeurs
+// ci-dessous restent les réglages par défaut. PLAYLIST_CATEGORY_ORDER et
+// PLAYLIST_CAT_COLORS lisent désormais le réglage enregistré (même usage
+// partout : PLAYLIST_CATEGORY_ORDER[station], PLAYLIST_CAT_COLORS[code]).
+const PLAYLIST_CATEGORY_DEFAULTS = {
   EUROPE2: ['P1', 'A1', 'H1', 'B1', 'C1', 'H2'],
   RFM: ['P1', 'N1', 'H1']
 };
+const PLAYLIST_CATEGORIES_KEY = 'fpa_playlist_categories_v1';
+function playlistCatConfig(){
+  try{ return JSON.parse(localStorage.getItem(PLAYLIST_CATEGORIES_KEY) || '{}') || {}; }catch(e){ return {}; }
+}
+function playlistCategoryOrderFor(st){
+  const c = playlistCatConfig()[st];
+  return (c && Array.isArray(c.order)) ? c.order.slice() : (PLAYLIST_CATEGORY_DEFAULTS[st] || []).slice();
+}
+const PLAYLIST_CATEGORY_ORDER = new Proxy({}, { get: (_, st) => typeof st === 'string' ? playlistCategoryOrderFor(st) : undefined });
+
+let plCatDraft = null;
+function playlistCatSave(st, order, colors){
+  const cfg = playlistCatConfig();
+  cfg[st] = { order, colors };
+  try{ localStorage.setItem(PLAYLIST_CATEGORIES_KEY, JSON.stringify(cfg)); }catch(e){}
+}
+function playlistCatAddFromGroup(cat){
+  const st = ACTIVE_STATION, cfg = playlistCatConfig()[st] || {};
+  const order = playlistCategoryOrderFor(st);
+  if(!order.includes(cat)) order.push(cat);
+  playlistCatSave(st, order, cfg.colors || {});
+  showToast('Catégorie « ' + cat + ' » ajoutée à la liste ' + (STATION_LABELS[st] || st) + ' — ordre et couleur réglables dans 🏷 Catégories', 'success');
+  renderPlaylistPage(); try{ playlistManualCatFill(); }catch(e){}
+}
+const rgbToHex = a => '#' + (a || PLAYLIST_CAT_DEFAULT_COLOR).map(x => x.toString(16).padStart(2,'0')).join('');
+const hexToRgb = h => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || ''); return m ? [parseInt(m[1],16), parseInt(m[2],16), parseInt(m[3],16)] : null; };
+function openPlaylistCategoriesModal(){
+  const st = ACTIVE_STATION, cfg = playlistCatConfig()[st] || {};
+  plCatDraft = { st, order: playlistCategoryOrderFor(st), colors: Object.assign({}, cfg.colors || {}), excluded: (playlistExportExcludedCats[st] || []).slice() };
+  plCatRenderModal();
+}
+function plCatRenderModal(){
+  document.getElementById('playlistCatModal')?.remove();
+  const d = plCatDraft;
+  const used = {};
+  playlistTitles.filter(t => t.station === d.st).forEach(t => { const c = (t.categorie || '').toUpperCase().trim(); if(c) used[c] = (used[c] || 0) + 1; });
+  const unknown = Object.keys(used).filter(c => !d.order.includes(c) && c !== 'OUT');
+  const color = c => d.colors[c] || PLAYLIST_CAT_COLORS_DEFAULT[c] || PLAYLIST_CAT_DEFAULT_COLOR;
+  const ov = document.createElement('div');
+  ov.id = 'playlistCatModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.45);z-index:1200;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
+  const expChk = c => `<label title="Faire apparaître cette catégorie dans les fichiers PDF / Excel exportés" style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2);cursor:pointer"><input type="checkbox" ${d.excluded.includes(c) ? '' : 'checked'} onchange="plCatToggleExport('${jsAttrEscape(c)}', this.checked)" style="width:15px;height:15px"> Export</label>`;
+  const rows = d.order.map((c, i) => `
+    <div style="display:grid;grid-template-columns:30px 1fr 60px 72px 80px 34px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;flex-direction:column;gap:1px">
+        <button type="button" ${i === 0 ? 'disabled' : ''} onclick="plCatMove(${i},-1)" style="font-size:9px;padding:0 4px;border:1px solid var(--border);border-radius:4px;background:var(--white);cursor:pointer">▲</button>
+        <button type="button" ${i === d.order.length-1 ? 'disabled' : ''} onclick="plCatMove(${i},1)" style="font-size:9px;padding:0 4px;border:1px solid var(--border);border-radius:4px;background:var(--white);cursor:pointer">▼</button>
+      </div>
+      <span style="font-size:13px;font-weight:800;color:#1e2838;background:rgb(${color(c).join(',')});border-radius:7px;padding:4px 12px;justify-self:start">${escHtml(c)}</span>
+      <input type="color" value="${rgbToHex(color(c))}" onchange="plCatDraft.colors['${jsAttrEscape(c)}']=hexToRgb(this.value);plCatRenderModal()" title="Couleur (écran, PDF et Excel)" style="width:44px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;cursor:pointer">
+      ${expChk(c)}
+      <span style="font-size:11px;color:var(--muted)">${used[c] ? used[c] + ' titre' + (used[c] > 1 ? 's' : '') : 'aucun titre'}</span>
+      <button type="button" onclick="plCatRemove(${i})" title="Retirer de la liste${used[c] ? ' (ses titres passeront dans un groupe à part, rien n\'est perdu)' : ''}" style="background:var(--bg);border:none;border-radius:7px;width:30px;height:28px;cursor:pointer;color:var(--text2)">✕</button>
+    </div>`).join('');
+  ov.innerHTML = `
+    <div style="background:var(--white);border-radius:16px;width:min(520px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px">
+        <div>
+          <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">🏷 Catégories de la Playlist · ${escHtml(STATION_LABELS[d.st] || d.st)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">L'ordre fixe l'ordre des groupes à l'écran et dans les exports PDF / Excel. « OUT » reste une catégorie spéciale (titres sortants).</div>
+        </div>
+        <button type="button" onclick="document.getElementById('playlistCatModal').remove()" style="background:var(--bg);border:none;border-radius:8px;width:32px;height:32px;cursor:pointer;color:var(--text2)">✕</button>
+      </div>
+      <div style="padding:0 20px;overflow:auto">
+        ${rows || '<p style="font-size:12.5px;color:var(--text2);padding:8px 0">Aucune catégorie.</p>'}
+        <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin:12px 0 2px">Listes complémentaires des exports</div>
+        ${[['ENTRÉES','Entrées','titres dont l\'ancienne catégorie est NEW', [22,163,74], playlistTitles.filter(t => t.station === d.st && String(t.ancienneCategorie || '').toUpperCase().trim() === 'NEW' && String(t.categorie || '').toUpperCase().trim() !== 'OUT').length],
+           ['OUT','Sorties','titres en catégorie OUT', [220,38,38], used.OUT || 0]].map(([k, l, hint, col, n]) => `
+        <div style="display:grid;grid-template-columns:30px 1fr 60px 72px 80px 34px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
+          <span></span><span style="font-size:12.5px;font-weight:800;color:#fff;background:rgb(${col.join(',')});border-radius:7px;padding:4px 12px;justify-self:start" title="${hint}">${l}</span>
+          <span></span>${expChk(k)}<span style="font-size:11px;color:var(--muted)">${n ? n + ' titre' + (n > 1 ? 's' : '') : 'aucun titre'}</span><span></span>
+        </div>`).join('')}
+        <p style="font-size:11px;color:var(--muted);line-height:1.5;margin:8px 0 0">Décocher « Export » retire la catégorie des fichiers PDF et Excel sans la retirer de la Playlist affichée (même effet qu'un clic sur le badge de la catégorie). Les titres sans catégorie (« Non classé ») ne sont jamais exportés.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin:14px 0 6px">
+          <input id="plCatNewCode" type="text" maxlength="12" placeholder="Nouvelle catégorie (ex. R2)" style="flex:1;font-size:12.5px;padding:7px 10px;text-transform:uppercase" onkeydown="if(event.key==='Enter')plCatAdd()">
+          <button type="button" class="btn-ghost" style="font-size:12px;padding:7px 14px" onclick="plCatAdd()">＋ Ajouter</button>
+        </div>
+        ${unknown.length ? `<p style="font-size:11px;color:var(--orange-text);line-height:1.5;margin:6px 0">Catégories déjà saisies sur des titres mais absentes de la liste : ${unknown.map(c => `<a href="#" onclick="plCatDraft.order.push('${jsAttrEscape(c)}');plCatRenderModal();return false" style="color:inherit;font-weight:800">${escHtml(c)} ＋</a>`).join(' · ')}</p>` : ''}
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:14px 20px">
+        <button type="button" class="btn-ghost" style="font-size:12px;padding:8px 14px" onclick="plCatDraft.order=(PLAYLIST_CATEGORY_DEFAULTS[plCatDraft.st]||[]).slice();plCatDraft.colors={};plCatRenderModal()">Rétablir par défaut</button>
+        <button type="button" class="btn-primary" style="font-size:12px;padding:8px 14px" onclick="plCatApply()">Enregistrer</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+function plCatToggleExport(c, on){
+  const ex = plCatDraft.excluded;
+  const i = ex.indexOf(c);
+  if(on && i >= 0) ex.splice(i, 1);
+  if(!on && i < 0) ex.push(c);
+}
+function plCatMove(i, dir){ const o = plCatDraft.order, j = i + dir; if(j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; plCatRenderModal(); }
+function plCatRemove(i){ plCatDraft.order.splice(i, 1); plCatRenderModal(); }
+function plCatAdd(){
+  const el = document.getElementById('plCatNewCode');
+  const c = (el && el.value || '').toUpperCase().trim().replace(/\s+/g, ' ');
+  if(!c) return;
+  if(c === 'OUT' || c === 'NON CLASSÉ'){ showToast('« ' + c + ' » est réservé', 'err'); return; }
+  if(plCatDraft.order.includes(c)){ showToast('« ' + c + ' » existe déjà', 'err'); return; }
+  plCatDraft.order.push(c);
+  plCatRenderModal();
+  setTimeout(() => document.getElementById('plCatNewCode')?.focus(), 30);
+}
+function plCatApply(){
+  const d = plCatDraft;
+  const colors = {};
+  d.order.forEach(c => { if(d.colors[c]) colors[c] = d.colors[c]; });
+  playlistCatSave(d.st, d.order, colors);
+  playlistExportExcludedCats[d.st] = d.excluded.slice();
+  playlistExportExcludedSaveToStorage();
+  document.getElementById('playlistCatModal')?.remove();
+  showToast('Catégories ' + (STATION_LABELS[d.st] || d.st) + ' enregistrées : ' + d.order.join(' · ') + (d.excluded.length ? ' — hors export : ' + d.excluded.join(', ') : ''), 'success');
+  renderPlaylistPage(); try{ playlistManualCatFill(); }catch(e){}
+}
 
 /** Regroupe une liste de titres Playlist par catégorie, dans l'ordre de
  *  rotation de la station active. Les titres dont la catégorie est vide ou
@@ -28849,13 +28971,16 @@ const PLAYLIST_CATEGORY_ORDER = {
 function playlistCategoryGroups(titles){
   const order = PLAYLIST_CATEGORY_ORDER[ACTIVE_STATION] || [];
   const groups = order.map(cat => ({ cat, items: [] }));
+  const extra = {};   // v30.279 : catégorie saisie mais pas encore dans la liste → son propre groupe
   const other = { cat: 'Non classé', items: [] };
   titles.forEach(t => {
     const cat = (t.categorie || '').toUpperCase().trim();
     const g = groups.find(g => g.cat === cat);
-    if(g) g.items.push(t); else other.items.push(t);
+    if(g) g.items.push(t);
+    else if(cat && cat !== 'NON CLASSÉ' && cat !== 'OUT'){ (extra[cat] = extra[cat] || { cat, items: [], unknown: true }).items.push(t); }
+    else other.items.push(t);
   });
-  const result = groups.filter(g => g.items.length > 0);
+  const result = groups.filter(g => g.items.length > 0).concat(Object.values(extra).sort((a,b) => a.cat.localeCompare(b.cat)));
   if(other.items.length) result.push(other);
   return result;
 }
@@ -29962,6 +30087,7 @@ async function renderPlaylistPage(){
           style="font-size:15px;font-weight:800;color:#1e2838;background:${catBg};border-radius:8px;padding:5px 16px;letter-spacing:.02em;${catClickable?'cursor:pointer;':''}${excluded?'opacity:.45;text-decoration:line-through':''}">${escHtml(group.cat)}</div>
         ${playlistCatCountHtml(group.cat, group.items, catClickable)}
         ${excludedBadge}
+        ${group.unknown ? `<button type="button" onclick="playlistCatAddFromGroup('${jsAttrEscape(group.cat)}')" title="Cette catégorie n'est pas encore dans la liste des catégories de la station : l'ajouter pour fixer sa place et sa couleur" style="font-size:10px;font-weight:700;color:var(--navy);background:var(--cyan-light);border:1.5px solid var(--cyan-mid);border-radius:20px;padding:3px 10px;cursor:pointer;white-space:nowrap">＋ Ajouter aux catégories</button>` : ''}
         <div style="flex:1;height:1px;background:var(--border)"></div>
       </div>
       ${plCatAvgStripHtml(catAvgs)}
@@ -30003,7 +30129,7 @@ async function renderPlaylistPage(){
 // Couleurs de fond par catégorie (mêmes teintes que le modèle fourni). Une
 // catégorie non reconnue par PLAYLIST_CATEGORY_ORDER (ou non renseignée)
 // retombe sur un gris neutre plutôt que d'échouer.
-const PLAYLIST_CAT_COLORS = {
+const PLAYLIST_CAT_COLORS_DEFAULT = {
   P1: [175, 216, 148],
   A1: [216, 191, 250],
   H1: [247, 200, 150],
@@ -30012,6 +30138,12 @@ const PLAYLIST_CAT_COLORS = {
   H2: [230, 206, 245],
   N1: [172, 221, 230]
 };
+// Couleur personnalisée de la station active d'abord, puis teinte par défaut
+const PLAYLIST_CAT_COLORS = new Proxy({}, { get: (_, cat) => {
+  if(typeof cat !== 'string') return undefined;
+  const c = playlistCatConfig()[ACTIVE_STATION];
+  return (c && c.colors && c.colors[cat]) || PLAYLIST_CAT_COLORS_DEFAULT[cat];
+} });
 const PLAYLIST_CAT_DEFAULT_COLOR = [225, 230, 238];
 
 /** Semaine de diffusion courante (vendredi→jeudi, ancrage Yacast — voir
@@ -30145,8 +30277,9 @@ function playlistExportExtraGroups(stationTitles){
   const order = PLAYLIST_CATEGORY_ORDER[ACTIVE_STATION] || [];
   entries.sort((a, b) => (order.indexOf(up(a.categorie)) + 1 || 99) - (order.indexOf(up(b.categorie)) + 1 || 99));
   const out = [];
-  if(entries.length) out.push({ cat:'ENTRÉES', title:'Entrées', color:[22, 163, 74], items: entries });
-  if(outs.length) out.push({ cat:'SORTIES', title:'Sorties', color:[220, 38, 38], items: outs });
+  // v30.280 : listes réglables dans 🏷 Catégories (case « Export »)
+  if(entries.length && !isPlaylistCatExcludedFromExport('ENTRÉES')) out.push({ cat:'ENTRÉES', title:'Entrées', color:[22, 163, 74], items: entries });
+  if(outs.length && !isPlaylistCatExcludedFromExport('OUT')) out.push({ cat:'SORTIES', title:'Sorties', color:[220, 38, 38], items: outs });
   return out;
 }
 async function exportPlaylistPDF(){
@@ -53305,7 +53438,7 @@ const FPA_SYNC_LIST_KEYS = {
   'fpa_key_playlists':   { id: p => p.id || p.url || p.name }
 };
 const FPA_SYNC_SETTING_KEYS = [
-  'fpa_anchor_periods_v1', 'fpa_corr_manual_map_v1', 'fpa_playlist_validity_v1', 'fpa_playlist_export_excluded_cats_v1',
+  'fpa_anchor_periods_v1', 'fpa_corr_manual_map_v1', 'fpa_playlist_categories_v1', 'fpa_playlist_validity_v1', 'fpa_playlist_export_excluded_cats_v1',
   'fpa_label_major_map_v1', 'fpa_label_groups_v1', 'fpa_group_major_map_v1', 'fpa_label_group_map_v1',
   'fpa_thresholds_v1', 'fpa_score_colors_v1', 'fpa_health_thresholds_v1', 'fpa_daily_check_rules_v1',
   'fpa_radio_delay_cfg_v1', 'fpa_radio_delay_off_v1', 'fpa_genius_lang_override_v1', 'fpa_ref_target_v1'
