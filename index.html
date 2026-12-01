@@ -937,10 +937,6 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Tout exporter
           </button>
-          <button onclick="clearAllHistory()" style="background:transparent;border:1.5px solid var(--border);border-radius:7px;padding:5px 11px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer"
-            onmouseenter="this.style.borderColor='#CC2222';this.style.color='#CC2222'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
-            ✕ Tout effacer
-          </button>
         </div>
       </div>
       <div id="histVagueList" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -2294,7 +2290,6 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
           <input type="file" accept=".xlsx,.xls" style="display:none" onchange="handlePlaylistAttributesImport(this)">
         </label>
         <button id="playlistAlignAllBtn" onclick="alignAllPlaylistTitles()" title="Remplace l'artiste et le titre de chaque ligne marquée ⇄ par l'orthographe exacte trouvée dans FPA (Programmation, Airplay, Call Out, classements)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:#FFF4E0;border:1.5px solid #F2C77B;color:#B05E00;cursor:pointer;font-weight:700;white-space:nowrap">🔗 Tout aligner</button>
-        <button onclick="clearPlaylist()" title="Vider la Playlist de la station en cours" style="font-size:11px;padding:6px 12px;border-radius:7px;background:#FFEAEA;border:1.5px solid #F5B8B8;color:#CC2222;cursor:pointer;font-weight:700;white-space:nowrap">Tout retirer</button>
       </div>
     </div>
 
@@ -4761,8 +4756,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.283';
-const FPA_BUILD_ISO = '2026-12-01T12:00:00+01:00';
+const FPA_VERSION   = 'v30.284';
+const FPA_BUILD_ISO = '2026-12-01T13:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
