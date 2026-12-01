@@ -2277,7 +2277,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <span id="playlistCountBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;white-space:nowrap"></span>
         <button onclick="toggleActiveStation();renderPlaylistPage()" title="Changer de station (Europe 2 / RFM)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔁 <span class="station-name">Europe 2</span></button>
         <button id="playlistLinkModeBtn" onclick="togglePlaylistLinkMode()" title="Lier 2 titres d'une même catégorie en un paquet" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🔗 Créer un paquet</button>
-        <button onclick="openPlaylistDraft()" title="Brouillon en miroir pour simuler des changements de catégorie sans toucher à la Playlist (rien n'est enregistré)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--cyan-light);border:1.5px solid var(--cyan-mid);color:var(--navy);cursor:pointer;font-weight:800;white-space:nowrap">📝 Draft</button>
+        <button id="playlistDraftBtn" onclick="openPlaylistDraft()" title="Brouillon en miroir pour simuler des changements de catégorie sans toucher à la Playlist (rien n'est enregistré)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--cyan-light);border:1.5px solid var(--cyan-mid);color:var(--navy);cursor:pointer;font-weight:800;white-space:nowrap">📝 Draft</button>
         <button onclick="openPlaylistCategoriesModal()" title="Créer, ordonner, colorer ou supprimer les catégories de la Playlist de cette station" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🏷 Catégories</button>
         <button onclick="toggleArchivePanel()" title="Rechercher et consulter les Playlists archivées sur Drive" style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--bg);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700;white-space:nowrap">🗄️ Archives</button>
         <button onclick="savePlaylistArchive()" title="Sauvegarder la Playlist de cette semaine sur Drive (archive indépendante des classements)" style="font-size:11px;padding:6px 12px;border-radius:7px;background:#0DA76B;border:1.5px solid #0DA76B;color:#fff;cursor:pointer;font-weight:700;white-space:nowrap">💾 Sauvegarder</button>
@@ -4756,8 +4756,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.284';
-const FPA_BUILD_ISO = '2026-12-01T13:00:00+01:00';
+const FPA_VERSION   = 'v30.285';
+const FPA_BUILD_ISO = '2026-12-01T14:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28858,6 +28858,7 @@ const PLAYLIST_CATEGORY_ORDER = new Proxy({}, { get: (_, st) => typeof st === 's
 /* ══════════════════════════════════════════════════════════════════════════
    PLAYLIST — BROUILLON « DRAFT » (v30.283)
    ══════════════════════════════════════════════════════════════════════════
+   (v30.285 : brouillon désormais conservé sur ce poste — voir plDraftPersist)
    Fenêtre plein écran en deux colonnes : à gauche le brouillon (catégories
    modifiables), à droite la Playlist actuelle (lecture seule), en miroir.
    Colonnes réduites à l'essentiel pour la réunion : Fit Score, passages
@@ -28865,6 +28866,32 @@ const PLAYLIST_CATEGORY_ORDER = new Proxy({}, { get: (_, st) => typeof st === 's
    n'est JAMAIS enregistré : il vit uniquement en mémoire et disparaît à la
    fermeture de la fenêtre (la Playlist n'est pas modifiée). */
 let plDraft = null; // { st, items:[{key,title,artist,cur,draft,fit,diff,pot,potP1}] }
+// v30.285 — Brouillon conservé SUR CE POSTE uniquement (jamais synchronisé
+// avec Drive ni appliqué à la Playlist) : enregistré automatiquement à chaque
+// mouvement, retrouvé à la réouverture, effaçable. Seuls les mouvements sont
+// stockés (clé du titre → catégorie du brouillon) : un titre retiré depuis de
+// la Playlist disparaît du brouillon, un titre ajouté y entre avec sa
+// catégorie actuelle.
+const PLAYLIST_DRAFT_KEY = 'fpa_playlist_draft_local_v1';
+function plDraftStore(){ try{ return JSON.parse(localStorage.getItem(PLAYLIST_DRAFT_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function plDraftPersist(){
+  if(!plDraft) return;
+  const all = plDraftStore();
+  const moves = {};
+  plDraft.items.forEach(it => { if(it.draft !== it.cur) moves[comiteKey(it.title, it.artist)] = it.draft; });
+  if(Object.keys(moves).length){ all[plDraft.st] = { savedAt: new Date().toISOString(), moves }; plDraft.savedAt = all[plDraft.st].savedAt; }
+  else { delete all[plDraft.st]; plDraft.savedAt = null; }
+  try{ localStorage.setItem(PLAYLIST_DRAFT_KEY, JSON.stringify(all)); }catch(e){}
+  try{ updatePlaylistDraftBtn(); }catch(e){}
+}
+function updatePlaylistDraftBtn(){
+  const b = document.getElementById('playlistDraftBtn');
+  if(!b) return;
+  const d = plDraftStore()[ACTIVE_STATION];
+  const n = d && d.moves ? Object.keys(d.moves).length : 0;
+  b.textContent = n ? '📝 Draft (' + n + ')' : '📝 Draft';
+  b.title = n ? 'Brouillon enregistré sur ce poste : ' + n + ' mouvement(s) — cliquer pour le reprendre' : 'Brouillon en miroir pour simuler des changements de catégorie sans toucher à la Playlist';
+}
 function openPlaylistDraft(){
   const st = ACTIVE_STATION;
   const titles = playlistTitles.filter(t => t.station === st);
@@ -28881,6 +28908,14 @@ function openPlaylistDraft(){
     const cat = (t.categorie || '').toUpperCase().trim();
     return { key: t.key, title: t.title, artist: t.artist, cur: cat, draft: cat, fit, diff, pot: m.potTous ?? null, potP1: m.potP1 ?? null };
   }) };
+  // Reprise du brouillon enregistré sur ce poste
+  const saved = plDraftStore()[st];
+  if(saved && saved.moves){
+    // Clé normalisée titre + artiste : indépendante d'une éventuelle
+    // réparation des clés de la Playlist entre deux ouvertures
+    plDraft.items.forEach(it => { const k = comiteKey(it.title, it.artist); if(Object.prototype.hasOwnProperty.call(saved.moves, k)) it.draft = saved.moves[k]; });
+    plDraft.savedAt = saved.savedAt;
+  }
   plDraftRender();
 }
 function plDraftCats(){
@@ -28892,14 +28927,20 @@ function plDraftCats(){
 function plDraftSet(key, cat){
   const it = plDraft.items.find(x => x.key === key);
   if(it) it.draft = cat;
+  plDraftPersist();
   plDraftRender();
 }
-function plDraftReset(){ plDraft.items.forEach(it => { it.draft = it.cur; }); plDraftRender(); }
-function plDraftClose(force){
-  const moves = plDraft ? plDraft.items.filter(it => it.draft !== it.cur).length : 0;
-  if(!force && moves && !confirm('Fermer le brouillon ? Les ' + moves + ' mouvement(s) seront effacés (la Playlist n\'a pas été modifiée).')) return;
+function plDraftReset(){
+  if(!confirm('Effacer le brouillon ? Tous les mouvements seront supprimés de ce poste (la Playlist n\'est pas modifiée).')) return;
+  plDraft.items.forEach(it => { it.draft = it.cur; });
+  plDraftPersist();
+  plDraftRender();
+}
+function plDraftClose(){
+  // Le brouillon est déjà enregistré sur ce poste : fermer ne perd rien
   document.getElementById('playlistDraftModal')?.remove();
   plDraft = null;
+  try{ updatePlaylistDraftBtn(); }catch(e){}
 }
 function plDraftFmt(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d || 0); }
 function plDraftColumn(side){
@@ -28951,10 +28992,10 @@ function plDraftRender(){
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 20px">
         <div>
           <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:var(--navy)">📝 Draft Playlist · ${escHtml(STATION_LABELS[plDraft.st] || plDraft.st)}</div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Brouillon pour préparer la réunion : changez les catégories à gauche, la Playlist actuelle reste à droite. Rien n'est enregistré, tout s'efface à la fermeture.</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Brouillon pour préparer la réunion : changez les catégories à gauche, la Playlist actuelle reste à droite. ${plDraft.savedAt ? '💾 Enregistré sur ce poste le ' + new Date(plDraft.savedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(plDraft.savedAt).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) + ' — retrouvé à la prochaine ouverture.' : 'Chaque mouvement est enregistré automatiquement sur ce poste (pas sur Drive, pas dans la Playlist).'}</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="btn-ghost" style="font-size:11.5px;padding:7px 12px" onclick="plDraftReset()" ${moves.length ? '' : 'disabled'}>↺ Tout annuler</button>
+          <button type="button" class="btn-ghost" style="font-size:11.5px;padding:7px 12px" onclick="plDraftReset()" ${moves.length ? '' : 'disabled'}>🗑 Effacer le brouillon</button>
           <button type="button" onclick="plDraftClose()" style="background:var(--bg);border:none;border-radius:8px;width:34px;height:34px;cursor:pointer;color:var(--text2)">✕</button>
         </div>
       </div>
@@ -30160,6 +30201,7 @@ function playlistTableHeader(){
 
 async function renderPlaylistPage(){
   try{ updatePlaylistSavedTitle(); }catch(e){}
+  try{ updatePlaylistDraftBtn(); }catch(e){}
   try{ playlistManualCatFill(); }catch(e){}
   const listEl  = document.getElementById('playlistList');
   const emptyEl = document.getElementById('playlistEmptyBar');
