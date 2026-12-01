@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.281';
-const FPA_BUILD_ISO = '2026-11-30T18:00:00+01:00';
+const FPA_VERSION   = 'v30.282';
+const FPA_BUILD_ISO = '2026-12-01T10:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -53483,14 +53483,20 @@ fpaSyncRegister({
   onReceived: () => { try{ if(typeof currentDecTab !== 'undefined' && currentDecTab === 'predEntry') renderPredictionEntryPage(); }catch(e){} }
 });
 /* ── 4. Réglages & référentiels ──────────────────────────────────────── */
-// Listes de travail synchronisées titre par titre (deux postes peuvent
-// ajouter des titres différents sans s'écraser) ; réglages synchronisés en
-// bloc, chacun avec sa propre date.
+// Listes de travail (Comité, Playlist, Veille, playlists clés) : v30.282 —
+// synchronisées LISTE PAR LISTE (une entrée par station), et non plus titre
+// par titre. La synchro titre par titre réagissait mal aux remplacements en
+// bloc (restauration d'une archive Playlist) : d'anciennes suppressions
+// retiraient des titres restaurés et d'anciens titres revenaient, d'où des
+// titres manquants ou présents dans deux catégories. Désormais, la dernière
+// version enregistrée de la Playlist d'une station fait foi, en entier.
+// (Nouveau fichier Drive « sync_fpa_settings_v2 » : l'ancien, au format
+// titre par titre, est simplement ignoré.)
 const FPA_SYNC_LIST_KEYS = {
-  'fpa_comite_titles':   { id: t => (t.key || '') + '|' + (t.station || 'EUROPE2') },
-  'fpa_playlist_titles': { id: t => (t.key || '') + '|' + (t.station || 'EUROPE2') },
-  'fpa_watchlist_titles':{ id: t => (t.key || '') + '|' + (t.station || ''), strip: ['history'] },
-  'fpa_key_playlists':   { id: p => p.id || p.url || p.name }
+  'fpa_comite_titles':   { group: t => t.station || 'EUROPE2', id: t => t.key },
+  'fpa_playlist_titles': { group: t => t.station || 'EUROPE2', id: t => t.key },
+  'fpa_watchlist_titles':{ group: t => t.station || 'ALL',     id: t => t.key, strip: ['history'] },
+  'fpa_key_playlists':   { group: () => 'ALL',                 id: p => p.id || p.url || p.name }
 };
 const FPA_SYNC_SETTING_KEYS = [
   'fpa_anchor_periods_v1', 'fpa_corr_manual_map_v1', 'fpa_playlist_categories_v1', 'fpa_playlist_last_saved_v1', 'fpa_playlist_validity_v1', 'fpa_playlist_export_excluded_cats_v1',
@@ -53502,25 +53508,26 @@ function fpaSyncSettingKeys(){ const extra = (typeof RDG_CFG_KEY !== 'undefined'
 let fpaSyncWriting = false;
 function fpaSyncSilently(fn){ fpaSyncWriting = true; try{ fn(); }catch(e){} finally{ fpaSyncWriting = false; } }
 fpaSyncRegister({
-  name:'settings', label:'Réglages & référentiels', driveKey:'sync_fpa_settings',
+  name:'settings2', label:'Réglages & référentiels', driveKey:'sync_fpa_settings_v2',
   get: () => {
     const out = {};
     Object.entries(FPA_SYNC_LIST_KEYS).forEach(([lk, def]) => {
       const arr = fpaLsJson(lk, null);
       if(!Array.isArray(arr)) return;
+      const groups = {};
       arr.forEach(it => {
         if(!it) return;
         const v = Object.assign({}, it);
         (def.strip || []).forEach(f => delete v[f]);
-        out['list|' + lk + '|' + def.id(it)] = v;
+        (groups[def.group(it)] = groups[def.group(it)] || []).push(v);
       });
+      Object.entries(groups).forEach(([g, list]) => { out['list|' + lk + '|' + g] = list; });
     });
     fpaSyncSettingKeys().forEach(k => { const raw = localStorage.getItem(k); if(raw != null) out['set|' + k] = raw; });
     return out;
   },
   apply: (set, del) => {
     const lists = {};
-    const touch = lk => { if(!lists[lk]) lists[lk] = fpaLsJson(lk, []) || []; return lists[lk]; };
     let settingsChanged = false;
     const handle = (k, v, isDel) => {
       const parts = k.split('|');
@@ -53529,23 +53536,25 @@ fpaSyncRegister({
         fpaSyncSilently(() => { if(isDel) localStorage.removeItem(key); else localStorage.setItem(key, v); });
         settingsChanged = true; return;
       }
-      const lk = parts[1], id = parts.slice(2).join('|'), def = FPA_SYNC_LIST_KEYS[lk];
+      const lk = parts[1], g = parts.slice(2).join('|'), def = FPA_SYNC_LIST_KEYS[lk];
       if(!def) return;
-      const arr = touch(lk);
-      const idx = arr.findIndex(it => it && def.id(it) === id);
-      if(isDel){ if(idx >= 0) arr.splice(idx, 1); return; }
-      const keepLocal = {};
-      if(idx >= 0) (def.strip || []).forEach(f => { if(arr[idx][f] !== undefined) keepLocal[f] = arr[idx][f]; });
-      const merged = Object.assign({}, v, keepLocal);
-      (def.strip || []).forEach(f => { if(merged[f] === undefined) merged[f] = []; });
-      if(idx >= 0) arr[idx] = merged; else arr.push(merged);
+      const arr = lists[lk] || (lists[lk] = fpaLsJson(lk, []) || []);
+      // Champs locaux non synchronisés (historique de la Veille) conservés
+      const keep = {};
+      arr.filter(it => it && def.group(it) === g).forEach(it => { const kept = {}; (def.strip || []).forEach(f => { if(it[f] !== undefined) kept[f] = it[f]; }); keep[def.id(it)] = kept; });
+      const others = arr.filter(it => !it || def.group(it) !== g);
+      const incoming = isDel ? [] : (Array.isArray(v) ? v : []).map(it => {
+        const merged = Object.assign({}, it, keep[def.id(it)] || {});
+        (def.strip || []).forEach(f => { if(merged[f] === undefined) merged[f] = []; });
+        return merged;
+      });
+      lists[lk] = others.concat(incoming);
     };
     Object.entries(set).forEach(([k, v]) => handle(k, v, false));
     del.forEach(k => handle(k, null, true));
     fpaSyncSilently(() => Object.entries(lists).forEach(([lk, arr]) => localStorage.setItem(lk, JSON.stringify(arr))));
-    // Listes vivantes en mémoire
-    try{ if(lists['fpa_comite_titles']){ comiteTitles = comiteLoadFromStorage(); updateComiteBadge(); } }catch(e){}
-    try{ if(lists['fpa_playlist_titles']){ playlistTitles = playlistLoadFromStorage(); updatePlaylistBadge(); } }catch(e){}
+    try{ if(lists['fpa_comite_titles']){ comiteTitles = comiteLoadFromStorage(); updateComiteBadge(); if(typeof comitePageOpen !== 'undefined' && comitePageOpen) renderComitePage(); } }catch(e){}
+    try{ if(lists['fpa_playlist_titles']){ playlistTitles = playlistLoadFromStorage(); updatePlaylistBadge(); if(typeof playlistPageOpen !== 'undefined' && playlistPageOpen) renderPlaylistPage(); } }catch(e){}
     try{ if(lists['fpa_watchlist_titles']){ watchlistTitles = watchlistLoadFromStorage(); updateWatchlistBadge(); } }catch(e){}
     if(settingsChanged || lists['fpa_key_playlists']) fpaSyncReloadHint('Réglages FPA');
   }
@@ -53559,7 +53568,7 @@ fpaSyncRegister({
   const predKeys = () => [PRED_ENTRY_FEEDBACK_KEY, PRED_ENTRY_ARTIST_STATUS_KEY, PRED_ENTRY_FEEDBACK_LOG_KEY].concat(PRED_SYNC_CFG_KEYS());
   const route = k => {
     if(fpaSyncWriting) return;
-    if(Object.prototype.hasOwnProperty.call(FPA_SYNC_LIST_KEYS, k) || fpaSyncSettingKeys().includes(k)) fpaSyncSchedule('settings');
+    if(Object.prototype.hasOwnProperty.call(FPA_SYNC_LIST_KEYS, k) || fpaSyncSettingKeys().includes(k)) fpaSyncSchedule('settings2');
     else if(predKeys().includes(k)) fpaSyncSchedule('pred', 4000);
   };
   Storage.prototype.setItem = function(k, v){ const r = origSet.apply(this, arguments); if(this === window.localStorage) try{ route(k); }catch(e){} return r; };
