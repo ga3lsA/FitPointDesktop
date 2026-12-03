@@ -4756,8 +4756,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.285';
-const FPA_BUILD_ISO = '2026-12-01T14:00:00+01:00';
+const FPA_VERSION   = 'v30.286';
+const FPA_BUILD_ISO = '2026-12-03T09:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -53753,6 +53753,249 @@ fpaSyncRegister({
 // stores IndexedDB soient chargés), puis toutes les 15 minutes.
 fpaSyncScheduleAll(9000);
 setInterval(() => fpaSyncScheduleAll(500), 15 * 60 * 1000);
+</script>
+<!-- ═══════════════════════════════════════════════════════════════════════
+     TOP — titres les plus diffusés sur une période (v30.286)
+     Classements → 🏆 Top. Pour la radio de référence (Europe 2 / RFM) et une
+     période choisie, classe les titres par nombre de diffusions.
+     Sources, jour par jour, pour ne jamais compter deux fois :
+       1. programmation quotidienne (conducteurs du jour, une ligne = une
+          diffusion) quand la journée est disponible (poste ou Drive) ;
+       2. sinon, programmation hebdomadaire archivée (détail par titre,
+          nombre de diffusions de la semaine), seulement pour les semaines
+          ENTIÈREMENT comprises dans la période et dont aucun jour n'est déjà
+          couvert par la programmation quotidienne ;
+       3. les jours restants sont signalés « non couverts ».
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script id="fpaTopJs">
+const topUI = { st: null, from: null, to: null, preset: '4w', limit: 100, q: '', loading: false, msg: '', res: null };
+function topIso(d){ const p = x => String(x).padStart(2,'0'); return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()); }
+function topAddDays(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return topIso(d); }
+function topDays(from, to){ const out = []; for(let d = from; d <= to; d = topAddDays(d, 1)) out.push(d); return out; }
+function topPresetRange(p){
+  const today = topIso(new Date()), yest = topAddDays(today, -1);
+  const now = new Date();
+  if(p === '7d')  return { from: topAddDays(yest, -6), to: yest };
+  if(p === '4w')  return { from: topAddDays(yest, -27), to: yest };
+  if(p === 'month') return { from: topIso(new Date(now.getFullYear(), now.getMonth(), 1)), to: yest < topIso(new Date(now.getFullYear(), now.getMonth(), 1)) ? today : yest };
+  if(p === 'prevmonth') return { from: topIso(new Date(now.getFullYear(), now.getMonth()-1, 1)), to: topIso(new Date(now.getFullYear(), now.getMonth(), 0)) };
+  if(p === '3m')  return { from: topAddDays(yest, -90), to: yest };
+  if(p === 'year') return { from: now.getFullYear() + '-01-01', to: yest };
+  return null;
+}
+function topSetPreset(p){
+  topUI.preset = p;
+  const r = topPresetRange(p);
+  if(r){ topUI.from = r.from; topUI.to = r.to; }
+  topCompute();
+}
+function topSetDates(){
+  const f = document.getElementById('topFrom')?.value, t = document.getElementById('topTo')?.value;
+  if(!f || !t) return;
+  topUI.from = f <= t ? f : t; topUI.to = f <= t ? t : f; topUI.preset = 'custom';
+  topCompute();
+}
+function topSetStation(st){ topUI.st = st; topCompute(); }
+
+async function topCompute(){
+  const st = topUI.st || (ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2');
+  topUI.st = st;
+  if(!topUI.from || !topUI.to){ const r = topPresetRange(topUI.preset || '4w'); topUI.from = r.from; topUI.to = r.to; }
+  const { from, to } = topUI;
+  const reqId = (topUI.reqId = (topUI.reqId || 0) + 1);
+  topUI.loading = true; topUI.msg = 'Lecture de la programmation quotidienne…'; renderTopPanel();
+  try{
+    // 1. Programmation quotidienne (poste, puis journées manquantes depuis Drive)
+    await dailyProgLoad();
+    try{ if(typeof dailyDriveOn === 'function' && dailyDriveOn()) await dailyProgSyncRange(st, from, to, {}); }catch(e){}
+    if(reqId !== topUI.reqId) return;
+    const daily = dailyProgStore[st] || {};
+    const days = topDays(from, to);
+    const counts = {};   // clé → { title, artist, n, daily, weekly }
+    const add = (title, artist, n, src) => {
+      const k = comiteKey(title, artist);
+      const e = counts[k] || (counts[k] = { title, artist, n: 0, daily: 0, weekly: 0 });
+      e.n += n; e[src] += n;
+    };
+    const covered = new Set();
+    days.forEach(d => {
+      const day = daily[d];
+      if(!day || !Array.isArray(day.items) || !day.items.length) return;
+      covered.add(d);
+      day.items.forEach(it => { if(it && it.title) add(it.title, it.artist || '', 1, 'daily'); });
+    });
+    // 2. Semaines archivées entièrement dans la période, sans jour déjà couvert
+    topUI.msg = 'Lecture de la programmation hebdomadaire…'; renderTopPanel();
+    const weeks = (analyseLoadHistory()[st] || []).filter(w => w && w.weekStart).map(w => {
+      const ws = String(w.weekStart).slice(0,10);
+      const we = w.weekEnd ? String(w.weekEnd).slice(0,10) : topAddDays(ws, 6);
+      return { w, ws, we };
+    }).filter(o => o.ws >= from && o.we <= to && topDays(o.ws, o.we).every(d => !covered.has(d)));
+    const usedWeeks = [];
+    for(const o of weeks){
+      let det = null;
+      try{ det = await analyseLoadWeekDetail(st, o.w.weekLabel); }catch(e){}
+      if(reqId !== topUI.reqId) return;
+      if(!det || !Array.isArray(det.rows) || !det.rows.length) continue;
+      det.rows.forEach(r => { if(r && r.title && r.nbDiffs > 0) add(r.title, r.artist || '', r.nbDiffs, 'weekly'); });
+      usedWeeks.push(o);
+      topDays(o.ws, o.we).forEach(d => covered.add(d));
+    }
+    const missing = days.filter(d => !covered.has(d));
+    const rows = Object.values(counts).sort((a,b) => b.n - a.n || a.title.localeCompare(b.title));
+    const total = rows.reduce((s, r) => s + r.n, 0);
+    let rank = 0, prev = null;
+    rows.forEach((r, i) => { if(r.n !== prev){ rank = i + 1; prev = r.n; } r.rank = rank; r.share = total ? r.n / total * 100 : 0; });
+    topUI.res = { st, from, to, rows, total, nDays: days.length, nDaily: days.filter(d => daily[d] && daily[d].items && daily[d].items.length).length, usedWeeks, missing };
+  }catch(e){
+    topUI.res = null; showToast('Top : ' + (e.message || e), 'err');
+  }finally{
+    if(reqId === topUI.reqId){ topUI.loading = false; topUI.msg = ''; renderTopPanel(); }
+  }
+}
+function topFmtDate(iso){ return iso ? iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4) : ''; }
+function topMissingRanges(list){
+  const out = [];
+  list.forEach(d => { const last = out[out.length-1]; if(last && topAddDays(last[1], 1) === d) last[1] = d; else out.push([d, d]); });
+  return out.map(([a,b]) => a === b ? topFmtDate(a) : topFmtDate(a).slice(0,5) + '→' + topFmtDate(b).slice(0,5));
+}
+function topPlaylistCat(st, title, artist){
+  const k = comiteKey(title, artist);
+  const t = (playlistTitles || []).find(x => x.station === st && x.key === k);
+  return t ? ((t.categorie || '').toUpperCase().trim() || '·') : '';
+}
+function topExportExcel(){
+  const R = topUI.res;
+  if(!R || !R.rows.length){ showToast('Rien à exporter', 'err'); return; }
+  try{
+    const data = R.rows.map(r => ({ 'Rang': r.rank, 'Titre': titleCaseDisplay(r.title), 'Artiste': titleCaseDisplay(r.artist), 'Diffusions': r.n, 'Part (%)': Math.round(r.share * 10) / 10, 'Catégorie Playlist': topPlaylistCat(R.st, r.title, r.artist) }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Top');
+    const name = 'Top_' + (STATION_LABELS[R.st] || R.st).replace(/\s+/g,'') + '_' + R.from + '_' + R.to + '.xlsx';
+    XLSX.writeFile(wb, name);
+    showToast('Export Excel généré : ' + name, 'success');
+  }catch(e){ showToast('Export impossible : ' + (e.message || e), 'err'); }
+}
+function renderTopPanel(){
+  const panel = document.getElementById('topChartsPanel');
+  if(!panel) return;
+  const st = topUI.st || (ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2');
+  const R = topUI.res && topUI.res.st === st ? topUI.res : null;
+  const btn = (on, label, onclick, title) => `<button type="button" onclick="${onclick}" ${title ? `title="${escHtml(title)}"` : ''} style="font-size:11px;font-weight:700;padding:5px 11px;border-radius:7px;border:1.5px solid ${on ? 'var(--navy)' : 'var(--border)'};background:${on ? 'var(--navy)' : 'var(--white)'};color:${on ? '#fff' : 'var(--text2)'};cursor:pointer;white-space:nowrap">${label}</button>`;
+  const presets = [['7d','7 jours'],['4w','4 semaines'],['month','Mois en cours'],['prevmonth','Mois dernier'],['3m','3 mois'],['year','Depuis janvier']];
+  let body = '';
+  if(topUI.loading) body = `<div style="padding:30px;text-align:center;color:var(--muted);font-size:12.5px">⏳ ${escHtml(topUI.msg || 'Calcul…')}</div>`;
+  else if(!R) body = `<div style="padding:30px;text-align:center;color:var(--muted);font-size:12.5px">Choisissez une période.</div>`;
+  else {
+    const q = (topUI.q || '').toLowerCase().trim();
+    const list = R.rows.filter(r => !q || (r.title + ' ' + r.artist).toLowerCase().includes(q));
+    const shown = topUI.limit ? list.slice(0, topUI.limit) : list;
+    const max = R.rows.length ? R.rows[0].n : 1;
+    const cov = [];
+    if(R.nDaily) cov.push(R.nDaily + ' jour' + (R.nDaily > 1 ? 's' : '') + ' en programmation quotidienne');
+    if(R.usedWeeks.length) cov.push(R.usedWeeks.length + ' semaine' + (R.usedWeeks.length > 1 ? 's' : '') + ' archivée' + (R.usedWeeks.length > 1 ? 's' : '') + ' (' + R.usedWeeks.map(o => o.w.weekLabel).join(', ') + ')');
+    const miss = R.missing.length ? `<div style="font-size:11px;color:var(--orange-text);background:var(--orange-bg);border:1px solid var(--orange-border);border-radius:8px;padding:7px 10px;margin-top:8px;line-height:1.5">⚠ ${R.missing.length} jour${R.missing.length > 1 ? 's' : ''} sans données : ${escHtml(topMissingRanges(R.missing).join(', '))}. Les diffusions de ces jours ne sont pas comptées (journée de programmation quotidienne absente, et semaine archivée seulement en partie dans la période ou non archivée).</div>` : '';
+    const rowsHtml = shown.map(r => {
+      const cat = topPlaylistCat(R.st, r.title, r.artist);
+      const col = cat && cat !== '·' ? (PLAYLIST_CAT_COLORS[cat] || PLAYLIST_CAT_DEFAULT_COLOR) : null;
+      return `<div class="top-row" onclick="openTevByInfo({title:'${jsAttrEscape(r.title)}', artist:'${jsAttrEscape(r.artist)}'})" title="Ouvrir Song Metrics">
+        <div class="top-rk">${r.rank}</div>
+        <div onclick="event.stopPropagation()" style="display:flex;justify-content:center">${spotifyLink(r.artist, r.title)}</div>
+        <div style="min-width:0"><div class="top-t">${escHtml(titleCaseDisplay(r.title))}</div><div class="top-a">${escHtml(titleCaseDisplay(r.artist))}</div></div>
+        <div>${col ? `<span style="font-size:10.5px;font-weight:800;color:#1e2838;background:rgb(${col.join(',')});border-radius:6px;padding:2px 8px">${escHtml(cat)}</span>` : (cat === '·' ? '<span style="font-size:10px;color:var(--muted)">Playlist</span>' : '')}</div>
+        <div class="top-bar"><span style="width:${(r.n / max * 100).toFixed(1)}%"></span></div>
+        <div class="top-n">${r.n.toLocaleString('fr-FR')}</div>
+        <div class="top-s">${r.share.toFixed(1).replace('.', ',')} %</div>
+      </div>`;
+    }).join('');
+    body = `
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;margin:6px 0 2px">
+        <div style="font-size:12px;color:var(--text2)"><b style="font-size:18px;color:var(--navy)">${R.total.toLocaleString('fr-FR')}</b> diffusions · <b style="color:var(--navy)">${R.rows.length}</b> titres différents · ${R.nDays} jours</div>
+        <div style="font-size:11px;color:var(--muted)">Sources : ${escHtml(cov.join(' · ') || 'aucune')}</div>
+      </div>
+      ${miss}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 8px">
+        <input type="search" placeholder="Rechercher un titre ou un artiste…" value="${escHtml(topUI.q)}" oninput="topUI.q=this.value;renderTopPanel()" id="topSearch" style="font-size:12px;padding:6px 10px;min-width:240px">
+        <span style="font-size:11px;color:var(--muted)">Afficher</span>
+        ${[[50,'50'],[100,'100'],[200,'200'],[0,'Tous']].map(([v,l]) => btn(topUI.limit === v, l, `topUI.limit=${v};renderTopPanel()`)).join('')}
+        <button type="button" onclick="topExportExcel()" class="btn-ghost" style="font-size:11px;padding:5px 11px;margin-left:auto">⬇ Excel</button>
+      </div>
+      <div class="top-head"><span>#</span><span></span><span>Titre</span><span>Playlist</span><span></span><span style="text-align:right">Diffusions</span><span style="text-align:right">Part</span></div>
+      ${rowsHtml || '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">Aucun titre.</div>'}
+      ${topUI.limit && list.length > topUI.limit ? `<div style="font-size:11px;color:var(--muted);padding:10px 4px">${list.length - topUI.limit} autre(s) titre(s) — « Tous » pour les afficher.</div>` : ''}`;
+  }
+  const focusSearch = document.activeElement && document.activeElement.id === 'topSearch';
+  const caret = focusSearch ? document.activeElement.selectionStart : null;
+  panel.innerHTML = `
+    <style>
+      #topChartsPanel .top-head,#topChartsPanel .top-row{display:grid;grid-template-columns:38px 30px minmax(0,1fr) 70px minmax(80px,180px) 78px 58px;gap:10px;align-items:center}
+      #topChartsPanel .top-head{font-size:9.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1.5px solid var(--border)}
+      #topChartsPanel .top-row{padding:7px 8px;border-bottom:1px solid var(--border);cursor:pointer}
+      #topChartsPanel .top-row:hover{background:var(--bg)}
+      #topChartsPanel .top-rk{font-family:var(--font-display);font-size:15px;font-weight:800;color:var(--navy);text-align:center}
+      #topChartsPanel .top-t{font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #topChartsPanel .top-a{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #topChartsPanel .top-bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+      #topChartsPanel .top-bar span{display:block;height:100%;background:var(--cyan);border-radius:4px}
+      #topChartsPanel .top-n{font-size:13px;font-weight:800;color:var(--navy);text-align:right;font-variant-numeric:tabular-nums}
+      #topChartsPanel .top-s{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+      @media (max-width:700px){ #topChartsPanel .top-head,#topChartsPanel .top-row{grid-template-columns:30px 26px minmax(0,1fr) 60px} #topChartsPanel .top-head span:nth-child(4),#topChartsPanel .top-head span:nth-child(5),#topChartsPanel .top-head span:nth-child(7),#topChartsPanel .top-row>div:nth-child(4),#topChartsPanel .top-row>div:nth-child(5),#topChartsPanel .top-row>div:nth-child(7){display:none} }
+    </style>
+    <div style="background:var(--white);border:1.5px solid var(--border);border-radius:12px;padding:16px 18px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div style="font-family:var(--font-display);font-size:20px;font-weight:800;color:var(--navy)">🏆 Top ${escHtml(STATION_LABELS[st] || st)}${R ? ' · du ' + topFmtDate(R.from) + ' au ' + topFmtDate(R.to) : ''}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">Titres les plus diffusés sur la période, d'après la programmation quotidienne et la programmation hebdomadaire archivée.</div>
+        </div>
+        <div style="display:flex;gap:6px">${['EUROPE2','RFM'].map(s => btn(st === s, escHtml(STATION_LABELS[s] || s), `topSetStation('${s}')`)).join('')}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px">
+        ${presets.map(([k,l]) => btn(topUI.preset === k, l, `topSetPreset('${k}')`)).join('')}
+        <span style="font-size:11px;color:var(--muted);margin-left:6px">Du</span>
+        <input type="date" id="topFrom" value="${topUI.from || ''}" onchange="topSetDates()" style="font-size:11.5px;padding:4px 7px">
+        <span style="font-size:11px;color:var(--muted)">au</span>
+        <input type="date" id="topTo" value="${topUI.to || ''}" onchange="topSetDates()" style="font-size:11.5px;padding:4px 7px">
+      </div>
+      ${body}
+    </div>`;
+  if(focusSearch){ const el = document.getElementById('topSearch'); if(el){ el.focus(); try{ el.setSelectionRange(caret, caret); }catch(e){} } }
+}
+(function(){
+  // Bouton « Top » dans la barre des groupes, juste après Genius
+  const gen = document.getElementById('chartGeniusGroup');
+  if(gen && !document.getElementById('chartTopGroup')){
+    const g = document.createElement('div');
+    g.className = 'dec-group'; g.id = 'chartTopGroup';
+    g.style.cssText = 'margin-right:4px;display:flex;align-items:stretch;height:28px;border-radius:7px;background:var(--cyan-light);box-shadow:0 0 0 1px var(--cyan-mid);opacity:.75;flex-shrink:0';
+    g.innerHTML = `<button id="chartGroupBtnTop" onclick="switchChartTab('top')" style="height:28px;padding:0 10px;border:none;background:transparent;color:var(--navy);cursor:pointer;font-size:10px;font-weight:800;display:inline-flex;align-items:center;gap:5px;border-radius:7px;white-space:nowrap">🏆 Top</button>`;
+    gen.parentNode.insertBefore(g, gen.nextSibling);
+  }
+  const gp = document.getElementById('geniusChartsPanel') || document.getElementById('inoutChartsPanel');
+  if(gp && !document.getElementById('topChartsPanel')){
+    const p = document.createElement('div'); p.id = 'topChartsPanel'; p.style.display = 'none';
+    gp.parentNode.insertBefore(p, gp.nextSibling);
+  }
+  const orig = window.renderChartTable;
+  if(typeof orig !== 'function') return;
+  window.renderChartTable = function(){
+    const panel = document.getElementById('topChartsPanel');
+    const grp = document.getElementById('chartTopGroup');
+    if(grp){ const on = activeChartTab === 'top'; grp.style.opacity = on ? '1' : '.75'; grp.style.boxShadow = on ? '0 0 0 2px var(--cyan)' : '0 0 0 1px var(--cyan-mid)'; }
+    if(activeChartTab !== 'top'){ if(panel) panel.style.display = 'none'; return orig.apply(this, arguments); }
+    ['chartStandardHeader','chartEmptyMsg','chartTableHeader','chartTableBody','embChartsPanel','liveChartsPanel','inoutChartsPanel','geniusChartsPanel'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+    const cc = document.getElementById('chartCount'); if(cc) cc.style.display = 'none';
+    if(panel){
+      panel.style.display = 'block';
+      const st = ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2';
+      // Suit la radio de référence (station active) ; le choix fait dans la
+      // page reste valable tant que la station active ne change pas.
+      if(topUI.lastActive !== st){ topUI.lastActive = st; topUI.st = st; topCompute(); }
+      else if(!topUI.res && !topUI.loading) topCompute();
+      else renderTopPanel();
+    }
+  };
+})();
 </script>
 </body>
 </html>
