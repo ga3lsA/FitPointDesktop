@@ -2264,8 +2264,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <div style="width:4px;height:40px;background:linear-gradient(180deg,var(--navy) 0%,rgba(11,29,58,.2) 100%);border-radius:4px;flex-shrink:0"></div>
         <div>
           <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Playlist <span class="station-name">Europe 2</span></div>
-          <h2 id="playlistPageTitle" style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.15">🎵 Playlist</h2>
-          <div id="playlistPageSavedNote" style="font-size:11px;font-weight:600;color:var(--muted);margin-top:3px"></div>
+          <h2 id="playlistPageTitle" style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.2">🎵 Playlist</h2>
+          <div id="playlistPageSavedNote" style="font-size:11.5px;font-weight:600;color:var(--muted);margin-top:4px"></div>
           <button id="infoPlaylistBtn" onclick="toggleInfoNote('infoPlaylist')" style="display:flex;align-items:center;gap:4px;background:none;border:none;padding:2px 0;margin-top:3px;font-size:11px;color:var(--muted);cursor:pointer;font-weight:600">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             Comment ça marche
@@ -2299,14 +2299,14 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
          la sauvegarde a été faite le 19/08 au matin. Persistée par station,
          et reprise dans le nom du fichier PDF exporté. -->
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:var(--white);border:1.5px solid var(--border);border-radius:10px;margin-bottom:14px;box-shadow:var(--shadow)">
-      <span style="font-size:11px;font-weight:700;color:var(--text2);white-space:nowrap">🗓️ Validité de la playlist :</span>
+      <span style="font-size:11px;font-weight:700;color:var(--text2);white-space:nowrap">🗓️ Période de validité :</span>
       <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px">du
         <input id="playlistValidityFrom" type="date" style="font-size:11.5px;padding:5px 8px;border-radius:6px;border:1.5px solid var(--border)" onchange="setPlaylistValidityFrom(this.value)">
       </label>
       <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px">au
         <input id="playlistValidityTo" type="date" style="font-size:11.5px;padding:5px 8px;border-radius:6px;border:1.5px solid var(--border)" onchange="setPlaylistValidityTo(this.value)">
       </label>
-      <span style="font-size:10.5px;color:var(--muted)">— indicatif, n'affecte pas la date de sauvegarde ; repris dans le nom du fichier PDF exporté</span>
+      <span style="font-size:10.5px;color:var(--muted)">— affichée en titre, enregistrée avec la Playlist (💾 Sauvegarder) et reprise dans l'export PDF</span>
     </div>
 
     <!-- Ajout manuel d'un titre (même si absent de tout classement pour l'instant) -->
@@ -4756,8 +4756,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.286';
-const FPA_BUILD_ISO = '2026-12-03T09:00:00+01:00';
+const FPA_VERSION   = 'v30.287';
+const FPA_BUILD_ISO = '2026-12-03T14:30:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28192,10 +28192,12 @@ function setPlaylistValidityFrom(val){
   }
   playlistValiditySaveToStorage();
   updatePlaylistValidityUI();
+  try{ updatePlaylistSavedTitle(); }catch(e){}
 }
 function setPlaylistValidityTo(val){
   getPlaylistValidity(ACTIVE_STATION).to = val;
   playlistValiditySaveToStorage();
+  try{ updatePlaylistSavedTitle(); }catch(e){}
 }
 function isInPlaylist(title, artist){
   const key = comiteKey(title, artist);
@@ -31280,8 +31282,52 @@ function formatArchiveTimestamp(ts){
  * depuis. Synchronisées entre postes (réglages) ; à défaut, lues dans la
  * liste des archives Drive. */
 const PLAYLIST_LAST_SAVED_KEY = 'fpa_playlist_last_saved_v1';
-function playlistStationHash(st){
-  return analyseFnv1a(JSON.stringify(playlistTitles.filter(t => t.station === st).map(t => [t.key, t.categorie || '', t.ancienneCategorie || '', t.commentaire || '', t.bundleId || ''])));
+function playlistStationHash(st, withValidity){
+  const titles = playlistTitles.filter(t => t.station === st).map(t => [t.key, t.categorie || '', t.ancienneCategorie || '', t.commentaire || '', t.bundleId || '']);
+  if(!withValidity) return analyseFnv1a(JSON.stringify(titles));
+  const v = getPlaylistValidity(st);
+  return analyseFnv1a(JSON.stringify([titles, v.from || '', v.to || '']));
+}
+/* v30.287 — Métadonnées des archives (période de validité et nombre de
+ * titres par station), pour des libellés lisibles dans la liste des archives
+ * sans recharger chaque fichier. Remplies à la sauvegarde, au chargement
+ * d'une archive, puis en arrière-plan pour les archives récentes. */
+const PLAYLIST_ARCHIVE_META_KEY = 'fpa_playlist_archive_meta_v1';
+function playlistArchiveMeta(){ try{ return JSON.parse(localStorage.getItem(PLAYLIST_ARCHIVE_META_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function playlistArchiveMetaSet(ts, data){
+  if(!ts || !data) return;
+  const m = playlistArchiveMeta();
+  const one = st => ({ from: (data.validity && data.validity[st] && data.validity[st].from) || '', to: (data.validity && data.validity[st] && data.validity[st].to) || '', n: Array.isArray(data[st]) ? data[st].length : 0 });
+  m[ts] = { savedAt: data.savedAt || null, EUROPE2: one('EUROPE2'), RFM: one('RFM') };
+  try{ localStorage.setItem(PLAYLIST_ARCHIVE_META_KEY, JSON.stringify(m)); }catch(e){}
+}
+function plFmtD(iso){ return iso ? iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4) : ''; }
+function plFmtSaved(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return '';
+  return d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' }) + ' à ' + d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':', 'h');
+}
+function playlistArchiveLabel(ts, st){
+  const m = playlistArchiveMeta()[ts];
+  const x = m && m[st];
+  const saved = 'enregistrée le ' + formatArchiveTimestamp(ts).replace(/ à (\d{2}):(\d{2})$/, ' à $1h$2');
+  if(!x) return 'Playlist ' + saved;
+  const per = (x.from && x.to) ? 'Du ' + plFmtD(x.from) + ' au ' + plFmtD(x.to) : 'Validité non renseignée';
+  return per + ' · ' + saved + (x.n ? ' · ' + x.n + ' titres' : '');
+}
+let playlistArchiveMetaFilling = false;
+async function playlistArchiveMetaFill(entries){
+  if(playlistArchiveMetaFilling) return;
+  const missing = entries.filter(ts => !playlistArchiveMeta()[ts]).slice(0, 15);
+  if(!missing.length) return;
+  playlistArchiveMetaFilling = true;
+  try{
+    for(const ts of missing){
+      try{ playlistArchiveMetaSet(ts, await loadPlaylistArchiveData(ts)); }catch(e){}
+    }
+  }finally{ playlistArchiveMetaFilling = false; }
+  const sel = document.getElementById('playlistArchiveDateSelect');
+  if(sel && document.getElementById('playlistArchivePanel')?.style.display !== 'none') refreshPlaylistArchivePanel();
 }
 function playlistLastSaved(){ try{ return JSON.parse(localStorage.getItem(PLAYLIST_LAST_SAVED_KEY) || '{}') || {}; }catch(e){ return {}; } }
 let playlistLastSavedDriveAsked = false;
@@ -31289,10 +31335,13 @@ function updatePlaylistSavedTitle(){
   const h = document.getElementById('playlistPageTitle'), note = document.getElementById('playlistPageSavedNote');
   if(!h) return;
   const st = ACTIVE_STATION, name = (STATION_LABELS[st] || st).toUpperCase();
+  // Titre : période de validité de la Playlist (enregistrée avec elle)
+  const v = getPlaylistValidity(st);
+  if(v.from && v.to) h.innerHTML = '🎵 PLAYLIST ' + escHtml(name) + ' <span style="white-space:nowrap">du ' + plFmtD(v.from) + ' au ' + plFmtD(v.to) + '</span>';
+  else h.innerHTML = '🎵 PLAYLIST ' + escHtml(name) + ' <span style="font-size:13px;font-weight:700;color:var(--orange-text);white-space:nowrap">· période de validité à renseigner ci-dessous</span>';
   const rec = playlistLastSaved()[st];
   if(!rec || !rec.at){
-    h.textContent = '🎵 PLAYLIST ' + name;
-    if(note){ note.textContent = 'Jamais enregistrée sur ce poste — « 💾 Sauvegarder » horodate la Playlist'; note.style.color = 'var(--muted)'; }
+    if(note){ note.textContent = 'Jamais enregistrée sur ce poste — « 💾 Sauvegarder » enregistre la Playlist avec sa période de validité'; note.style.color = 'var(--muted)'; }
     // Repli : dernière archive Drive (date/heure de son enregistrement)
     if(!playlistLastSavedDriveAsked && DRIVE_SYNC_URL && typeof getPlaylistArchiveList === 'function'){
       playlistLastSavedDriveAsked = true;
@@ -31310,13 +31359,10 @@ function updatePlaylistSavedTitle(){
     }
     return;
   }
-  const d = new Date(rec.at);
-  const date = d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' });
-  const time = d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }).replace(':', 'H');
-  h.textContent = '🎵 PLAYLIST ' + name + ' AU ' + date + ' À ' + time;
   if(note){
-    const modified = rec.hash && rec.hash !== playlistStationHash(st);
-    note.textContent = modified ? '● Modifiée depuis cet enregistrement — pensez à « 💾 Sauvegarder »' : 'Date et heure du dernier enregistrement';
+    const cur = rec.hv === 2 ? playlistStationHash(st, true) : playlistStationHash(st);
+    const modified = rec.hash && rec.hash !== cur;
+    note.textContent = 'Enregistrée le ' + plFmtSaved(rec.at) + (modified ? '  ·  ● modifiée depuis — pensez à « 💾 Sauvegarder »' : '');
     note.style.color = modified ? 'var(--orange-text)' : 'var(--muted)';
   }
 }
@@ -31347,9 +31393,10 @@ async function savePlaylistArchive(){
     showToast('✓ Playlist archivée sur Drive (' + formatArchiveTimestamp(ts) + ')', 'success');
     try{
       const all = playlistLastSaved();
-      ['EUROPE2','RFM'].forEach(k => { all[k] = { at: payload.savedAt, hash: playlistStationHash(k) }; });
+      ['EUROPE2','RFM'].forEach(k => { all[k] = { at: payload.savedAt, hash: playlistStationHash(k, true), hv: 2, validity: {...getPlaylistValidity(k)} }; });
       localStorage.setItem(PLAYLIST_LAST_SAVED_KEY, JSON.stringify(all));
     }catch(e){}
+    playlistArchiveMetaSet(ts, payload);
     updatePlaylistSavedTitle();
     playlistArchiveListCache = null;
     playlistArchiveDataCache[ts] = payload;
@@ -31472,7 +31519,8 @@ async function refreshPlaylistArchivePanel(){
   const entries = await getPlaylistArchiveList();
   if(sel){
     sel.innerHTML = '<option value="">— Charger une archive dans la Playlist ' + STATION_LABELS[ACTIVE_STATION] + ' —</option>'
-      + entries.map(ts => `<option value="${ts}">${formatArchiveTimestamp(ts)}</option>`).join('');
+      + entries.map(ts => `<option value="${ts}">${escHtml(playlistArchiveLabel(ts, ACTIVE_STATION))}</option>`).join('');
+    playlistArchiveMetaFill(entries);
   }
   if(resultsEl){
     resultsEl.textContent = entries.length
@@ -31515,6 +31563,14 @@ async function loadPlaylistArchiveByDate(ts){
       playlistValidityPeriod[ACTIVE_STATION] = {...data.validity[ACTIVE_STATION]};
       playlistValiditySaveToStorage();
     }
+    playlistArchiveMetaSet(ts, data);
+    try{
+      const all = playlistLastSaved();
+      const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})/.exec(ts);
+      const at = data.savedAt || (m ? new Date(m[1] + 'T' + m[2] + ':' + m[3] + ':00').toISOString() : new Date().toISOString());
+      all[ACTIVE_STATION] = { at, hash: playlistStationHash(ACTIVE_STATION, true), hv: 2, validity: {...getPlaylistValidity(ACTIVE_STATION)}, fromArchive: ts };
+      localStorage.setItem(PLAYLIST_LAST_SAVED_KEY, JSON.stringify(all));
+    }catch(e){}
     playlistExpandedKeys = new Set();
     if(sel) sel.value = '';
     toggleArchivePanel(); // referme le panneau Archives, retour à la Playlist normale et éditable
@@ -53674,7 +53730,7 @@ const FPA_SYNC_LIST_KEYS = {
   'fpa_key_playlists':   { group: () => 'ALL',                 id: p => p.id || p.url || p.name }
 };
 const FPA_SYNC_SETTING_KEYS = [
-  'fpa_anchor_periods_v1', 'fpa_corr_manual_map_v1', 'fpa_playlist_categories_v1', 'fpa_playlist_last_saved_v1', 'fpa_playlist_validity_v1', 'fpa_playlist_export_excluded_cats_v1',
+  'fpa_anchor_periods_v1', 'fpa_corr_manual_map_v1', 'fpa_playlist_categories_v1', 'fpa_playlist_last_saved_v1', 'fpa_playlist_archive_meta_v1', 'fpa_playlist_validity_v1', 'fpa_playlist_export_excluded_cats_v1',
   'fpa_label_major_map_v1', 'fpa_label_groups_v1', 'fpa_group_major_map_v1', 'fpa_label_group_map_v1',
   'fpa_thresholds_v1', 'fpa_score_colors_v1', 'fpa_health_thresholds_v1', 'fpa_daily_check_rules_v1',
   'fpa_radio_delay_cfg_v1', 'fpa_radio_delay_off_v1', 'fpa_genius_lang_override_v1', 'fpa_ref_target_v1'
