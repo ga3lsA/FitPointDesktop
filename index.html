@@ -4756,8 +4756,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.288';
-const FPA_BUILD_ISO = '2026-12-03T19:00:00+01:00';
+const FPA_VERSION   = 'v30.289';
+const FPA_BUILD_ISO = '2026-12-03T20:00:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49047,6 +49047,53 @@ const MKT_DRIVE_KEY = 'marketing_antenne';
 function mktSongsOf(m){ return ((m && m.songs) || []).filter(Boolean); }
 function mktSlotsOf(m){ return mktSongsOf(m).length; }
 function mktTypeLabel(m){ const n = mktSlotsOf(m); return n + ' titre' + (n > 1 ? 's' : ''); }
+/* v30.289 — Suivi des modifications depuis la dernière sauvegarde :
+ * d.baseline = { at, sigs:{ id: signature } } est fixée à chaque
+ * « 💾 Sauvegarder » (et à la restauration d'une sauvegarde). Un module
+ * absent de la référence est NOUVEAU (« À produire »), un module dont le
+ * titre, les chansons (ou leur ordre) ou le texte diffèrent est MODIFIÉ
+ * (« À modifier »). En-tête bleu marine = à jour, bleu clair = changé. Le
+ * passage On air / Off air et la date de création ne comptent pas (rien à
+ * produire). */
+function mktModSig(m){
+  return norm((m && m.name) || '') + '§' + mktSongsOf(m).map(s => norm(s.title || '') + '|' + norm(s.artist || '')).join('#') + '§' + String((m && m.text) || '').trim();
+}
+function mktBaselineOf(d){
+  if(!d.baseline || !d.baseline.sigs){
+    // Première utilisation : l'existant est considéré comme à jour
+    d.baseline = { at: null, sigs: {} };
+    (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); });
+  }
+  return d.baseline;
+}
+function mktModStatus(d, m){
+  const b = mktBaselineOf(d);
+  if(!Object.prototype.hasOwnProperty.call(b.sigs, m.id)) return 'new';
+  return b.sigs[m.id] === mktModSig(m) ? null : 'changed';
+}
+const MKT_STATUS_LABEL = { new: 'À produire', changed: 'À modifier' };
+function mktSetBaseline(d, at){
+  d.baseline = { at: at || new Date().toISOString(), sigs: {} };
+  (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); });
+}
+/** Met à jour l'en-tête d'un module sans tout redessiner (garde le focus). */
+function mktRefreshHeader(id){
+  const m = mktFind(id), el = document.getElementById('mkth-' + id);
+  if(!m || !el) return;
+  const st = mktModStatus(mktGet(), m);
+  el.classList.toggle('mod', !!st);
+  const bd = el.querySelector('.mkt-mh-badge');
+  if(bd){ bd.textContent = st ? MKT_STATUS_LABEL[st] : ''; bd.style.display = st ? '' : 'none'; }
+  mktRefreshPendingCount();
+}
+function mktRefreshPendingCount(){
+  const el = document.getElementById('mktPendingCount');
+  if(!el) return;
+  const d = mktGet();
+  const n = d.montages.filter(m => mktModStatus(d, m)).length;
+  const b = mktBaselineOf(d);
+  el.innerHTML = n ? `<b style="color:#1E6FD9">${n} module${n > 1 ? 's' : ''} à produire / modifier</b> depuis la sauvegarde${b.at ? ' du ' + escHtml(new Date(b.at).toLocaleDateString('fr-FR')) : ''}` : (b.at ? 'Tout est à jour depuis la sauvegarde du ' + escHtml(new Date(b.at).toLocaleDateString('fr-FR')) : '');
+}
 function mktNormalize(d){
   if(!d) return d;
   d.montages = (d.montages || []).map(m => {
@@ -49332,7 +49379,7 @@ function mktSetField(id, field, value){
   m[field] = field === 'onAir' ? !!value : value;
   m.updatedAt = new Date().toISOString();
   mktSave();
-  if(field === 'onAir') renderMarketingPage();
+  if(field === 'onAir') renderMarketingPage(); else mktRefreshHeader(id);
 }
 function mktSongMove(id, i, delta){
   const m = mktFind(id); if(!m) return;
@@ -49348,6 +49395,7 @@ function mktRename(id, name){
   m.name = String(name || '').trim() || m.name;
   m.updatedAt = new Date().toISOString();
   mktSave();
+  mktRefreshHeader(id);
 }
 function mktDeleteMontage(id){
   const d = mktGet(), m = mktFind(id); if(!m) return;
@@ -49581,15 +49629,17 @@ function renderMarketingPage(){
             <button class="mkt-x" onclick="mktSetSlot('${m.id}',${i},null)" title="Retirer ce titre du module">×</button>
           </div></div>`).join('');
     const on = m.onAir !== false;
-    return `<div class="mkt-card" style="padding:12px;display:flex;flex-direction:column;border-top:4px solid ${on ? '#E6007E' : 'var(--border)'};${on ? '' : 'opacity:.62'}">
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-        <input data-mname="${m.id}" value="${escHtml(m.name || '')}" placeholder="Titre du module" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Titre du module"
-          style="flex:1;min-width:0;font-family:var(--font-display);font-size:15px;font-weight:800;color:var(--navy);border:1.5px solid transparent;border-radius:7px;padding:4px 6px;background:transparent" onfocus="this.style.borderColor='var(--cyan)';this.style.background='var(--white)'" onblur="this.style.borderColor='transparent';this.style.background='transparent'">
-        <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--bg);color:var(--muted);white-space:nowrap">${escHtml(mktTypeLabel(m))}</span>
-        <button class="mkt-x" onclick="mktMove('${m.id}',-1)" title="Monter le module" ${mi === 0 ? 'disabled style="opacity:.35"' : ''}>↑</button>
-        <button class="mkt-x" onclick="mktMove('${m.id}',1)" title="Descendre le module" ${mi === d.montages.length - 1 ? 'disabled style="opacity:.35"' : ''}>↓</button>
-        <button class="mkt-x" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
+    const mst = mktModStatus(d, m);
+    return `<div class="mkt-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;${on ? '' : 'opacity:.62'}">
+      <div id="mkth-${m.id}" class="mkt-mh${mst ? ' mod' : ''}">
+        <input data-mname="${m.id}" value="${escHtml(m.name || '')}" placeholder="Titre du module" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Titre du module">
+        <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
+        <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
+        <button class="mkt-mh-b" onclick="mktMove('${m.id}',-1)" title="Monter le module" ${mi === 0 ? 'disabled' : ''}>↑</button>
+        <button class="mkt-mh-b" onclick="mktMove('${m.id}',1)" title="Descendre le module" ${mi === d.montages.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
       </div>
+      <div style="padding:6px 12px 12px;display:flex;flex-direction:column;flex:1">
       ${songs.length ? `<div class="mkt-row" style="grid-template-columns:${slotCols};${MKT_H};padding:2px 4px 3px;border-top:none"><div></div><div></div><div>Chansons</div><div style="text-align:right">Fit</div><div style="text-align:right">Pot</div><div style="text-align:right">Fam</div><div></div></div>${rows}` : ''}
       ${songs.length > 1 ? mktAvgRow(songs, slotCols, '<div></div><div></div><div style="font-weight:800;color:var(--navy)">Moyenne</div>') : ''}
       <div class="mkt-ac-wrap" style="margin-top:6px"><input class="mkt-ac-in" data-target="${m.id}" placeholder="+ Ajouter une chanson : titre ou artiste…" oninput="mktAcInput(this)" onkeydown="mktAcKey(event,this)" onblur="mktAcBlur(this)" autocomplete="off"><div class="mkt-ac"></div></div>
@@ -49602,6 +49652,7 @@ function renderMarketingPage(){
           <button onclick="mktSetField('${m.id}','onAir',true)" style="font-size:10px;font-weight:800;padding:3px 9px;border:none;cursor:pointer;background:${on ? '#16a34a' : 'transparent'};color:${on ? '#fff' : 'var(--muted)'}">● On air</button>
           <button onclick="mktSetField('${m.id}','onAir',false)" style="font-size:10px;font-weight:800;padding:3px 9px;border:none;cursor:pointer;background:${!on ? 'var(--navy)' : 'transparent'};color:${!on ? '#fff' : 'var(--muted)'}">○ Off air</button>
         </span>
+      </div>
       </div>
     </div>`;
   }).join('');
@@ -49629,14 +49680,32 @@ function renderMarketingPage(){
       ${screenerHtml}
       ${poolHtml}
     </div>
+    <style>
+      #marketingView .mkt-mh{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#0B1D3A;transition:background .25s}
+      #marketingView .mkt-mh input{flex:1;min-width:0;font-family:var(--font-display);font-size:15px;font-weight:800;color:#fff;border:1.5px solid transparent;border-radius:7px;padding:4px 6px;background:transparent}
+      #marketingView .mkt-mh input:focus{outline:none;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.1)}
+      #marketingView .mkt-mh-n{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:rgba(255,255,255,.14);color:rgba(255,255,255,.85);white-space:nowrap}
+      #marketingView .mkt-mh-b{width:24px;min-width:24px;max-width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:none;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:11px;flex-shrink:0}
+      #marketingView .mkt-mh-b:hover{background:rgba(255,255,255,.24)}
+      #marketingView .mkt-mh-b:disabled{opacity:.3;cursor:default}
+      #marketingView .mkt-mh-badge{font-size:10px;font-weight:800;padding:3px 9px;border-radius:20px;background:#1E6FD9;color:#fff;white-space:nowrap;text-transform:uppercase;letter-spacing:.03em}
+      #marketingView .mkt-mh.mod{background:#CFE6FF}
+      #marketingView .mkt-mh.mod input{color:#0B1D3A}
+      #marketingView .mkt-mh.mod input:focus{border-color:#1E6FD9;background:#fff}
+      #marketingView .mkt-mh.mod .mkt-mh-n{background:rgba(11,29,58,.08);color:#0B1D3A}
+      #marketingView .mkt-mh.mod .mkt-mh-b{background:rgba(11,29,58,.08);color:#0B1D3A}
+      #marketingView .mkt-mh.mod .mkt-mh-b:hover{background:rgba(11,29,58,.16)}
+    </style>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--navy)">🎚️ Modules</div>
+      <span id="mktPendingCount" style="font-size:11px;color:var(--muted)"></span>
       <span style="font-size:11px;color:var(--muted)">${onList.length} à l'antenne${offList.length ? ' · ' + offList.length + ' off air' : ''} · titre, chansons (autant que nécessaire) et texte</span>
       ${offList.length ? `<button class="btn-ghost" onclick="mktShowOff=!mktShowOff;renderMarketingPage()" style="font-size:11px;padding:5px 11px">${mktShowOff ? 'Masquer les off air' : 'Afficher les off air (' + offList.length + ')'}</button>` : ''}
       <button onclick="mktAddMontage()" style="margin-left:auto;font-size:11px;padding:6px 12px;border-radius:7px;background:var(--white);border:1.5px solid #E6007E;color:#B0005F;cursor:pointer;font-weight:800">+ Nouveau module</button>
     </div>
     ${shownMods.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;align-items:start">${cards}</div>`
       : `<div class="mkt-card" style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px">${d.montages.length ? 'Aucun module à l\'antenne — affichez les off air pour les retrouver.' : 'Aucun module pour ' + escHtml(stLabel) + '.'} <button class="btn-primary" onclick="mktAddMontage()" style="margin-left:8px;font-size:12px;padding:8px 14px">+ Nouveau module</button></div>`}`;
+  mktRefreshPendingCount();
 }
 
 /* ── Export PDF : « Mise à jour du marketing antenne » ─────────────── */
@@ -49693,8 +49762,20 @@ async function exportMarketingPDF(snapshot){
       doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
       const cW = cTxt ? doc.getTextWidth(cTxt) : 0;
       if(cTxt) doc.text(cTxt, x + BW - 4, y + 6, { align:'right' });
-      doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
-      doc.text(truncateForPdf(doc, m.name || 'Sans nom', BW - 10 - cW), x + 4, y + 6.1);
+      // Statut depuis la dernière sauvegarde (export de l'état actuel seulement)
+      const mst = snapshot ? null : mktModStatus(d, m);
+      let bW = 0;
+      if(mst){
+        const lbl = MKT_STATUS_LABEL[mst].toUpperCase();
+        doc.setFont('helvetica','bold'); doc.setFontSize(7);
+        bW = doc.getTextWidth(lbl) + 5;
+        const bx = x + BW - 4 - cW - (cTxt ? 3 : 0) - bW;
+        doc.setFillColor(...(mst === 'new' ? PINK : [30,111,217])); doc.roundedRect(bx, y + 2.2, bW, 4.8, 1.2, 1.2, 'F');
+        doc.setTextColor(255,255,255); doc.text(lbl, bx + 2.5, y + 5.6);
+        bW += 3;
+      }
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255,255,255);
+      doc.text(truncateForPdf(doc, m.name || 'Sans nom', BW - 10 - cW - bW), x + 4, y + 6.1);
       const songs = mktSongsOf(m), NSm = songs.length;
       for(let k = 0; k < NSm; k++){
         const s = songs[k];
@@ -49889,6 +49970,11 @@ async function mktArchiveSave(){
   const loc = mktLocalArchives();
   const existed = !!loc[st][date];
   loc[st][date] = snap;
+  // L'état sauvegardé devient la nouvelle référence : tous les en-têtes
+  // repassent en bleu marine.
+  mktSetBaseline(d, snap.savedAt);
+  mktSave();
+  if(mktTab === 'marketing' && mktVisible()) renderMarketingPage();
   try{ localStorage.setItem(MKT_ARCH_LOCAL_KEY, JSON.stringify(loc)); }catch(e){}
   if(!mktDriveOn()){
     showToast('✓ Sauvegarde du ' + formatDateFr(date) + ' enregistrée sur ce poste (Drive Sync non configuré)', 'success');
@@ -49999,6 +50085,7 @@ async function mktArchiveRestore(date){
   d.claims = [];
   d.pool = (snap.pool || []).map(s => Object.assign(strip(s), { addedAt: s.addedAt || snap.savedAt }));
   d.validity = Object.assign({ from:'', to:'' }, snap.validity);
+  mktSetBaseline(d, snap.savedAt);
   mktSave();
   mktArchiveClose();
   renderMarketingPage();
