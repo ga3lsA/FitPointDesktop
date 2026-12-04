@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.296';
-const FPA_BUILD_ISO = '2026-12-04T15:20:00+01:00';
+const FPA_VERSION   = 'v30.297';
+const FPA_BUILD_ISO = '2026-12-04T15:35:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49672,6 +49672,167 @@ function mktAcPick(i){
   }
 }
 
+
+/* ── Suggestions pour la liste « Titres Marketing antenne » (v30.297) ──
+   Sources : vagues Call Out / OMT archivées de la station active (même
+   sélection d'onglets et de cibles que les fiches titres). Fit Score : le
+   Fit de référence FPA (dernier Call Out, sinon OMT), comme dans la liste. */
+const MKT_SUGG_SOURCES = [
+  { id:'omtLast', label:'Titres du dernier OMT',              kind:'omt', scope:'last', sort:'famTous' },
+  { id:'omtAll',  label:'Titres de tous les OMT',             kind:'omt', scope:'all',  sort:'famTous' },
+  { id:'coLast',  label:'Titres du dernier Call Out',         kind:'co',  scope:'last', sort:'potTous' },
+  { id:'coAll',   label:'Titres de tous les Call Out',        kind:'co',  scope:'all',  sort:'potTous' },
+  { id:'famTous', label:'Meilleurs Fam Score — Ensemble',     kind:'omt', scope:'all',  sort:'famTous', top:true },
+  { id:'famP1',   label:'Meilleurs Fam Score — P1',           kind:'omt', scope:'all',  sort:'famP1',   top:true },
+  { id:'potTous', label:'Meilleurs Pot Score — Ensemble',     kind:'co',  scope:'all',  sort:'potTous', top:true },
+  { id:'potP1',   label:'Meilleurs Pot Score — P1',           kind:'co',  scope:'all',  sort:'potP1',   top:true },
+  { id:'fit',     label:'Meilleurs Fit Score',                kind:'all', scope:'all',  sort:'fit',     top:true }
+];
+const MKT_SUGG_COLS = [
+  { k:'fit',     label:'Fit',     kind:'fit', tip:'Fit Score de référence' },
+  { k:'potTous', label:'Pot Ens', kind:'pot', tip:'Pot Score Call Out — Ensemble' },
+  { k:'potP1',   label:'Pot P1',  kind:'pot', tip:'Pot Score Call Out — P1' },
+  { k:'famTous', label:'Fam Ens', kind:'fam', tip:'Fam Score OMT — Ensemble' },
+  { k:'famP1',   label:'Fam P1',  kind:'fam', tip:'Fam Score OMT — P1' }
+];
+let mktSugg = { src:'', sort:null, hideIn:true, n:30 };
+let mktSuggCache = null;
+function mktWaveKind(v){
+  const t = String((v && v.type) || '');
+  if(/\bOMT\b/i.test(t)) return 'omt';
+  if(/CALL\s*-?\s*OUT/i.test(t)) return 'co';
+  try{ return isOmtVague(v) ? 'omt' : 'co'; }catch(e){ return 'co'; }
+}
+function mktSuggNum(x){ if(x === null || x === undefined || x === '') return null; const n = parseFloat(String(x).replace(',', '.')); return isNaN(n) ? null : n; }
+/** Index de tous les titres des vagues : dernières valeurs connues + valeurs par vague. */
+function mktSuggIndex(){
+  const hist = (typeof histLoad === 'function' && histLoad()) || [];
+  const sig = mktSt() + '|' + hist.length + '|' + hist.map(v => (v.name || '') + (v.sheets || []).reduce((n, sh) => n + (sh.rows || []).length, 0)).join(',');
+  if(mktSuggCache && mktSuggCache.sig === sig) return mktSuggCache;
+  const waves = hist.filter(v => { try{ return isHistFixedRadio(v); }catch(e){ return false; } }).slice().sort(sortVagues);
+  const idx = { sig, last: { co:null, omt:null }, n: { co:0, omt:0 }, titles: {} };
+  waves.forEach(v => {
+    const kind = mktWaveKind(v);
+    idx.last[kind] = v; idx.n[kind]++;
+    const fixed = (v.sheets || []).filter(sh => isHistFixedSheet(sh.sheetName));
+    const sheets = fixed.length ? fixed : ((v.sheets || [])[0] ? [v.sheets[0]] : []);
+    sheets.forEach(sh => {
+      const p1 = isP1Sheet(sh);
+      (sh.rows || []).forEach(r => {
+        if(!r || !r.t) return;
+        const k = norm(r.t) + '|' + norm(r.a || '');
+        let e = idx.titles[k];
+        if(!e) e = idx.titles[k] = { k, title: r.t, artist: r.a || '', vals: {}, byWave: {}, waves: { co: new Set(), omt: new Set() } };
+        e.waves[kind].add(v.name);
+        const sc = r.scores || {}, keys = Object.keys(sc);
+        const set = (f, val) => { if(val === null) return; e.vals[f] = val; e.byWave[v.name + '|' + f] = val; };
+        if(kind === 'co'){
+          const pk = keys.find(x => isPotScoreLike(x));
+          if(pk) set(p1 ? 'potP1' : 'potTous', mktSuggNum(sc[pk]));
+        } else {
+          const famKeys = keys.filter(x => normHistColKey(x).includes('FAM SCORE'));
+          let tot = famKeys.find(x => normHistColKey(x).includes('TOTAL')), pp = famKeys.find(x => normHistColKey(x).includes('P1'));
+          if(!tot && !pp && famKeys.length){ if(p1) pp = famKeys[0]; else tot = famKeys[0]; }
+          if(tot) set('famTous', mktSuggNum(sc[tot]));
+          if(pp) set('famP1', mktSuggNum(sc[pp]));
+        }
+        if(!p1){
+          const fk = (sc['Fit Score'] !== undefined && sc['Fit Score'] !== null && sc['Fit Score'] !== '') ? 'Fit Score' : keys.find(x => isFitScoreLike(x));
+          if(fk) set('fitWave', mktSuggNum(sc[fk]));
+        }
+      });
+    });
+  });
+  mktSuggCache = idx;
+  return idx;
+}
+function mktSuggFit(e){
+  if(e.fit === undefined){
+    let f = null;
+    try{ f = fpaRefFitValue(e.title, e.artist); }catch(err){}
+    e.fit = f !== null && f !== undefined ? f : (e.vals.fitWave !== undefined ? e.vals.fitWave : null);
+  }
+  return e.fit;
+}
+/** Liste de la source choisie : [{ e, v:{fit,potTous,…} }] triée. */
+function mktSuggList(srcId){
+  const src = MKT_SUGG_SOURCES.find(x => x.id === srcId);
+  if(!src) return { rows: [], src: null };
+  const idx = mktSuggIndex();
+  const lastW = src.scope === 'last' ? idx.last[src.kind] : null;
+  if(src.scope === 'last' && !lastW) return { rows: [], src, empty: 'Aucun ' + (src.kind === 'omt' ? 'OMT' : 'Call Out') + ' archivé pour cette station.' };
+  let list = Object.values(idx.titles).filter(e => src.kind === 'all' ? true : lastW ? e.waves[src.kind].has(lastW.name) : e.waves[src.kind].size > 0);
+  const rows = list.map(e => {
+    const v = {};
+    ['potTous','potP1','famTous','famP1'].forEach(f => {
+      const w = lastW ? e.byWave[lastW.name + '|' + f] : undefined;
+      v[f] = w !== undefined ? w : (e.vals[f] !== undefined ? e.vals[f] : null);
+    });
+    v.fit = (src.sort === 'fit' || list.length <= 1500) ? mktSuggFit(e) : null;
+    return { e, v };
+  });
+  return { rows, src, wave: lastW };
+}
+function mktSuggSet(field, value){
+  mktSugg[field] = value;
+  if(field === 'src'){ mktSugg.sort = null; mktSugg.n = 30; }
+  renderMarketingPage();
+}
+function mktSuggAdd(k){
+  const idx = mktSuggIndex(), e = idx.titles[k];
+  if(!e) return;
+  const d = mktGet();
+  const song = { title: e.title, artist: e.artist, key: comiteKey(e.title, e.artist) };
+  if(d.pool.some(t => mktSame(t, song))){ showToast('Ce titre est déjà dans la liste Marketing antenne', 'err'); return; }
+  d.pool.unshift(Object.assign({ addedAt: new Date().toISOString() }, song));
+  mktSave();
+  renderMarketingPage();
+  try{ refreshAllMembershipButtons(); }catch(err){}
+  showToast('✓ « ' + titleCaseDisplay(e.title) + ' » ajouté à la liste', 'success');
+}
+function mktSuggHtml(d){
+  const opts = MKT_SUGG_SOURCES.map(o => `<option value="${o.id}" ${mktSugg.src === o.id ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
+  const head = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <span style="font-size:11.5px;font-weight:800;color:var(--navy)">💡 Suggestions</span>
+      <select onchange="mktSuggSet('src', this.value)" style="font-size:11.5px;padding:5px 8px;border-radius:7px;min-width:240px"><option value="">— choisir une source —</option>${opts}</select>
+      ${mktSugg.src ? `<label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" ${mktSugg.hideIn ? 'checked' : ''} onchange="mktSuggSet('hideIn', this.checked)"> masquer les titres déjà dans la liste</label>
+        <button class="btn-ghost" onclick="mktSuggSet('src','')" style="font-size:11px;padding:3px 9px;margin-left:auto">Fermer</button>` : ''}
+    </div>`;
+  if(!mktSugg.src) return `<div class="mkt-sugg">${head}</div>`;
+  const hist = (typeof histLoad === 'function' && histLoad()) || [];
+  if(!hist.length) return `<div class="mkt-sugg">${head}<div style="font-size:12px;color:var(--muted)">Historique Call Out / OMT non chargé — ouvrez Recherche → Historique, ou attendez la synchronisation Drive.</div></div>`;
+  const L = mktSuggList(mktSugg.src);
+  if(L.empty) return `<div class="mkt-sugg">${head}<div style="font-size:12px;color:var(--muted)">${escHtml(L.empty)}</div></div>`;
+  const sortK = mktSugg.sort || L.src.sort;
+  const inPool = r => d.pool.some(t => mktSame(t, { title: r.e.title, artist: r.e.artist }));
+  let rows = L.rows;
+  if(sortK === 'fit') rows.forEach(r => { if(r.v.fit === null) r.v.fit = mktSuggFit(r.e); });
+  if(L.src.top) rows = rows.filter(r => r.v[sortK] !== null && r.v[sortK] !== undefined);
+  rows.sort((a, b) => ((b.v[sortK] ?? -1e9) - (a.v[sortK] ?? -1e9)) || String(a.e.title).localeCompare(String(b.e.title), 'fr'));
+  rows.forEach((r, i) => r.rank = i + 1);
+  const nIn = rows.filter(inPool).length;
+  if(mktSugg.hideIn) rows = rows.filter(r => !inPool(r));
+  const total = rows.length;
+  rows = rows.slice(0, mktSugg.n);
+  rows.forEach(r => { if(r.v.fit === null) r.v.fit = mktSuggFit(r.e); });
+  const cols = '26px 22px minmax(0,1fr) repeat(5,42px)';
+  const info = L.wave ? `Vague « ${escHtml(L.wave.name)} »${L.wave.date ? ' du ' + escHtml(formatDateFr(String(L.wave.date).slice(0, 10))) : ''} · ` : (L.src.kind !== 'all' ? (L.src.kind === 'omt' ? mktSuggIndex().n.omt + ' OMT' : mktSuggIndex().n.co + ' Call Out') + ' · dernières valeurs connues · ' : 'Toutes vagues · ');
+  return `<div class="mkt-sugg">${head}
+    <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">${info}${total} titre${total > 1 ? 's' : ''}${nIn ? ' · ' + nIn + ' déjà dans la liste' + (mktSugg.hideIn ? ' (masqués)' : '') : ''} · cliquez un en-tête pour trier</div>
+    <div class="mkt-row" style="grid-template-columns:${cols};${MKT_H};padding-bottom:4px"><div>#</div><div></div><div>Titre / Artiste</div>
+      ${MKT_SUGG_COLS.map(c => `<div style="text-align:right;cursor:pointer;${c.k === sortK ? 'color:var(--navy)' : ''}" title="${escHtml(c.tip)} — trier" onclick="mktSuggSet('sort','${c.k}')">${c.label}${c.k === sortK ? ' ▾' : ''}</div>`).join('')}</div>
+    <div style="max-height:360px;overflow:auto">
+    ${rows.map(r => { const ip = inPool(r); return `<div class="mkt-row fpa-row" style="grid-template-columns:${cols};padding:5px 4px">
+      <div style="color:var(--muted);font-weight:700;font-size:11px">${r.rank}</div>
+      <button class="mkt-x" ${ip ? 'disabled title="Déjà dans la liste" style="opacity:.35"' : `onclick="mktSuggAdd('${jsAttrEscape(r.e.k)}')" title="Ajouter à la liste Marketing antenne" style="color:#B0005F;font-weight:800"`}>${ip ? '✓' : '+'}</button>
+      ${mktTitleCell(r.e.title, r.e.artist)}
+      ${MKT_SUGG_COLS.map(c => `<div class="mkt-sc" style="${c.k === sortK ? 'font-weight:800' : ''}">${mktScoreHtml(r.v[c.k], c.kind)}</div>`).join('')}
+    </div>`; }).join('') || '<div style="font-size:12px;color:var(--muted);padding:8px 0">Aucun titre à suggérer.</div>'}
+    ${total > rows.length ? `<div style="text-align:center;padding:8px 0"><button class="btn-ghost" onclick="mktSuggSet('n', ${mktSugg.n + 30})" style="font-size:11px;padding:4px 12px">Afficher 30 de plus (${total - rows.length} restants)</button></div>` : ''}
+    </div>
+  </div>`;
+}
+
 /* ── Montages ──────────────────────────────────────────────────────── */
 function mktFind(id){ return mktGet().montages.find(m => m.id === id); }
 function mktCreatedDate(m){ return (m && (m.createdDate || (m.createdAt || '').slice(0, 10))) || ''; }
@@ -49933,6 +50094,7 @@ function renderMarketingPage(){
       <input id="mktPoolInput" class="mkt-ac-in" data-target="pool" placeholder="Ajouter un titre : tapez un titre ou un artiste…" oninput="mktAcInput(this)" onkeydown="mktAcKey(event,this)" onblur="mktAcBlur(this)" autocomplete="off">
       <div class="mkt-ac"></div>
     </div>
+    ${mktSuggHtml(d)}
     ${d.pool.length ? `<div class="mkt-row" style="grid-template-columns:${poolCols};${MKT_H};padding-bottom:4px"><div></div><div>Titre / Artiste</div><div style="text-align:right">Fit</div><div style="text-align:right">Pot</div><div style="text-align:right">Fam</div><div>Modules</div><div></div></div>${poolRows}`
       : '<div style="font-size:12px;color:var(--muted);padding:6px 0">Aucun titre pour l\'instant.</div>'}
   </div>`;
@@ -50070,6 +50232,8 @@ function renderMarketingPage(){
       #marketingView .mkt-mh-pre{font-family:var(--font-display);font-size:15px;font-weight:800;color:rgba(255,255,255,.6);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;padding-left:6px}
       #marketingView .mkt-mh.mod .mkt-mh-pre{color:rgba(11,29,58,.55)}
       #marketingView .mkt-mh-pre + input{padding-left:2px}
+      #marketingView .mkt-sugg{border:1.5px dashed var(--border);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--bg)}
+      #marketingView .mkt-sugg .mkt-row{background:transparent}
       #marketingView .mkt-fam{background:#F3F5F9;border:1.5px solid var(--border);border-left:4px solid #E6007E;border-radius:12px}
       #marketingView .mkt-fh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px}
       #marketingView .mkt-fh input{flex:1;min-width:160px;max-width:420px;font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--navy);border:1.5px solid transparent;border-radius:7px;padding:4px 6px;background:transparent}
