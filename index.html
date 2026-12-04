@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.292';
-const FPA_BUILD_ISO = '2026-12-04T10:45:00+01:00';
+const FPA_VERSION   = 'v30.293';
+const FPA_BUILD_ISO = '2026-12-04T12:40:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49060,29 +49060,45 @@ function mktTypeLabel(m){ const n = mktSlotsOf(m); return n + ' titre' + (n > 1 
  * « 💾 Sauvegarder » (et à la restauration d'une sauvegarde). Un module
  * absent de la référence est NOUVEAU (« À produire »), un module dont le
  * titre, les chansons (ou leur ordre) ou le texte diffèrent est MODIFIÉ
- * (« À modifier »). En-tête bleu marine = à jour, bleu clair = changé. Le
- * passage On air / Off air et la date de création ne comptent pas (rien à
- * produire). */
+ * (« À modifier »). En-tête bleu marine = à jour, bleu clair = changé.
+ * Depuis v30.293, le passage On air ↔ Off air compte aussi comme une
+ * modification ; la date de création ne compte pas. */
 function mktModSig(m){
   return norm((m && m.name) || '') + '§' + mktSongsOf(m).map(s => norm(s.title || '') + '|' + norm(s.artist || '')).join('#') + '§' + String((m && m.text) || '').trim();
 }
 function mktBaselineOf(d){
   if(!d.baseline || !d.baseline.sigs){
     // Première utilisation : l'existant est considéré comme à jour
-    d.baseline = { at: null, sigs: {} };
-    (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); });
+    d.baseline = { at: null, sigs: {}, onAir: {} };
+    (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); d.baseline.onAir[m.id] = m.onAir !== false; });
+  }
+  // v30.293 : référence antérieure sans statut On air / Off air mémorisé →
+  // le statut actuel est pris comme référence (pas de fausse alerte)
+  if(!d.baseline.onAir){
+    d.baseline.onAir = {};
+    (d.montages || []).forEach(m => { if(Object.prototype.hasOwnProperty.call(d.baseline.sigs, m.id)) d.baseline.onAir[m.id] = m.onAir !== false; });
   }
   return d.baseline;
 }
 function mktModStatus(d, m){
   const b = mktBaselineOf(d);
   if(!Object.prototype.hasOwnProperty.call(b.sigs, m.id)) return 'new';
-  return b.sigs[m.id] === mktModSig(m) ? null : 'changed';
+  if(b.sigs[m.id] !== mktModSig(m)) return 'changed';
+  // v30.293 : passage On air ↔ Off air = module modifié
+  if(Object.prototype.hasOwnProperty.call(b.onAir, m.id) && b.onAir[m.id] !== (m.onAir !== false)) return 'changed';
+  return null;
+}
+/** Détail lisible du changement d'antenne depuis la dernière sauvegarde. */
+function mktAirChange(d, m){
+  const b = mktBaselineOf(d);
+  if(!Object.prototype.hasOwnProperty.call(b.onAir, m.id)) return '';
+  const was = b.onAir[m.id], now = m.onAir !== false;
+  return was === now ? '' : (now ? 'Repassé on air' : 'Passé off air');
 }
 const MKT_STATUS_LABEL = { new: 'À produire', changed: 'À modifier' };
 function mktSetBaseline(d, at){
-  d.baseline = { at: at || new Date().toISOString(), sigs: {} };
-  (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); });
+  d.baseline = { at: at || new Date().toISOString(), sigs: {}, onAir: {} };
+  (d.montages || []).forEach(m => { d.baseline.sigs[m.id] = mktModSig(m); d.baseline.onAir[m.id] = m.onAir !== false; });
 }
 /** Met à jour l'en-tête d'un module sans tout redessiner (garde le focus). */
 function mktRefreshHeader(id){
@@ -49633,7 +49649,9 @@ function renderMarketingPage(){
   // 3) Modules (titre, chansons, texte)
   const slotCols = '16px 18px minmax(0,1fr) 40px 40px 40px 52px';
   const onList = d.montages.filter(m => m.onAir !== false), offList = d.montages.filter(m => m.onAir === false);
-  const shownMods = mktSorted(mktShowOff ? onList.concat(offList) : onList);
+  // Un module passé off air depuis la dernière sauvegarde reste affiché
+  // (en-tête bleu clair « À modifier ») jusqu'à la prochaine sauvegarde.
+  const shownMods = mktSorted(mktShowOff ? onList.concat(offList) : onList.concat(offList.filter(m => mktModStatus(d, m))));
   const cards = shownMods.map(m => {
     const mi = d.montages.indexOf(m);
     const songs = mktSongsOf(m);
@@ -49649,7 +49667,7 @@ function renderMarketingPage(){
     return `<div class="mkt-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;${on ? '' : 'opacity:.62'}">
       <div id="mkth-${m.id}" class="mkt-mh${mst ? ' mod' : ''}">
         <input data-mname="${m.id}" value="${escHtml(m.name || '')}" placeholder="Titre du module" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Titre du module">
-        <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
+        <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}" title="${escHtml(mktAirChange(d, m) || '')}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
         <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
         <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
       </div>
@@ -49870,7 +49888,7 @@ async function mktReportGenerate(refDate){
   const findCur = r => d.montages.find(m => m.id && m.id === r.id) || d.montages.find(m => norm(m.name || '') === norm(r.name || '') && !refM.some(x => x.id === m.id));
   const created = d.montages.filter(m => !findRef(m));
   const deleted = refM.filter(r => !findCur(r));
-  const changed = new Set(d.montages.filter(m => { const r = findRef(m); return r && (mktSongsSig(r) !== mktSongsSig(m) || norm(r.name || '') !== norm(m.name || '')); }).map(m => m.id));
+  const changed = new Set(d.montages.filter(m => { const r = findRef(m); return r && (mktSongsSig(r) !== mktSongsSig(m) || norm(r.name || '') !== norm(m.name || '') || (r.onAir !== false) !== (m.onAir !== false)); }).map(m => m.id));
   const m0 = document.getElementById('mktReportModal'); if(m0) m0.remove();
 
   const { jsPDF } = window.jspdf;
