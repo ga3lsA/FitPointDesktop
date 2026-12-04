@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.291';
-const FPA_BUILD_ISO = '2026-12-04T10:30:00+01:00';
+const FPA_VERSION   = 'v30.292';
+const FPA_BUILD_ISO = '2026-12-04T10:45:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49727,7 +49727,7 @@ async function exportMarketingPDF(snapshot){
   if(typeof window.jspdf === 'undefined'){ showToast('Bibliothèque PDF non chargée — vérifiez la connexion internet', 'err'); return; }
   const st = snapshot ? snapshot.station : mktSt(), d = snapshot || mktGet(st);
   mktNormalize(d);
-  if(!d.montages.filter(m => m.onAir !== false).length){ showToast('Aucun module à l\'antenne à exporter', 'err'); return; }
+  if(!d.montages.length){ showToast('Aucun module à exporter', 'err'); return; }
   const stLabel = (typeof STATION_LABELS !== 'undefined' && STATION_LABELS[st]) || st;
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit:'mm', format:'a4' });
@@ -49746,8 +49746,8 @@ async function exportMarketingPDF(snapshot){
     doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.setTextColor(...NAVY);
     doc.text('Mise à jour du marketing antenne', ML + 40, y + 7.5);
     doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(...MUTED);
-    const nOn = d.montages.filter(m => m.onAir !== false).length;
-    doc.text(truncateForPdf(doc, stLabel + ' — ' + dateStr + validStr + ' — ' + nOn + ' module' + (nOn > 1 ? 's' : ''), PW - MR - ML - 40), ML + 40, y + 14);
+    const nAll = d.montages.length, nOn = d.montages.filter(m => m.onAir !== false).length;
+    doc.text(truncateForPdf(doc, stLabel + ' — ' + dateStr + validStr + ' — ' + nAll + ' module' + (nAll > 1 ? 's' : '') + ' (' + nOn + ' on air' + (nAll - nOn ? ', ' + (nAll - nOn) + ' off air' : '') + ')', PW - MR - ML - 40), ML + 40, y + 14);
     doc.setDrawColor(...PINK); doc.setLineWidth(0.8); doc.line(ML, y + 19, PW - MR, y + 19);
     y += 26;
   }
@@ -49760,7 +49760,8 @@ async function exportMarketingPDF(snapshot){
   // v30.288 : modules de hauteur variable (0 à N chansons + texte), deux par ligne
   const textLines = m => { if(!m || !m.text || !m.text.trim()) return []; doc.setFont('helvetica','italic'); doc.setFontSize(8.5); return doc.splitTextToSize(m.text.trim(), BW - 8).slice(0, 14); };
   const blockH = m => !m ? 0 : 9 + mktSlotsOf(m) * 8 + (textLines(m).length ? textLines(m).length * 3.8 + 4 : 0) + 3;
-  const mods = mktSorted(d.montages.filter(m => m && m.onAir !== false));
+  // v30.292 : tous les modules (à l'antenne et off air), avec leur pastille
+  const mods = mktSorted(d.montages.filter(Boolean));
   for(let i = 0; i < mods.length; i += 2){
     const BH = Math.max(blockH(mods[i]), blockH(mods[i + 1]));
     if(y + BH > PH - 16){ footer(); doc.addPage(); page++; header(); }
@@ -49776,18 +49777,22 @@ async function exportMarketingPDF(snapshot){
       doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
       const cW = cTxt ? doc.getTextWidth(cTxt) : 0;
       if(cTxt) doc.text(cTxt, x + BW - 4, y + 6, { align:'right' });
-      // Statut depuis la dernière sauvegarde (export de l'état actuel seulement)
-      const mst = snapshot ? null : mktModStatus(d, m);
+      // Pastilles à droite du titre : statut depuis la dernière sauvegarde
+      // (export de l'état actuel seulement), puis On air / Off air (v30.292)
       let bW = 0;
-      if(mst){
-        const lbl = MKT_STATUS_LABEL[mst].toUpperCase();
-        doc.setFont('helvetica','bold'); doc.setFontSize(7);
-        bW = doc.getTextWidth(lbl) + 5;
-        const bx = x + BW - 4 - cW - (cTxt ? 3 : 0) - bW;
-        doc.setFillColor(...(mst === 'new' ? PINK : [30,111,217])); doc.roundedRect(bx, y + 2.2, bW, 4.8, 1.2, 1.2, 'F');
-        doc.setTextColor(255,255,255); doc.text(lbl, bx + 2.5, y + 5.6);
-        bW += 3;
-      }
+      const pill = (lbl, fill, fg) => {
+        doc.setFont('helvetica','bold'); doc.setFontSize(6.5);
+        const w = doc.getTextWidth(lbl) + 4;
+        const bx = x + BW - 4 - cW - (cTxt ? 2.5 : 0) - bW - w;
+        doc.setFillColor(...fill); doc.roundedRect(bx, y + 2.3, w, 4.6, 1.2, 1.2, 'F');
+        doc.setTextColor(...fg); doc.text(lbl, bx + 2, y + 5.55);
+        bW += w + 1.8;
+      };
+      const mst = snapshot ? null : mktModStatus(d, m);
+      if(mst) pill(MKT_STATUS_LABEL[mst].toUpperCase(), mst === 'new' ? PINK : [30,111,217], [255,255,255]);
+      if(m.onAir !== false) pill('ON AIR', [22,163,74], [255,255,255]);
+      else pill('OFF AIR', [205,212,224], [60,72,92]);
+      if(bW) bW += 1.2;
       doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255,255,255);
       doc.text(truncateForPdf(doc, m.name || 'Sans nom', BW - 10 - cW - bW), x + 4, y + 6.1);
       const songs = mktSongsOf(m), NSm = songs.length;
