@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.297';
-const FPA_BUILD_ISO = '2026-12-04T15:35:00+01:00';
+const FPA_VERSION   = 'v30.300';
+const FPA_BUILD_ISO = '2026-12-04T17:25:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -46717,12 +46717,13 @@ const DAILY_NON_MUSIC_RE = /^\s*(\$|ETM_)|\bLINER\b|JINGLE|ECRAN PUBLICITAIRE|PU
 /* Éléments non musicaux du conducteur (écrans pub, interventions animateur,
    habillage, infos) : gardés à part, dans day.slots, pour l'apprentissage des
    Écoutes antenne. day.items reste strictement la liste des titres musicaux. */
-const DAILY_SLOT_TYPES = { pub:'Écran pub', anim:'Intervention animateur', hab:'Habillage / jingle', info:'Info / météo / trafic', autre:'Autre' };
+const DAILY_SLOT_TYPES = { pub:'Écran pub', promo:'Promo antenne', anim:'Intervention animateur', hab:'Habillage / jingle', info:'Info / météo / trafic', autre:'Autre' };
 function dailyProgSlotType(label){
   const L = String(label || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if(/PROMO|AUTO.?PUB|BANDE.?ANNONCE|TEASER|TRAILER|\bB\.?A\b|MODULE|AUTO.?PROMO|\bOPE\b|OPERATION/.test(L)) return 'promo';
   if(/PUB|ECRAN|\bSPOT|ANNONCEUR|PARRAIN|SPONSOR|\bCOMMERCIAL/.test(L)) return 'pub';
   if(/FLASH|\bINFO|JOURNAL|METEO|TRAFIC|CIRCULATION|BOURSE|\bSPORTS?\b|\bJT\b|EDITION/.test(L)) return 'info';
-  if(/JINGLE|LINER|SWEEPER|VIRGULE|HABILLAGE|ID STATION|TOP HORAIRE|^\s*\$|PROMO|BANDE.?ANNONCE|\bBED\b|TAPIS|SHOTGUN|DROP|IDENT/.test(L)) return 'hab';
+  if(/JINGLE|LINER|SWEEPER|VIRGULE|HABILLAGE|ID STATION|TOP HORAIRE|^\s*\$|\bBED\b|TAPIS|SHOTGUN|DROP|IDENT/.test(L)) return 'hab';
   if(/ANIM|INTERV|ANTENNE|PRISE|PAROLE|\bLIVE\b|SPEAK|\bBREAK|\bTALK|CHRONIQ|EDITO|\bJEU\b|JEUX|INVIT|\bITW\b|INTERVIEW|LANCEMENT|ANNONCE|MICRO|STUDIO|\bVOIX\b|\bLINK\b|\bSEQUENCE|RUBRIQUE|BILLET|AUDITEUR|STANDARD|\bAPPEL/.test(L)) return 'anim';
   return 'autre';
 }
@@ -54816,7 +54817,9 @@ async function airDriveIndex(){
 async function airPushDrive(item){
   if(!airDriveOn() || !isAdmin()) return;
   try{
-    await driveCall('save', 'aircheck_' + item.id, await fpaGzipString(JSON.stringify(item)));
+    // Drive garde le texte d'origine : les corrections voyagent à part (apprentissage)
+    const raw = Object.assign({}, item, { segments: (item.segments || []).map(g => ({ s: g.s, e: g.e, t: g.o !== undefined ? g.o : g.t })) });
+    await driveCall('save', 'aircheck_' + item.id, await fpaGzipString(JSON.stringify(raw)));
     const idx = await airDriveIndex();
     idx.items = idx.items || {}; idx.items[item.id] = { name: item.name, station: item.station, date: item.date, start: item.start, duration: item.duration, createdAt: item.createdAt };
     await driveCall('save', AIR_DRIVE_INDEX, JSON.stringify(idx));
@@ -54844,7 +54847,8 @@ async function airPullDrive(){
 }
 async function airDelete(id){
   const it = airStore.items.find(x => x.id === id);
-  if(!it || !confirm('Supprimer la transcription « ' + it.name + ' » ?')) return;
+  if(!it || !confirm('Supprimer la transcription « ' + it.name + ' » ?\n\nCe que vous lui avez appris (passages étiquetés) reste dans l\'apprentissage.')) return;
+  try{ await airLearnLoad(); airTrain(); }catch(e){}   // fige ses étiquettes avant suppression
   airStore.items = airStore.items.filter(x => x.id !== id);
   if(airUI.open === id) airUI.open = null;
   await airSaveLocal();
@@ -55043,16 +55047,17 @@ function airStats(it){
   const segs = it.segments || [];
   const cls = airClassify(it);
   const byCat = {}; AIR_CAT_IDS.forEach(c => byCat[c] = 0);
-  let talk = 0, words = 0, animWords = 0, blocks = 0, pubBreaks = 0, lastE = -1e9, lastCat = null, lastPubE = -1e9;
+  let promoN = 0, talk = 0, words = 0, animWords = 0, blocks = 0, pubBreaks = 0, lastE = -1e9, lastCat = null, lastPubE = -1e9;
   segs.forEach((g, i) => {
     const d = Math.min(30, Math.max(0, g.e - g.s)), c = cls[i].cat, w = g.t.split(/\s+/).filter(Boolean).length;
     talk += d; byCat[c] += d; words += w;
     if(c === 'anim'){ animWords += w; if(lastCat !== 'anim' || g.s - lastE > 20) blocks++; }
     if(c === 'pub'){ if(g.s - lastPubE > 45) pubBreaks++; lastPubE = g.e; }
+    if(c === 'promo'){ if(lastCat !== 'promo' || g.s - lastE > 20) promoN++; }
     lastCat = c; lastE = g.e;
   });
   const D = it.duration || 0;
-  return { talk, byCat, words, animWords, blocks, pubBreaks,
+  return { talk, byCat, words, animWords, blocks, pubBreaks, promoN,
     music: Math.max(0, D - talk + byCat.song),
     wpm: byCat.anim ? animWords / (byCat.anim / 60) : 0,
     share: D ? talk / D * 100 : 0, animShare: D ? byCat.anim / D * 100 : 0,
@@ -55060,7 +55065,7 @@ function airStats(it){
     conf: cls.length ? cls.filter(c => c.src === 'auto').reduce((s, c) => s + c.p, 0) / Math.max(1, cls.filter(c => c.src === 'auto').length) : 0 };
 }
 /** Segments « parlés antenne » : ni paroles de chanson ni publicité. */
-function airSpokenIdx(it){ const cls = airClassify(it); return (it.segments || []).map((g, i) => i).filter(i => cls[i].cat !== 'song' && cls[i].cat !== 'pub'); }
+function airSpokenIdx(it){ const cls = airClassify(it); return (it.segments || []).map((g, i) => i).filter(i => cls[i].cat !== 'song' && cls[i].cat !== 'pub' && cls[i].cat !== 'promo'); }
 let airRefCache = null, airRefAt = 0;
 /** Référentiel FPA d'artistes et de titres (Playlist, programmation quotidienne, attributs). */
 function airReference(st){
@@ -55165,12 +55170,13 @@ function airSearch(q){
 const AIR_CATS = {
   anim: { label:'Animateur',             short:'Anim',   color:'#0B1D3A', key:'1' },
   pub:  { label:'Publicité',             short:'Pub',    color:'#E8590C', key:'2' },
+  promo:{ label:'Promo antenne',         short:'Promo',  color:'#DB2777', key:'6' },
   song: { label:'Paroles de chanson',    short:'Chanson',color:'#8B5CF6', key:'3' },
   hab:  { label:'Habillage / jingle',    short:'Habill.',color:'#0E9AAD', key:'4' },
   info: { label:'Info / météo / trafic', short:'Info',   color:'#15803D', key:'5' }
 };
 const AIR_CAT_IDS = Object.keys(AIR_CATS);
-const AIR_SLOT_CAT = { pub:'pub', anim:'anim', hab:'hab', info:'info' };
+const AIR_SLOT_CAT = { pub:'pub', promo:'promo', anim:'anim', hab:'hab', info:'info' };
 const AIR_LEARN_KEY = 'fpa_air_learn_v1';
 const AIR_AD_RE = /\b0\s?[1-9](?:[\s.]?\d\d){4}\b|\b(?:3[0-9]{3})\b|www|point fr|point com|\.fr\b|\.com\b|\beuros?\b|€|\boffre|\bpromo|jusqu'?au \d|\bmagasins?\b|conditions|disponible (?:chez|en|sur)|rendez-vous (?:sur|chez|dans)|\bseulement\b|\bprix\b|remise|soldes|gratuit|\bappel(?:ez|er)\b|valable|dans la limite|réserv(?:ez|ation)|\bchez votre\b|concessionnaire|\bmutuelle|assurance|crédit|\bTAEG\b|un crédit vous engage|application|téléchargez|en ce moment|\bm(?:ag|ar)ché\b|\bsupermarch|hypermarch|\brenseignements?\b|\bsite\b|\bboutique|livraison/gi;
 const AIR_INFO_RE = /\bm[ée]t[ée]o\b|degr[ée]s|temp[ée]ratures?|nuageu|ensoleill|averses?|pluie|orages?|\btrafic\b|bouchons?|ralentissements?|\bkilom[eè]tres?\b|périphérique|autoroute|\bA\s?\d{1,2}\b|\bflash\b|\bjournal\b|gouvernement|ministre|président|\bpolice\b|enquête|\bselon\b|\bmorts?\b|bless[ée]s?|\bpour cent\b|élection|\bbourse\b|\bmatch\b|\bscore\b|ligue|\bbutt?\b/gi;
@@ -55185,7 +55191,10 @@ async function airLearnLoad(){
   if(airLearn) return airLearn;
   let s = null;
   try{ s = await idbGet(AIR_LEARN_KEY); }catch(e){}
-  airLearn = { labels: (s && s.labels) || {}, slotTypes: (s && s.slotTypes) || {} };
+  // samples : copie figée des indices de chaque passage étiqueté (« type\tindices »),
+  // pour que l'apprentissage survive à la suppression de l'écoute.
+  airLearn = { labels: (s && s.labels) || {}, slotTypes: (s && s.slotTypes) || {}, samples: (s && s.samples) || {},
+    fixes: (s && s.fixes) || {}, edits: (s && s.edits) || {}, opts: (s && s.opts) || {} };
   return airLearn;
 }
 function airLearnSave(){
@@ -55196,7 +55205,8 @@ function airLearnSave(){
 function airSegKey(it, g){ return it.id + '|' + g.s; }
 function airSlotCat(sl){
   const o = airLearn && airLearn.slotTypes[norm(sl.label || '')];
-  const t = o || sl.type || 'autre';
+  // type recalculé depuis le libellé (les imports antérieurs classaient la promo en habillage)
+  const t = o || (typeof dailyProgSlotType === 'function' ? dailyProgSlotType(sl.label) : sl.type) || 'autre';
   return AIR_SLOT_CAT[t] || null;
 }
 
@@ -55305,23 +55315,41 @@ function airSegInfo(it, i, cond, t0){
   const otherItems = new Set(dups.map(k => k.split('|')[0]).filter(x => x !== it.id)).size;
   const sameFar = dups.filter(k => { const [id, j] = k.split('|'); return id === it.id && Math.abs(it.segments[+j].s - g.s) > 600; }).length;
   const chorus = dups.filter(k => { const [id, j] = k.split('|'); return id === it.id && Math.abs(it.segments[+j].s - g.s) <= 240; }).length;
-  return { n, toks, nw, ad, info, anim, stn, en, ctx: ctx ? ctx.cat : null, ctxLabel: ctx ? ctx.label : '', near, edge, otherItems, sameFar, chorus, dups };
+  const mkt = airMktMatch(it.station, toks);
+  return { n, toks, nw, ad, info, anim, stn, en, mkt, ctx: ctx ? ctx.cat : null, ctxLabel: ctx ? ctx.label : '', near, edge, otherItems, sameFar, chorus, dups };
+}
+/** Le passage reprend-il le texte d'un module Marketing antenne ? (part de ses mots présents dans un module) */
+let airMktCache = null;
+function airMktMatch(st, toks){
+  let mods = [];
+  try{ mods = (mktGet(st) || {}).montages || []; }catch(e){}
+  const sig = st + '|' + mods.map(m => (m.text || '').length).join(',');
+  if(!airMktCache || airMktCache.sig !== sig){
+    airMktCache = { sig, sets: mods.map(m => new Set(norm(m.text || '').split(' ').filter(w => w.length > 2 && !AIR_STOP.has(w)))).filter(x => x.size >= 3) };
+  }
+  const w = toks.filter(x => x.length > 2 && !AIR_STOP.has(x));
+  if(w.length < 3 || !airMktCache.sets.length) return 0;
+  let best = 0;
+  airMktCache.sets.forEach(set => { const r = w.filter(x => set.has(x)).length / w.length; if(r > best) best = r; });
+  return best;
 }
 function airRuleScores(f){
-  const s = { anim: 0.5, pub: 0, song: -0.2, hab: -0.4, info: -0.6 };
+  const s = { anim: 0.5, pub: 0, promo: -0.4, song: -0.2, hab: -0.4, info: -0.6 };
   if(f.ctx){
     if(f.ctx === 'song'){ if(f.edge) s.anim += 1.4; else s.song += 2; }
     else s[f.ctx] += 2.2;
   }
   Object.keys(f.near).forEach(c => { if(c !== f.ctx) s[c] += 0.5; });
   s.pub += 1.1 * Math.min(3, f.ad);
+  if(f.stn && f.ad){ s.promo += 0.6 * Math.min(3, f.ad) + 0.6; s.pub -= 0.8; }   // « rendez-vous sur europe2.fr », « l'appli RFM »…
+  if(f.mkt >= 0.6){ s.promo += 2.4; s.pub -= 0.5; } else if(f.mkt >= 0.4) s.promo += 1;
   s.info += 1.1 * Math.min(3, f.info);
   s.anim += 0.6 * Math.min(3, f.anim);
-  if(f.stn){ s.hab += 0.9; s.anim += 0.3; }
+  if(f.stn){ s.hab += 0.9; s.promo += 1; s.anim += 0.3; }
   if(f.en > 0.35 && f.nw >= 4){ s.song += 1.6; s.anim -= 0.6; }
   if(f.chorus){ s.song += 1.2; }
-  if(f.otherItems){ s.pub += 0.9; s.hab += 0.9; s.song += 0.3; s.anim -= 1; s.info -= 0.5; }
-  if(f.sameFar){ s.pub += 0.5; s.hab += 0.6; }
+  if(f.otherItems){ s.pub += 0.9; s.promo += 0.9; s.hab += 0.9; s.song += 0.3; s.anim -= 1; s.info -= 0.5; }
+  if(f.sameFar){ s.pub += 0.5; s.promo += 0.5; s.hab += 0.6; }
   if(f.nw <= 5 && (f.otherItems || f.sameFar)) s.hab += 0.8;
   return s;
 }
@@ -55336,6 +55364,7 @@ function airFeatList(f){
   if(f.info) flags.push('info');
   if(f.anim) flags.push('animcue');
   if(f.stn) flags.push('station');
+  if(f.mkt >= 0.6) flags.push('marketing'); else if(f.mkt >= 0.4) flags.push('marketing_part');
   if(f.en > 0.35) flags.push('anglais');
   if(f.chorus) flags.push('refrain');
   if(f.otherItems) flags.push('repete');
@@ -55353,18 +55382,30 @@ function airTrain(){
   const byId = {};
   (airStore ? airStore.items : []).forEach(it => byId[it.id] = it);
   const ctxCache = {};
+  let snapAdded = false;
   Object.entries(airLearn.labels).forEach(([k, c]) => {
     if(!AIR_CATS[c]) return;
     const cut = k.lastIndexOf('|'), id = k.slice(0, cut), s = +k.slice(cut + 1);
-    const it = byId[id]; if(!it) return;
-    const i = it.segments.findIndex(g => g.s === s); if(i < 0) return;
-    if(!ctxCache[id]) ctxCache[id] = { cond: airConductor(it.station, it.date), t0: airStartSec(it) };
-    const f = airSegInfo(it, i, ctxCache[id].cond, ctxCache[id].t0);
-    const fl = airFeatList(f);
+    const it = byId[id];
+    const i = it ? it.segments.findIndex(g => g.s === s) : -1;
+    let f = null, fl;
+    if(i >= 0){
+      if(!ctxCache[id]) ctxCache[id] = { cond: airConductor(it.station, it.date), t0: airStartSec(it) };
+      f = airSegInfo(it, i, ctxCache[id].cond, ctxCache[id].t0);
+      fl = airFeatList(f);
+      const snap = c + '\t' + fl.join(' ') + '\t' + String(it.segments[i].t || '').replace(/[\t\n]+/g, ' ');
+      if(airLearn.samples[k] !== snap){ airLearn.samples[k] = snap; snapAdded = true; }
+    } else {
+      // écoute supprimée : on garde ce qu'elle a appris (copie figée)
+      const snap = airLearn.samples[k];
+      if(!snap) return;
+      fl = (snap.split('\t')[1] || '').split(' ').filter(Boolean);
+    }
     samples.push({ c, fl, f, k });
     docs[c]++;
     fl.forEach(x => { counts[c][x] = (counts[c][x] || 0) + 1; tot[c]++; vocab.add(x); });
   });
+  if(snapAdded){ try{ idbSet(AIR_LEARN_KEY, airLearn).catch(() => {}); }catch(e){} try{ if(typeof fpaSyncSchedule === 'function') fpaSyncSchedule('airLearn', 8000); }catch(e){} }
   airModel = { ver: airLearnVer, nItems: airStore ? airStore.items.length : 0, counts, tot, docs, V: vocab.size + 1, n: samples.length, samples };
   return airModel;
 }
@@ -55423,6 +55464,7 @@ function airLearnAccuracy(){
   let ok = 0, okRules = 0;
   const conf = {};
   M.samples.forEach(sm => {
+    if(!sm.f) return;   // copie d'une écoute supprimée : sert à l'entraînement, pas à l'évaluation
     const cnt = {}; sm.fl.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
     const r = airCombine(airRuleScores(sm.f), M.n - 1 >= 3 ? airNbScores(M, sm.fl, { c: sm.c, fl: sm.fl, cnt }) : null, M.n - 1);
     const r0 = airCombine(airRuleScores(sm.f), null, 0);
@@ -55430,11 +55472,17 @@ function airLearnAccuracy(){
     if(r0.cat === sm.c) okRules++;
     conf[sm.c] = conf[sm.c] || { n: 0, ok: 0 }; conf[sm.c].n++; if(r.cat === sm.c) conf[sm.c].ok++;
   });
-  return { n: M.n, acc: ok / M.n, accRules: okRules / M.n, conf };
+  const nE = M.samples.filter(x => x.f).length;
+  if(nE < 5) return null;
+  return { n: nE, acc: ok / nE, accRules: okRules / nE, conf };
 }
 function airSetLabel(id, s, cat){
   const k = id + '|' + s;
-  if(cat && AIR_CATS[cat]) airLearn.labels[k] = cat; else delete airLearn.labels[k];
+  if(cat && AIR_CATS[cat]){
+    airLearn.labels[k] = cat;
+    const sn = airLearn.samples[k];
+    if(sn) airLearn.samples[k] = cat + sn.slice(sn.indexOf('\t'));
+  } else { delete airLearn.labels[k]; delete airLearn.samples[k]; }
   airLearnSave();
 }
 function airSetSlotType(labelNorm, type){
@@ -55461,7 +55509,7 @@ function airSlotLabels(st){
   const m = {};
   Object.values(days).forEach(d => (d.slots || []).forEach(sl => {
     const k = norm(sl.label || ''); if(!k) return;
-    if(!m[k]) m[k] = { k, label: sl.label, type: sl.type, n: 0 };
+    if(!m[k]) m[k] = { k, label: sl.label, type: typeof dailyProgSlotType === 'function' ? dailyProgSlotType(sl.label) : sl.type, n: 0 };
     m[k].n++;
   }));
   return Object.values(m).sort((a, b) => b.n - a.n);
@@ -55500,11 +55548,22 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
     const out = {};
     Object.entries(airLearn.labels).forEach(([k, v]) => out['lab|' + k] = v);
     Object.entries(airLearn.slotTypes).forEach(([k, v]) => out['slt|' + k] = v);
+    Object.entries(airLearn.samples).forEach(([k, v]) => { if(airLearn.labels[k]) out['smp|' + k] = v; });
+    Object.entries(airLearn.fixes || {}).forEach(([k, v]) => out['fix|' + k] = v);
+    Object.entries(airLearn.edits || {}).forEach(([k, v]) => out['edt|' + k] = v);
+    if(airLearn.opts && airLearn.opts.autoFix === false) out['opt|autoFix'] = '0';
     return out;
   },
   apply: (set, del) => {
-    Object.entries(set).forEach(([k, v]) => { if(k.startsWith('lab|')) airLearn.labels[k.slice(4)] = v; else if(k.startsWith('slt|')) airLearn.slotTypes[k.slice(4)] = v; });
-    del.forEach(k => { if(k.startsWith('lab|')) delete airLearn.labels[k.slice(4)]; else if(k.startsWith('slt|')) delete airLearn.slotTypes[k.slice(4)]; });
+    Object.entries(set).forEach(([k, v]) => { if(k.startsWith('lab|')) airLearn.labels[k.slice(4)] = v; else if(k.startsWith('slt|')) airLearn.slotTypes[k.slice(4)] = v; else if(k.startsWith('smp|')) airLearn.samples[k.slice(4)] = v;
+      else if(k.startsWith('fix|')) (airLearn.fixes = airLearn.fixes || {})[k.slice(4)] = v;
+      else if(k.startsWith('edt|')) (airLearn.edits = airLearn.edits || {})[k.slice(4)] = v;
+      else if(k === 'opt|autoFix') (airLearn.opts = airLearn.opts || {}).autoFix = v !== '0'; });
+    del.forEach(k => { if(k.startsWith('lab|')) delete airLearn.labels[k.slice(4)]; else if(k.startsWith('slt|')) delete airLearn.slotTypes[k.slice(4)]; else if(k.startsWith('smp|')) delete airLearn.samples[k.slice(4)];
+      else if(k.startsWith('fix|')) delete (airLearn.fixes || {})[k.slice(4)];
+      else if(k.startsWith('edt|')) delete (airLearn.edits || {})[k.slice(4)];
+      else if(k === 'opt|autoFix') (airLearn.opts = airLearn.opts || {}).autoFix = true; });
+    airTextSig = '';
     airLearnVer++;
     try{ idbSet(AIR_LEARN_KEY, airLearn).catch(() => {}); }catch(e){}
     if(typeof analyseSubView !== 'undefined' && analyseSubView === 'air') renderAirPage();
@@ -55513,6 +55572,114 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
 airLearnLoad();
 
 
+
+/* ── Revoir les étiquettes déjà posées (v30.300) ───────────────────────── */
+const airRev = { cat: '', q: '', sel: new Set(), sort: 'promo', n: 100 };
+/** Texte d'un passage étiqueté : l'écoute si elle existe, sinon la copie figée. */
+function airLabelText(k){
+  const cut = k.lastIndexOf('|'), id = k.slice(0, cut), s = +k.slice(cut + 1);
+  const it = airStore && airStore.items.find(x => x.id === id);
+  const g = it && it.segments.find(x => x.s === s);
+  if(g) return { it, g, text: g.t };
+  const sn = airLearn.samples[k] || '';
+  const parts = sn.split('\t');
+  if(parts[2]) return { it: null, g: null, text: parts[2] };
+  // anciennes copies : texte reconstitué (sans accents ni ponctuation) depuis les paires de mots
+  const fl = (parts[1] || '').split(' ');
+  const bi = fl.filter(x => x.startsWith('b:')).map(x => x.slice(2).split('_'));
+  const text = bi.length ? [bi[0][0]].concat(bi.map(b => b[1])).join(' ') : fl.filter(x => x.startsWith('w:')).map(x => x.slice(2)).join(' ');
+  return { it: null, g: null, text, approx: true };
+}
+function airRevRows(){
+  const M = airTrain();
+  const fmap = {}; M.samples.forEach(sm => fmap[sm.k] = sm);
+  return Object.entries(airLearn.labels).filter(([k, c]) => AIR_CATS[c]).map(([k, c]) => {
+    const t = airLabelText(k), sm = fmap[k];
+    let pPromo = 0, pPub = 0;
+    if(sm && sm.f){ const r = airCombine(airRuleScores(sm.f), null, 0); pPromo = r.probs.promo; pPub = r.probs.pub; }
+    else if(sm){ pPromo = sm.fl.includes('f:station') ? 0.6 : 0; }
+    return { k, c, t, pPromo, pPub };
+  });
+}
+function airRevOpen(cat){
+  airRev.cat = cat != null ? cat : 'pub'; airRev.q = ''; airRev.sel = new Set(); airRev.n = 100;
+  const old = document.getElementById('airRevModal'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'airRevModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.addEventListener('click', e => { if(e.target === ov) airRevClose(); });
+  ov.innerHTML = '<div id="airRevBox" style="background:var(--white);border-radius:16px;width:100%;max-width:880px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(11,29,58,.3)"></div>';
+  document.body.appendChild(ov);
+  airRevRender();
+}
+function airRevClose(){ const o = document.getElementById('airRevModal'); if(o) o.remove(); renderAirPage(); }
+function airRevSet(field, v){ airRev[field] = v; if(field === 'cat'){ airRev.sel = new Set(); airRev.n = 100; } airRevRender(field === 'q'); }
+function airRevToggle(k, on){ if(on) airRev.sel.add(k); else airRev.sel.delete(k); airRevRender(); }
+function airRevSelectAll(on){ airRev.sel = on ? new Set(airRevShown().map(r => r.k)) : new Set(); airRevRender(); }
+function airRevShown(){
+  let rows = airRevRows();
+  if(airRev.cat) rows = rows.filter(r => r.c === airRev.cat);
+  if(airRev.q){ const q = norm(airRev.q); rows = rows.filter(r => norm(r.t.text).includes(q)); }
+  if(airRev.sort === 'promo') rows.sort((a, b) => b.pPromo - a.pPromo);
+  else rows.sort((a, b) => a.k.localeCompare(b.k));
+  return rows;
+}
+function airRevApply(cat, keys){
+  keys = keys || [...airRev.sel];
+  if(!keys.length) return;
+  keys.forEach(k => {
+    if(cat === '__del'){ delete airLearn.labels[k]; delete airLearn.samples[k]; return; }
+    airLearn.labels[k] = cat;
+    const sn = airLearn.samples[k];
+    if(sn) airLearn.samples[k] = cat + sn.slice(sn.indexOf('\t'));
+  });
+  airLearnSave();
+  airRev.sel = new Set();
+  showToast('✓ ' + keys.length + ' étiquette' + (keys.length > 1 ? 's' : '') + (cat === '__del' ? ' retirée' + (keys.length > 1 ? 's' : '') : ' → ' + AIR_CATS[cat].label), 'success');
+  airRevRender();
+}
+function airRevRender(keepFocus){
+  const box = document.getElementById('airRevBox'); if(!box) return;
+  const all = airRevRows();
+  const counts = {}; all.forEach(r => counts[r.c] = (counts[r.c] || 0) + 1);
+  const rows = airRevShown();
+  const shown = rows.slice(0, airRev.n);
+  const opt = (sel) => AIR_CAT_IDS.map(c => `<option value="${c}" ${c === sel ? 'selected' : ''}>${escHtml(AIR_CATS[c].label)}</option>`).join('');
+  const nSel = airRev.sel.size;
+  const caret = keepFocus && document.activeElement && document.activeElement.id === 'airRevQ' ? document.activeElement.selectionStart : null;
+  box.innerHTML = `<div style="padding:20px 22px 10px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <div><div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">🎓 Revoir mes étiquettes</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:4px">${all.length} passage(s) étiqueté(s), toutes écoutes confondues (y compris supprimées). Changer une étiquette réentraîne l'apprentissage.</div></div>
+        <button class="btn-ghost" onclick="airRevClose()" style="font-size:12px;padding:6px 12px">Fermer</button>
+      </div>
+      <div class="air-filt" style="margin-top:12px">${['', ...AIR_CAT_IDS].map(c => `<button class="${airRev.cat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airRevSet('cat','${c}')">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + (counts[c] || 0) + '</span>' : 'Toutes <span>' + all.length + '</span>'}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="airRevQ" value="${escHtml(airRev.q)}" oninput="airRevSet('q', this.value)" placeholder="Filtrer par mot (ex. le nom de la station)…" style="flex:1;min-width:200px;font-size:12px;padding:6px 9px;border-radius:7px;border:1.5px solid var(--border)">
+        <select onchange="airRevSet('sort', this.value)" style="font-size:11.5px;padding:5px 7px;border-radius:7px">
+          <option value="promo" ${airRev.sort === 'promo' ? 'selected' : ''}>Promo probable d'abord</option>
+          <option value="ecoute" ${airRev.sort === 'ecoute' ? 'selected' : ''}>Par écoute</option></select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:8px 10px;border-radius:9px;background:${nSel ? '#FDF2F8' : 'var(--bg)'}">
+        <label style="font-size:11.5px;cursor:pointer;display:flex;gap:5px;align-items:center"><input type="checkbox" ${nSel && nSel >= rows.length ? 'checked' : ''} onchange="airRevSelectAll(this.checked)"> tout sélectionner (${rows.length})</label>
+        <span style="font-size:11.5px;color:var(--text2);margin-left:auto">${nSel} sélectionné(s) →</span>
+        ${['promo', 'pub'].map(c => `<button class="btn-ghost" ${nSel ? '' : 'disabled'} onclick="airRevApply('${c}')" style="font-size:11px;padding:4px 10px;color:${AIR_CATS[c].color};font-weight:800">${escHtml(AIR_CATS[c].label)}</button>`).join('')}
+        <select ${nSel ? '' : 'disabled'} onchange="if(this.value){ airRevApply(this.value); }" style="font-size:11px;padding:4px 6px;border-radius:7px"><option value="">Autre type…</option>${opt('')}<option value="__del">Retirer l'étiquette</option></select>
+      </div>
+    </div>
+    <div style="overflow:auto;padding:0 22px 18px;flex:1">
+      ${shown.map(r => {
+        const where = r.t.it ? escHtml((r.t.it.date ? formatDateFr(r.t.it.date).slice(0, 5) + ' ' : '') + airClock(r.t.it, r.t.g.s)) + ' · ' + escHtml(r.t.it.name) : '<i>écoute supprimée</i>';
+        return `<div style="display:grid;grid-template-columns:20px minmax(0,1fr) 150px;gap:8px;align-items:start;padding:7px 2px;border-top:1px solid var(--border)">
+          <input type="checkbox" ${airRev.sel.has(r.k) ? 'checked' : ''} onchange="airRevToggle('${jsAttrEscape(r.k)}', this.checked)" style="margin-top:3px">
+          <div style="min-width:0"><div style="font-size:12.5px;line-height:1.45;color:var(--text)">${escHtml(r.t.text)}${r.t.approx ? ' <span style="color:var(--muted);font-size:10px" title="Texte reconstitué depuis l\'apprentissage (écoute supprimée)">≈</span>' : ''}</div>
+            <div style="font-size:10.5px;color:var(--muted);margin-top:2px">${where}${r.pPromo >= 0.3 && r.c !== 'promo' ? ' · <b style="color:' + AIR_CATS.promo.color + '">promo probable</b>' : ''}</div></div>
+          <select onchange="airRevApply(this.value, ['${jsAttrEscape(r.k)}'])" style="font-size:11px;padding:3px 5px;border-radius:7px;color:${AIR_CATS[r.c].color};font-weight:800">${opt(r.c)}<option value="__del">Retirer</option></select>
+        </div>`; }).join('') || '<div style="font-size:12px;color:var(--muted);padding:14px 0">Aucune étiquette ici.</div>'}
+      ${rows.length > shown.length ? `<div style="text-align:center;padding:10px"><button class="btn-ghost" onclick="airRevSet('n', ${airRev.n + 100})" style="font-size:11px;padding:4px 12px">Afficher 100 de plus (${rows.length - shown.length} restants)</button></div>` : ''}
+    </div>`;
+  if(caret != null){ const i = document.getElementById('airRevQ'); if(i){ i.focus(); i.setSelectionRange(caret, caret); } }
+}
 /* ── Apprentissage : interface ────────────────────────────────────────── */
 function airReasons(f){
   const r = [];
@@ -55523,6 +55690,7 @@ function airReasons(f){
   if(f.ad) r.push('indices publicitaires (prix, site, offre…)');
   if(f.info) r.push('indices info / météo / trafic');
   if(f.stn) r.push('nom de la station');
+  if(f.mkt >= 0.4) r.push('reprend le texte d\'un module Marketing antenne (' + Math.round(f.mkt * 100) + ' %)');
   if(f.en > 0.35) r.push('surtout en anglais');
   return r;
 }
@@ -55592,9 +55760,10 @@ function renderAirLearn(open){
   return `<div class="air-card" id="airLearnCard" style="border-color:var(--cyan-mid)">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
       <div><div class="air-h" style="margin-bottom:2px">🎓 Apprentissage — ${queue.length ? queue.length + (queue.length >= 40 ? '+' : '') + ' passage(s) à vérifier' : 'écoute vérifiée'}</div>
-        <div style="font-size:11px;color:var(--muted)">Touches <kbd>1</kbd>–<kbd>5</kbd> pour choisir · <kbd>Entrée</kbd> valide la proposition · <kbd>→</kbd> passe · <kbd>P</kbd> réécoute. Un passage identique ailleurs reprend votre choix.</div></div>
+        <div style="font-size:11px;color:var(--muted)">Touches <kbd>1</kbd>–<kbd>6</kbd> pour choisir · <kbd>Entrée</kbd> valide la proposition · <kbd>→</kbd> passe · <kbd>P</kbd> réécoute. Un passage identique ailleurs reprend votre choix.</div></div>
       <div style="text-align:right;font-size:11.5px;color:var(--text2)">${nLab} étiquette(s) au total${acc ? `<br>précision estimée <b style="color:var(--navy)">${Math.round(acc.acc * 100)} %</b> <span style="color:var(--muted)">(règles seules ${Math.round(acc.accRules * 100)} %)</span>` : '<br><span style="color:var(--muted)">précision estimée à partir de 5 étiquettes</span>'}
-        <br><label style="cursor:pointer;font-size:11px"><input type="checkbox" ${airUI.autoPlay ? 'checked' : ''} onchange="airUI.autoPlay=this.checked"> lecture auto du passage</label></div>
+        <br><label style="cursor:pointer;font-size:11px"><input type="checkbox" ${airUI.autoPlay ? 'checked' : ''} onchange="airUI.autoPlay=this.checked"> lecture auto du passage</label>
+        ${nLab ? `<br><button class="btn-ghost" onclick="airRevOpen('pub')" style="font-size:11px;padding:3px 9px;margin-top:4px">Revoir mes étiquettes…</button>` : ''}</div>
     </div>
     <div style="font-size:11.5px;color:var(--text2);margin:8px 0">${condLine}${needRefresh ? ` <button class="btn-ghost" onclick="airRefreshSlots('${open.station}',['${open.date}'])" style="font-size:11px;padding:2px 8px">↻ Récupérer les écrans pub / interventions de ce conducteur</button>` : ''}</div>
     ${card}
@@ -55605,6 +55774,7 @@ if(!window.__airLearnKeys){
   window.__airLearnKeys = true;
   document.addEventListener('keydown', e => {
     if(typeof analyseSubView === 'undefined' || analyseSubView !== 'air' || !airUI.learn || !airUI.cur) return;
+    if(document.getElementById('airRevModal')) return;
     const tg = e.target;
     if(tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable)) return;
     if(e.ctrlKey || e.metaKey || e.altKey) return;
@@ -55614,6 +55784,244 @@ if(!window.__airLearnKeys){
     else if(e.key === 'ArrowRight'){ e.preventDefault(); airLearnSkip(); }
     else if(e.key === 'p' || e.key === 'P'){ e.preventDefault(); airPlay(airUI.cur.id, airUI.cur.s); }
   });
+}
+
+
+/* ── Corrections de transcription (v30.299) ───────────────────────────────
+   Le texte affiché et analysé = texte d'origine de Whisper (g.o), ou votre
+   correction manuelle du passage, puis :
+   1) dictionnaire de corrections (« jamie miler » → « Jamie Miller ») appris
+      de vos corrections et appliqué à toutes les écoutes ;
+   2) correction automatique des noms connus (titres, artistes de la playlist,
+      des conducteurs, des fiches titres, stations, modules marketing) quand
+      un groupe de mots s'en approche à l'oreille.
+   Corrections manuelles, dictionnaire et réglage : IndexedDB + Drive
+   (ensemble « Apprentissage Écoutes antenne »). */
+let airTextSig = '';
+function airPhon(s){
+  return norm(s).replace(/\s+/g, '')
+    .replace(/ph/g, 'f').replace(/ck|qu|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k')
+    .replace(/dj|dg/g, 'j').replace(/ou|oo|w/g, 'u').replace(/ee|ea|y/g, 'i').replace(/ai|ei/g, 'e')
+    .replace(/z/g, 's').replace(/x/g, 'ks').replace(/h/g, '').replace(/(.)\1+/g, '$1').replace(/[es]+$/, '');
+}
+function airLev(a, b){
+  if(a === b) return 0;
+  const m = a.length, n = b.length;
+  if(!m || !n) return m || n;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j), cur = new Array(n + 1);
+  for(let i = 1; i <= m; i++){
+    cur[0] = i;
+    for(let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    [prev, cur] = [cur, prev];
+  }
+  return prev[n];
+}
+/** Lexique des noms connus, indexé par les 2 premières lettres phonétiques. */
+let airLexCache = null;
+function airLexicon(st){
+  const ref = airReference(st);
+  const mk = (() => { try{ return (mktGet(st) || {}).montages || []; }catch(e){ return []; } })();
+  const sig = st + '|' + ref.artists.length + '|' + ref.titles.length + '|' + mk.length;
+  if(airLexCache && airLexCache.sig === sig) return airLexCache;
+  const seen = new Set(), by = new Map();
+  const add = name => {
+    name = String(name || '').trim();
+    const n = norm(name); if(!n || seen.has(n)) return;
+    const words = n.split(' ');
+    const ph = airPhon(n);
+    if(ph.length < 5) return;
+    if(words.length === 1 && (ph.length < 7 || AIR_STOP.has(n))) return;
+    seen.add(n);
+    const e = { name: titleCaseDisplay(name), n, words: words.length, ph };
+    const k = ph.slice(0, 2);
+    if(!by.has(k)) by.set(k, []);
+    by.get(k).push(e);
+  };
+  ref.artists.forEach(a => add(a.name));
+  ref.titles.forEach(t => add(t.title));
+  ['Europe 2', 'RFM'].forEach(add);
+  mk.forEach(m => add(m.name));
+  airLexCache = { sig, by };
+  return airLexCache;
+}
+/** Applique le dictionnaire : remplacement de groupes de mots (comparaison sans accents ni ponctuation). */
+function airApplyDict(text, dict){
+  const keys = Object.keys(dict || {});
+  if(!keys.length || !text) return text;
+  const toks = text.match(/\S+/g) || [];
+  const tn = toks.map(w => norm(w));
+  const first = new Map();
+  keys.forEach(k => { const w = k.split(' '); const f = w[0]; if(!first.has(f)) first.set(f, []); first.get(f).push({ k, len: w.length }); });
+  first.forEach(a => a.sort((x, y) => y.len - x.len));
+  const out = [];
+  for(let i = 0; i < toks.length; ){
+    let done = false;
+    const head = tn[i].split(' ')[0];
+    for(const c of (first.get(head) || [])){
+      // assemble assez de jetons pour couvrir c.len mots normalisés
+      let j = i, acc = [];
+      while(j < toks.length && acc.length < c.len){ acc = acc.concat(tn[j].split(' ').filter(Boolean)); j++; }
+      if(acc.join(' ') === c.k){
+        // déjà écrit sous la forme corrigée (la correction peut être plus longue que l'erreur)
+        const tw = norm(dict[c.k]).split(' ').filter(Boolean);
+        let j2 = i, acc2 = [];
+        while(j2 < toks.length && acc2.length < tw.length){ acc2 = acc2.concat(tn[j2].split(' ').filter(Boolean)); j2++; }
+        if(acc2.join(' ') === tw.join(' ')){ out.push(...toks.slice(i, j2)); i = j2; done = true; break; }
+        const tail = (toks[j - 1].match(/[.,;:!?…»"')]+$/) || [''])[0];
+        out.push(dict[c.k] + tail);
+        i = j; done = true; break;
+      }
+    }
+    if(!done){ out.push(toks[i]); i++; }
+  }
+  return out.join(' ');
+}
+/** Correction automatique des noms connus (fenêtres de 1 à 4 mots, proximité phonétique ≥ 0,84). */
+function airAutoNames(text, st, fixes){
+  const lex = airLexicon(st);
+  const toks = text.match(/\S+/g) || [];
+  const out = [];
+  for(let i = 0; i < toks.length; ){
+    let best = null;
+    for(let len = 4; len >= 1 && !best; len--){
+      if(i + len > toks.length) continue;
+      const win = toks.slice(i, i + len).join(' ');
+      const wn = norm(win);
+      if(!wn) continue;
+      const ph = airPhon(wn);
+      if(ph.length < 5) continue;
+      if(len === 1 && (AIR_STOP.has(wn) || wn.length < 5)) continue;
+      const cands = lex.by.get(ph.slice(0, 2)) || [];
+      for(const e of cands){
+        if(Math.abs(e.words - len) > 1) continue;
+        if(e.n === wn){ best = { len, e, same: true }; break; }
+        if(Math.abs(ph.length - e.ph.length) > 3) continue;
+        const sim = 1 - airLev(ph, e.ph) / Math.max(ph.length, e.ph.length);
+        const need = len === 1 ? 0.9 : e.ph.length >= 10 ? 0.82 : 0.86;
+        if(sim >= need && (!best || sim > best.sim)) best = { len, e, sim };
+      }
+    }
+    if(best && !best.same){
+      const tail = (toks[i + best.len - 1].match(/[.,;:!?…»"')]+$/) || [''])[0];
+      const from = toks.slice(i, i + best.len).join(' ');
+      out.push(best.e.name + tail);
+      if(fixes) fixes.push([from, best.e.name]);
+      i += best.len;
+    } else if(best && best.same){
+      out.push(toks.slice(i, i + best.len).join(' ')); i += best.len;
+    } else { out.push(toks[i]); i++; }
+  }
+  return out.join(' ');
+}
+function airAutoFixOn(){ return !airLearn || !airLearn.opts || airLearn.opts.autoFix !== false; }
+/** Recalcule le texte de chaque passage (origine → correction manuelle → dictionnaire → noms connus). */
+function airRefreshTexts(force){
+  if(!airStore || !airLearn) return false;
+  const dict = airLearn.fixes || {};
+  const lexSig = (() => { try{ return airLexicon(ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2').sig; }catch(e){ return ''; } })();
+  const sig = JSON.stringify(dict).length + '|' + Object.keys(dict).length + '|' + JSON.stringify(airLearn.edits || {}).length + '|' + airAutoFixOn() + '|' + lexSig + '|' + airStore.items.map(it => it.id + (it.segments || []).length).join(',');
+  if(!force && sig === airTextSig) return false;
+  airTextSig = sig;
+  let changed = false;
+  airStore.items.forEach(it => (it.segments || []).forEach(g => {
+    if(g.o === undefined) g.o = g.t;
+    const man = airLearn.edits ? airLearn.edits[it.id + '|' + g.s] : undefined;
+    let t = man != null ? man : g.o;
+    t = airApplyDict(t, dict);
+    const fx = [];
+    if(man == null && airAutoFixOn()) t = airAutoNames(t, it.station, fx);
+    g.fx = fx.length ? fx : undefined;
+    g.man = man != null ? 1 : undefined;
+    if(g.t !== t){ g.t = t; changed = true; }
+  }));
+  if(changed){ airRepCache = null; airRefCache = null; airLearnVer++; Object.keys(airClsCache).forEach(k => delete airClsCache[k]); }
+  return changed;
+}
+/** Différences mot à mot entre deux textes → remplacements candidats pour le dictionnaire. */
+function airDiffFixes(a, b){
+  const A = a.match(/\S+/g) || [], B = b.match(/\S+/g) || [];
+  const An = A.map(norm), Bn = B.map(norm);
+  const m = A.length, n = B.length, L = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for(let i = m - 1; i >= 0; i--) for(let j = n - 1; j >= 0; j--) L[i][j] = An[i] === Bn[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0, da = [], db = [];
+  const flush = () => {
+    if(da.length && db.length && da.length <= 4 && db.length <= 5){
+      const from = norm(da.join(' ')), to = db.join(' ').replace(/^[«"'(]+|[.,;:!?…»"')]+$/g, '');
+      if(from && to && from !== norm(to)) out.push([from, to]);
+    }
+    da = []; db = [];
+  };
+  while(i < m || j < n){
+    if(i < m && j < n && An[i] === Bn[j]){ flush(); i++; j++; }
+    else if(j < n && (i >= m || L[i][j + 1] >= L[i + 1][j])){ db.push(B[j]); j++; }
+    else { da.push(A[i]); i++; }
+  }
+  flush();
+  return out;
+}
+function airEditSeg(id, s){
+  const it = airStore.items.find(x => x.id === id); if(!it) return;
+  const g = it.segments.find(x => x.s === s); if(!g) return;
+  airUI.editing = id + '|' + s;
+  renderAirPage().then(() => { const el = document.getElementById('airEditInput'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+}
+function airEditCancel(){ airUI.editing = null; renderAirPage(); }
+function airEditSave(id, s, value){
+  const it = airStore.items.find(x => x.id === id); if(!it) return;
+  const g = it.segments.find(x => x.s === s); if(!g) return;
+  airUI.editing = null;
+  value = String(value || '').replace(/\s+/g, ' ').trim();
+  const before = g.t;
+  if(!value || value === before){ renderAirPage(); return; }
+  airLearn.edits = airLearn.edits || {};
+  if(value === g.o) delete airLearn.edits[id + '|' + s]; else airLearn.edits[id + '|' + s] = value;
+  const cand = airDiffFixes(before, value).filter(([f]) => !(airLearn.fixes || {})[f]);
+  if(cand.length && confirm('Retenir pour toutes les écoutes (actuelles et futures) :\n\n' + cand.map(([f, t]) => '« ' + f + ' » → « ' + t + ' »').join('\n') + '\n\nOK : retenir · Annuler : corriger seulement ce passage')){
+    airLearn.fixes = airLearn.fixes || {};
+    cand.forEach(([f, t]) => airLearn.fixes[f] = t);
+  }
+  airLearnSave();
+  airRefreshTexts(true);
+  airSaveLocal();
+  renderAirPage();
+}
+function airFixDelete(k){
+  if(!airLearn.fixes || !(k in airLearn.fixes)) return;
+  delete airLearn.fixes[k];
+  airLearnSave(); airRefreshTexts(true); airSaveLocal(); renderAirPage();
+}
+function airFixAdd(){
+  const f = document.getElementById('airFixFrom'), t = document.getElementById('airFixTo');
+  const from = norm(f ? f.value : ''), to = String(t ? t.value : '').trim();
+  if(!from || !to){ showToast('Indiquez le mot mal transcrit et sa correction', 'err'); return; }
+  airLearn.fixes = airLearn.fixes || {};
+  airLearn.fixes[from] = to;
+  airLearnSave(); airRefreshTexts(true); airSaveLocal(); renderAirPage();
+}
+function airSetAutoFix(on){
+  airLearn.opts = airLearn.opts || {};
+  airLearn.opts.autoFix = !!on;
+  airLearnSave(); airRefreshTexts(true); airSaveLocal(); renderAirPage();
+}
+function renderAirFixes(){
+  const fx = Object.entries(airLearn.fixes || {}).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  const nAuto = airStore.items.reduce((n, it) => n + (it.segments || []).reduce((m, g) => m + (g.fx ? g.fx.length : 0), 0), 0);
+  const nMan = Object.keys(airLearn.edits || {}).length;
+  return `<details class="air-card" ${airUI.fixOpen ? 'open' : ''} ontoggle="airUI.fixOpen=this.open">
+    <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--navy)">✏️ Corrections de transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· ${fx.length} dans le dictionnaire · ${nMan} passage(s) corrigé(s) à la main · ${nAuto} nom(s) corrigé(s) automatiquement</span></summary>
+    <div style="font-size:11.5px;color:var(--text2);line-height:1.5;margin:8px 0">Corrigez un passage avec ✎ dans la transcription : FPA propose de retenir la correction pour toutes les écoutes. Les noms connus (titres, artistes, stations, modules marketing) sont aussi rectifiés quand la transcription s'en approche.</div>
+    <label style="font-size:11.5px;cursor:pointer;display:flex;gap:6px;align-items:center"><input type="checkbox" ${airAutoFixOn() ? 'checked' : ''} onchange="airSetAutoFix(this.checked)"> Corriger automatiquement les noms connus</label>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 6px">
+      <input id="airFixFrom" placeholder="Mal transcrit (ex. jamie miler)" style="font-size:12px;padding:5px 8px;border-radius:7px;border:1.5px solid var(--border);flex:1;min-width:160px">
+      <span style="color:var(--muted)">→</span>
+      <input id="airFixTo" placeholder="Correction (ex. Jamie Miller)" onkeydown="if(event.key==='Enter') airFixAdd()" style="font-size:12px;padding:5px 8px;border-radius:7px;border:1.5px solid var(--border);flex:1;min-width:160px">
+      <button class="btn-ghost" onclick="airFixAdd()" style="font-size:11px;padding:5px 10px">Ajouter</button>
+    </div>
+    <div style="max-height:220px;overflow:auto">${fx.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--border);font-size:12px">
+      <span><span style="color:var(--muted);text-decoration:line-through">${escHtml(k)}</span> → <b style="color:var(--navy)">${escHtml(v)}</b></span>
+      <button class="btn-ghost" onclick="airFixDelete('${jsAttrEscape(k)}')" title="Retirer du dictionnaire" style="font-size:11px;padding:2px 8px">✕</button></div>`).join('') || '<div style="font-size:11.5px;color:var(--muted)">Dictionnaire vide.</div>'}</div>
+  </details>`;
 }
 
 /* ── Lecture audio ────────────────────────────────────────────────────── */
@@ -55702,6 +56110,7 @@ async function renderAirPage(){
   // Programmation quotidienne : chargée ici même si la page Programmation
   // quotidienne n'a pas été ouverte pendant la session (sinon le jour paraît manquant).
   try{ if(typeof dailyProgLoad === 'function') await dailyProgLoad(); }catch(e){}
+  try{ if(airRefreshTexts()) airSaveLocal(); }catch(e){ console.warn('Écoutes antenne — corrections', e); }
   airEnsureProgDay(items.find(x => x.id === airUI.open));
   let results = q ? airSearch(q).map(r => Object.assign(r, { cat: airClassify(r.it)[r.i].cat })) : [];
   const resCounts = {}; results.forEach(r => resCounts[r.cat] = (resCounts[r.cat] || 0) + 1);
@@ -55744,13 +56153,13 @@ async function renderAirPage(){
           <button class="btn-ghost" onclick="airDelete('${open.id}')" style="font-size:11px;padding:5px 10px">🗑</button>
         </div>
       </div>
-      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(s.blocks, 'interventions animateur')}${tile(airFmtDur(s.byCat.pub) + (s.pubBreaks ? ' <small>' + s.pubBreaks + ' écran' + (s.pubBreaks > 1 ? 's' : '') + '</small>' : ''), 'publicité')}${tile(Math.round(s.wpm), 'mots / min (animateur)')}${tile(mentions.length, 'titres / artistes cités')}</div>
+      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(s.blocks, 'interventions animateur')}${tile(airFmtDur(s.byCat.pub) + (s.pubBreaks ? ' <small>' + s.pubBreaks + ' écran' + (s.pubBreaks > 1 ? 's' : '') + '</small>' : ''), 'publicité')}${tile(airFmtDur(s.byCat.promo) + (s.promoN ? ' <small>' + s.promoN + '</small>' : ''), 'promo antenne')}${tile(Math.round(s.wpm), 'mots / min (animateur)')}${tile(mentions.length, 'titres / artistes cités')}</div>
       ${timeline}
       <div style="font-size:10.5px;color:var(--muted);margin-top:6px">Classement des ${open.segments.length} passages : ${s.src.manuel} étiqueté(s) par vous · ${s.src['propagé']} repris de passages identiques · ${s.src.auto} automatique(s)${s.src.auto ? ' (confiance moyenne ' + Math.round(s.conf * 100) + ' %)' : ''}</div>
     </div>
     ${airUI.learn ? renderAirLearn(open) : ''}
     <div class="air-grid">
-      <div class="air-card"><div class="air-h">🎵 Titres et artistes cités <span style="font-weight:600;color:var(--muted);font-size:10.5px">· hors paroles de chansons et pubs</span></div>
+      <div class="air-card"><div class="air-h">🎵 Titres et artistes cités <span style="font-weight:600;color:var(--muted);font-size:10.5px">· hors paroles de chansons, pubs et promos</span></div>
         ${mentions.length ? mentions.map(m => `<div class="air-seg" onclick="airPlay('${open.id}',${m.s})"><span class="air-t">${airClock(open, m.s)}</span>
           <span style="min-width:0"><b style="color:var(--navy)">${escHtml(titleCaseDisplay(m.name))}</b>${m.kind === 'title' && m.artist ? ' <span style="color:var(--muted)">· ' + escHtml(titleCaseDisplay(m.artist)) + '</span>' : ''} <span class="air-k">${m.kind === 'title' ? 'titre' : 'artiste'}</span><div style="font-size:11px;color:var(--text2)">${airHighlight(m.seg.t, m.name)}</div></span></div>`).join('')
           : '<div style="font-size:12px;color:var(--muted)">Aucun titre ni artiste du référentiel FPA (Playlist, programmation, attributs) reconnu dans la transcription.</div>'}
@@ -55770,9 +56179,12 @@ async function renderAirPage(){
         <div style="display:flex;flex-wrap:wrap;gap:5px">${top.map(([w, n]) => `<button class="btn-ghost" onclick="airUI.q='${jsAttrEscape(w)}';renderAirPage()" style="font-size:${Math.min(15, 10.5 + n / (top[0] ? top[0][1] : 1) * 4.5).toFixed(1)}px;padding:3px 8px">${escHtml(w)} <span style="color:var(--muted);font-size:10px">${n}</span></button>`).join('') || '<span style="font-size:12px;color:var(--muted)">—</span>'}</div>
       </div>
     </div>
+    ${renderAirFixes()}
     <div class="air-card"><div class="air-h">📝 Transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? '' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige le type du passage</span></div>
       <div class="air-filt">${['', ...AIR_CAT_IDS].map(c => `<button class="${airUI.tcat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + cls.filter(x => x.cat === c).length + '</span>' : 'Tout <span>' + cls.length + '</span>'}</button>`).join('')}</div>
-      <div style="max-height:520px;overflow:auto">${open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span><span>${escHtml(g.t)}</span>${airSegSelect(open, i, cls[i])}</div>`).join('') || '<div style="font-size:12px;color:var(--muted)">Aucune parole détectée.</div>'}</div>
+      <div style="max-height:520px;overflow:auto">${open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
+        ? `<span onclick="event.stopPropagation()" style="display:flex;gap:5px"><input id="airEditInput" value="${escHtml(g.t)}" onkeydown="if(event.key==='Enter') airEditSave('${open.id}',${g.s},this.value); else if(event.key==='Escape') airEditCancel()" style="flex:1;min-width:0;font-size:12.5px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cyan)"><button class="btn-primary" onclick="airEditSave('${open.id}',${g.s},document.getElementById('airEditInput').value)" style="font-size:11px;padding:3px 9px">OK</button></span>`
+        : `<span ${g.o !== undefined && g.o !== g.t ? `title="${escHtml('Transcription d\'origine : ' + g.o)}"` : ''}>${escHtml(g.t)}${g.man ? ' <span style="color:var(--cyan);font-size:10px;font-weight:800">✎ corrigé</span>' : g.fx ? ' <span style="color:var(--muted);font-size:10px" title="' + escHtml(g.fx.map(f => f[0] + ' → ' + f[1]).join(' · ')) + '">✓ noms</span>' : ''}</span>`}<span style="display:flex;gap:3px;align-items:center">${airSegSelect(open, i, cls[i])}<button class="air-ed" onclick="event.stopPropagation();airEditSeg('${open.id}',${g.s})" title="Corriger le texte de ce passage">✎</button></span></div>`).join('') || '<div style="font-size:12px;color:var(--muted)">Aucune parole détectée.</div>'}</div>
     </div>`;
   } else {
     airUI.cur = null;
@@ -55815,7 +56227,13 @@ async function renderAirPage(){
       #analyseAirContainer .air-cs{font-size:10.5px;font-weight:800;padding:1px 3px;border-radius:9px;color:var(--c);background:color-mix(in srgb, var(--c) 10%, white);border:1px solid color-mix(in srgb, var(--c) 35%, white);cursor:pointer;max-width:96px}
       #analyseAirContainer .air-seg.unsure .air-cs{border-style:dashed}
       #analyseAirContainer .air-seg{border-left:3px solid transparent}
-      #analyseAirContainer .air-filt{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+      #analyseAirContainer .air-ed{border:none;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0 3px;opacity:.5}
+      #analyseAirContainer .air-seg:hover .air-ed{opacity:1}
+      #analyseAirContainer .air-ed:hover{color:var(--cyan)}
+      #analyseAirContainer .air-filt,#airRevBox .air-filt{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+      #airRevBox .air-filt button{font-size:11px;font-weight:700;padding:3px 10px;border-radius:14px;border:1.5px solid var(--border);background:var(--white);color:var(--text2);cursor:pointer}
+      #airRevBox .air-filt button span{color:var(--muted);font-weight:600}
+      #airRevBox .air-filt button.on{border-color:var(--c, var(--navy));background:color-mix(in srgb, var(--c, #0B1D3A) 10%, white);color:var(--c, var(--navy))}
       #analyseAirContainer .air-filt button{font-size:11px;font-weight:700;padding:3px 10px;border-radius:14px;border:1.5px solid var(--border);background:var(--white);color:var(--text2);cursor:pointer}
       #analyseAirContainer .air-filt button span{color:var(--muted);font-weight:600}
       #analyseAirContainer .air-filt button.on{border-color:var(--c, var(--navy));background:color-mix(in srgb, var(--c, #0B1D3A) 10%, white);color:var(--c, var(--navy))}
