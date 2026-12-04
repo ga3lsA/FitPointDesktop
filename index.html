@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.300';
-const FPA_BUILD_ISO = '2026-12-04T17:25:00+01:00';
+const FPA_VERSION   = 'v30.301';
+const FPA_BUILD_ISO = '2026-12-04T17:20:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -55485,9 +55485,30 @@ function airSetLabel(id, s, cat){
   } else { delete airLearn.labels[k]; delete airLearn.samples[k]; }
   airLearnSave();
 }
-function airSetSlotType(labelNorm, type){
+function airSetSlotType(labelNorm, type, el){
   if(type) airLearn.slotTypes[labelNorm] = type; else delete airLearn.slotTypes[labelNorm];
   airLearnSave();
+  // pas de réaffichage à chaque choix : la liste reste ouverte, le classement
+  // est recalculé à la fermeture de la liste ou avec « Appliquer maintenant »
+  airUI.slotDirty = true;
+  if(el){
+    const row = el.closest('[data-slot]');
+    if(row){ row.dataset.type = type; row.style.background = 'color-mix(in srgb, var(--cyan) 8%, white)'; }
+    const b = document.getElementById('airSlotApply'); if(b) b.style.display = '';
+  }
+}
+function airSlotFilter(){
+  const box = document.getElementById('airSlotList'); if(!box) return;
+  const f = airUI.slotFilter || '', q = norm(airUI.slotQ || '');
+  let n = 0;
+  box.querySelectorAll('[data-slot]').forEach(r => {
+    const ok = (!f || r.dataset.type === f) && (!q || r.dataset.slot.includes(q));
+    r.style.display = ok ? '' : 'none'; if(ok) n++;
+  });
+  const c = document.getElementById('airSlotCount'); if(c) c.textContent = n + ' affiché(s)';
+}
+function airSlotApplyNow(){
+  airUI.slotDirty = false;
   renderAirPage();
 }
 /** File « à vérifier » : passages non étiquetés les plus incertains, espacés. */
@@ -55753,10 +55774,17 @@ function renderAirLearn(open){
   }
   const labels = airSlotLabels(open.station);
   const types = Object.assign({}, typeof DAILY_SLOT_TYPES !== 'undefined' ? DAILY_SLOT_TYPES : {});
-  const slotEditor = labels.length ? `<details style="margin-top:10px"><summary style="font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">Types des éléments du conducteur ${escHtml(STATION_LABELS[open.station] || '')} (${labels.length} libellés)</summary>
-      <div style="font-size:11px;color:var(--muted);margin:6px 0">Type deviné d'après le libellé ; corrigez-le si besoin (pris en compte pour toutes les écoutes).</div>
-      <div style="max-height:260px;overflow:auto">${labels.slice(0, 150).map(l => { const cur = airLearn.slotTypes[l.k] || l.type; return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--border);font-size:11.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span></span>
-        <select onchange="airSetSlotType('${jsAttrEscape(l.k)}',this.value)" style="font-size:11px;padding:2px 4px">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select></div>`; }).join('')}</div></details>` : '';
+  const nAutre = labels.filter(l => (airLearn.slotTypes[l.k] || l.type) === 'autre').length;
+  const slotEditor = labels.length ? `<details style="margin-top:10px" ${airUI.slotOpen ? 'open' : ''} ontoggle="airUI.slotOpen=this.open; if(!this.open && airUI.slotDirty) airSlotApplyNow()"><summary style="font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">Types des éléments du conducteur ${escHtml(STATION_LABELS[open.station] || '')} (${labels.length} libellés${nAutre ? ' · ' + nAutre + ' non reconnu' + (nAutre > 1 ? 's' : '') : ''})</summary>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0">Type deviné d'après le libellé ; corrigez-le si besoin (pris en compte pour toutes les écoutes). La liste reste ouverte : le classement est mis à jour quand vous la refermez.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+        <select onchange="airUI.slotFilter=this.value;airSlotFilter()" style="font-size:11px;padding:3px 6px;border-radius:7px"><option value="">Tous les types</option>${Object.entries(types).map(([k, v]) => `<option value="${k}" ${airUI.slotFilter === k ? 'selected' : ''}>${escHtml(k === 'autre' ? 'Non reconnus (Autre)' : v)}</option>`).join('')}</select>
+        <input value="${escHtml(airUI.slotQ || '')}" oninput="airUI.slotQ=this.value;airSlotFilter()" placeholder="Chercher un libellé…" style="flex:1;min-width:140px;font-size:11px;padding:4px 7px;border-radius:7px;border:1.5px solid var(--border)">
+        <span id="airSlotCount" style="font-size:10.5px;color:var(--muted)"></span>
+        <button id="airSlotApply" class="btn-ghost" onclick="airSlotApplyNow()" style="font-size:11px;padding:3px 9px;${airUI.slotDirty ? '' : 'display:none'}">Appliquer maintenant</button>
+      </div>
+      <div id="airSlotList" style="max-height:320px;overflow:auto" onscroll="airUI.slotScroll=this.scrollTop">${labels.map(l => { const cur = airLearn.slotTypes[l.k] || l.type; return `<div data-slot="${escHtml(l.k)}" data-type="${cur}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 4px;border-top:1px solid var(--border);font-size:11.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span>${airLearn.slotTypes[l.k] ? ' <span style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>' : ''}</span>
+        <select onchange="airSetSlotType('${jsAttrEscape(l.k)}',this.value,this)" style="font-size:11px;padding:2px 4px">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select></div>`; }).join('')}</div></details>` : '';
   return `<div class="air-card" id="airLearnCard" style="border-color:var(--cyan-mid)">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
       <div><div class="air-h" style="margin-bottom:2px">🎓 Apprentissage — ${queue.length ? queue.length + (queue.length >= 40 ? '+' : '') + ' passage(s) à vérifier' : 'écoute vérifiée'}</div>
@@ -55769,6 +55797,11 @@ function renderAirLearn(open){
     ${card}
     ${slotEditor}
   </div>`;
+}
+function airSlotRestore(){
+  const box = document.getElementById('airSlotList'); if(!box) return;
+  airSlotFilter();
+  if(airUI.slotScroll) box.scrollTop = airUI.slotScroll;
 }
 if(!window.__airLearnKeys){
   window.__airLearnKeys = true;
@@ -56272,6 +56305,7 @@ async function renderAirPage(){
     </div>`;
   if(keepPlayer){ const ph = document.getElementById('airPlayer'); if(ph){ keepPlayer.style.display = ph.style.display; ph.replaceWith(keepPlayer); } }
   renderAirQueue();
+  airSlotRestore();
   const drop = document.getElementById('airDrop');
   if(drop){
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
