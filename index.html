@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.295';
-const FPA_BUILD_ISO = '2026-12-04T14:55:00+01:00';
+const FPA_VERSION   = 'v30.296';
+const FPA_BUILD_ISO = '2026-12-04T15:20:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49192,7 +49192,239 @@ function mktNormalize(d){
       createdAt: c.createdAt || new Date().toISOString(), createdDate: c.airDate || (c.createdAt || '').slice(0, 10), updatedAt: c.updatedAt || new Date().toISOString() }));
   }
   d.claims = [];
+  // v30.296 — familles : titre = début commun + suite propre au module,
+  // texte commun recopié dans chaque module (m.name / m.text restent
+  // complets pour l'export, le compte rendu, les archives et les écoutes).
+  d.families = Array.isArray(d.families) ? d.families : [];
+  d.montages.forEach(m => {
+    if(m.familyId && !d.families.some(f => f.id === m.familyId)){ delete m.familyId; delete m.suffix; }
+  });
+  d.families.forEach(f => mktFamApply(d, f, true));
   return d;
+}
+/* ── Familles de modules (v30.296) ─────────────────────────────────── */
+const MKT_FAM_COLLAPSE_KEY = 'fpa_mkt_fam_collapsed_v1';
+function mktFamilies(d){ d = d || mktGet(); d.families = d.families || []; return d.families; }
+function mktFam(id, d){ return mktFamilies(d).find(f => f.id === id) || null; }
+function mktFamMembers(d, f){ return (d.montages || []).filter(m => m.familyId === f.id); }
+function mktJoinName(prefix, suffix){ return [String(prefix || '').trim(), String(suffix || '').trim()].filter(Boolean).join(' '); }
+function mktFirstWords(name, n){ return String(name || '').trim().split(/\s+/).slice(0, n).join(' '); }
+/** Suite du titre une fois le début commun retiré (titre entier s'il ne commence pas par ce début). */
+function mktStripPrefix(name, prefix){
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean), p = String(prefix || '').trim().split(/\s+/).filter(Boolean);
+  if(p.length && p.every((x, i) => w[i] && norm(w[i]) === norm(x))) return w.slice(p.length).join(' ');
+  return String(name || '').trim();
+}
+function mktStartsWith(name, prefix){
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean), p = String(prefix || '').trim().split(/\s+/).filter(Boolean);
+  return p.length > 0 && p.every((x, i) => w[i] && norm(w[i]) === norm(x));
+}
+/** Recopie le titre (début commun + suite) et le texte commun dans chaque module de la famille. */
+function mktFamApply(d, f, silent){
+  const now = new Date().toISOString();
+  mktFamMembers(d, f).forEach(m => {
+    const name = mktJoinName(f.name, m.suffix), text = f.text || '';
+    if(m.name !== name || m.text !== text){ m.name = name; m.text = text; if(!silent) m.updatedAt = now; }
+  });
+}
+function mktFamCollapsed(){ try{ return new Set(JSON.parse(localStorage.getItem(MKT_FAM_COLLAPSE_KEY) || '[]')); }catch(e){ return new Set(); } }
+function mktFamToggle(fid){
+  const c = mktFamCollapsed();
+  if(c.has(fid)) c.delete(fid); else c.add(fid);
+  try{ localStorage.setItem(MKT_FAM_COLLAPSE_KEY, JSON.stringify([...c])); }catch(e){}
+  renderMarketingPage();
+}
+function mktFamCollapseAll(collapse){
+  const ids = collapse ? mktFamilies().map(f => f.id) : [];
+  try{ localStorage.setItem(MKT_FAM_COLLAPSE_KEY, JSON.stringify(ids)); }catch(e){}
+  renderMarketingPage();
+}
+function mktFamRename(fid, name){
+  const d = mktGet(), f = mktFam(fid, d); if(!f) return;
+  name = String(name || '').trim();
+  if(!name){ renderMarketingPage(); return; }
+  f.name = name; f.updatedAt = new Date().toISOString();
+  mktFamApply(d, f);
+  mktSave(); renderMarketingPage();
+}
+function mktFamSetText(fid, text){
+  const d = mktGet(), f = mktFam(fid, d); if(!f) return;
+  f.text = text; f.updatedAt = new Date().toISOString();
+  mktFamApply(d, f);
+  mktSave();
+  mktFamMembers(d, f).forEach(m => mktRefreshHeader(m.id));
+  mktFamRefreshBadge(fid);
+  const n = mktFamMembers(d, f).length;
+  showToast('✓ Texte mis à jour sur ' + n + ' module' + (n > 1 ? 's' : '') + ' de la famille « ' + f.name + ' »', 'success');
+}
+function mktFamRefreshBadge(fid){
+  const d = mktGet(), f = mktFam(fid, d), el = document.getElementById('mktfb-' + fid);
+  if(!f || !el) return;
+  const n = mktFamMembers(d, f).filter(m => mktModStatus(d, m)).length;
+  el.textContent = n ? n + ' à produire / modifier' : '';
+  el.style.display = n ? '' : 'none';
+}
+function mktLeaveFamily(id){
+  const m = mktFind(id); if(!m || !m.familyId) return;
+  const f = mktFam(m.familyId);
+  if(!confirm('Sortir « ' + m.name + ' » de la famille' + (f ? ' « ' + f.name + ' »' : '') + ' ? Il garde son titre et son texte actuels, qui ne suivront plus la famille.')) return;
+  delete m.familyId; delete m.suffix;
+  mktSave(); renderMarketingPage();
+}
+function mktFamDissolve(fid){
+  const d = mktGet(), f = mktFam(fid, d); if(!f) return;
+  const n = mktFamMembers(d, f).length;
+  if(!confirm('Dissoudre la famille « ' + f.name + ' » ? Ses ' + n + ' module(s) sont conservés, avec leur titre et leur texte actuels.')) return;
+  mktFamMembers(d, f).forEach(m => { delete m.familyId; delete m.suffix; });
+  d.families = d.families.filter(x => x.id !== fid);
+  mktSave(); mktFamClose(); renderMarketingPage();
+}
+/** Groupes de modules hors famille partageant leurs 3, 2 ou 1 premiers mots. */
+const MKT_FAM_GENERIC = new Set(['module', 'montage', 'texte', 'nouveau', 'le', 'la', 'les', 'un', 'une', 'de', 'des', 'du']);
+function mktFamilySuggestions(d){
+  let rest = d.montages.filter(m => !m.familyId);
+  const out = [];
+  for(let n = 3; n >= 1; n--){
+    const g = {};
+    rest.forEach(m => {
+      const w = String(m.name || '').trim().split(/\s+/).filter(Boolean);
+      if(w.length < n) return;
+      const k = w.slice(0, n).map(norm).join(' ');
+      if(n === 1 && MKT_FAM_GENERIC.has(k)) return;
+      if(w.slice(0, n).every(x => MKT_FAM_GENERIC.has(norm(x)) || /^\d+$/.test(x))) return;
+      (g[k] = g[k] || []).push(m);
+    });
+    Object.values(g).filter(a => a.length >= 2).forEach(a => {
+      const prefix = mktFirstWords(a[0].name, n);
+      const fam = mktFamilies(d).find(f => norm(f.name) === norm(prefix));
+      out.push({ prefix, mods: a, fam });
+      rest = rest.filter(m => !a.includes(m));
+    });
+  }
+  // modules isolés qui commencent comme une famille existante
+  mktFamilies(d).forEach(f => {
+    const a = rest.filter(m => mktStartsWith(m.name, f.name));
+    if(a.length){ out.push({ prefix: f.name, mods: a, fam: f }); rest = rest.filter(m => !a.includes(m)); }
+  });
+  return out.sort((a, b) => b.mods.length - a.mods.length);
+}
+
+/* Fenêtre « Famille » : création, membres, texte commun */
+let mktFamDraft = null;
+function mktFamClose(){ const o = document.getElementById('mktFamModal'); if(o) o.remove(); mktFamDraft = null; }
+function mktFamOpen(opts){
+  opts = opts || {};
+  const d = mktGet();
+  const f = opts.fid ? mktFam(opts.fid, d) : null;
+  const ref = opts.ref ? mktFind(opts.ref) : null;
+  let name = f ? f.name : (opts.prefix || (ref ? mktFirstWords(ref.name, Math.min(2, String(ref.name || '').trim().split(/\s+/).length)) : ''));
+  const members = new Set(f ? mktFamMembers(d, f).map(m => m.id) : (opts.ids || []));
+  if(ref) members.add(ref.id);
+  if(!f && !opts.ids) d.montages.forEach(m => { if(!m.familyId && mktStartsWith(m.name, name)) members.add(m.id); });
+  let text = f ? (f.text || '') : '';
+  if(!f){
+    const withText = d.montages.filter(m => members.has(m.id) && (m.text || '').trim());
+    text = ((ref && (ref.text || '').trim()) ? ref.text : (withText[0] ? withText[0].text : '')) || '';
+  }
+  mktFamDraft = { fid: f ? f.id : null, ref: ref ? ref.id : null, name, text, members, touched: new Set() };
+  const old = document.getElementById('mktFamModal'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'mktFamModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.addEventListener('click', e => { if(e.target === ov) mktFamClose(); });
+  ov.innerHTML = '<div id="mktFamBox" style="background:var(--white);border-radius:16px;width:100%;max-width:620px;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 20px 60px rgba(11,29,58,.3)"></div>';
+  document.body.appendChild(ov);
+  mktFamRender();
+  setTimeout(() => { const i = document.getElementById('mktFamName'); if(i){ i.focus(); i.select(); } }, 30);
+}
+function mktFamSetName(v){
+  const D = mktFamDraft; if(!D) return;
+  D.name = v;
+  if(!D.fid){
+    // Les modules qui commencent par ce début sont cochés automatiquement
+    // (sauf ceux que vous avez cochés / décochés à la main).
+    mktGet().montages.forEach(m => {
+      if(m.familyId || D.touched.has(m.id) || m.id === D.ref) return;
+      if(mktStartsWith(m.name, v)) D.members.add(m.id); else D.members.delete(m.id);
+    });
+  }
+  mktFamRender(true);
+}
+function mktFamToggleMember(id, on){
+  const D = mktFamDraft; if(!D) return;
+  D.touched.add(id);
+  if(on) D.members.add(id); else D.members.delete(id);
+  mktFamRender(true);
+}
+function mktFamUseText(id){
+  const D = mktFamDraft, m = mktFind(id); if(!D || !m) return;
+  D.text = m.text || '';
+  mktFamRender();
+}
+function mktFamRender(keepFocus){
+  const D = mktFamDraft, box = document.getElementById('mktFamBox');
+  if(!D || !box) return;
+  const d = mktGet();
+  const ref = D.ref ? mktFind(D.ref) : null;
+  const refWords = ref ? String(ref.name || '').trim().split(/\s+/).filter(Boolean) : [];
+  const cands = mktSorted(d.montages.filter(m => !m.familyId || m.familyId === D.fid));
+  cands.sort((a, b) => (D.members.has(b.id) - D.members.has(a.id)) || (mktStartsWith(b.name, D.name) - mktStartsWith(a.name, D.name)));
+  const sel = d.montages.filter(m => D.members.has(m.id));
+  const texts = [...new Set(sel.map(m => (m.text || '').trim()).filter(Boolean))];
+  const preview = m => mktJoinName(D.name, m.familyId === D.fid && D.fid ? m.suffix : mktStripPrefix(m.name, D.name));
+  const list = cands.map(m => {
+    const on = D.members.has(m.id), match = mktStartsWith(m.name, D.name);
+    return `<label style="display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 4px;border-top:1px solid var(--border);cursor:pointer;font-size:12px">
+      <input type="checkbox" ${on ? 'checked' : ''} onchange="mktFamToggleMember('${m.id}', this.checked)">
+      <span style="min-width:0"><b style="color:var(--navy)">${escHtml(m.name || 'Sans nom')}</b>${on && preview(m) !== m.name ? ` <span style="color:#1E6FD9">→ ${escHtml(preview(m))}</span>` : ''}
+        <span style="display:block;font-size:10.5px;color:var(--muted)">${escHtml(mktTypeLabel(m))}${m.onAir === false ? ' · off air' : ''}${(m.text || '').trim() ? ' · « ' + escHtml(m.text.trim().slice(0, 60)) + (m.text.trim().length > 60 ? '…' : '') + ' »' : ' · sans texte'}</span></span>
+      <span style="font-size:10px;font-weight:800;color:${match ? '#16a34a' : 'var(--muted)'};white-space:nowrap">${match ? 'même début' : ''}</span>
+    </label>`;
+  }).join('');
+  const others = d.montages.filter(m => m.familyId && m.familyId !== D.fid).length;
+  const focusId = keepFocus && document.activeElement ? document.activeElement.id : null;
+  const caret = focusId === 'mktFamName' ? document.activeElement.selectionStart : null;
+  box.innerHTML = `<div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">👪 ${D.fid ? 'Famille « ' + escHtml(mktFam(D.fid).name) + ' »' : 'Nouvelle famille de modules'}</div>
+    <div style="font-size:12px;color:var(--text2);line-height:1.5;margin:6px 0 14px">Les modules d'une famille partagent le <b>début de leur titre</b> et leur <b>texte</b> ; chacun garde ses chansons et la suite de son titre. Modifier le texte de la famille le met à jour dans tous ses modules.</div>
+    <label style="display:block;font-size:11px;font-weight:800;color:var(--muted)">Début de titre commun
+      <input id="mktFamName" value="${escHtml(D.name)}" oninput="mktFamSetName(this.value)" placeholder="ex. Hits de l'été" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;font-weight:800;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);color:var(--navy)"></label>
+    ${refWords.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:11px;color:var(--muted);align-items:center">Premiers mots de « ${escHtml(ref.name)} » :
+      ${[1, 2, 3].filter(n => n < refWords.length || n === 1).map(n => `<button class="btn-ghost" onclick="document.getElementById('mktFamName').value=this.dataset.v;mktFamSetName(this.dataset.v)" data-v="${escHtml(refWords.slice(0, n).join(' '))}" style="font-size:11px;padding:3px 9px">${n} mot${n > 1 ? 's' : ''} : ${escHtml(refWords.slice(0, n).join(' '))}</button>`).join('')}</div>` : ''}
+    <div style="font-size:11px;font-weight:800;color:var(--muted);margin-top:14px">Modules de la famille (${sel.length})${others ? ' <span style="font-weight:600">· ' + others + ' module(s) déjà dans une autre famille non listé(s)</span>' : ''}</div>
+    <div style="max-height:240px;overflow:auto;margin-top:4px;border-bottom:1px solid var(--border)">${list || '<div style="font-size:12px;color:var(--muted);padding:8px 0">Aucun module disponible.</div>'}</div>
+    <label style="display:block;font-size:11px;font-weight:800;color:var(--muted);margin-top:14px">Texte commun
+      <textarea id="mktFamText" rows="4" oninput="mktFamDraft.text=this.value" placeholder="Texte du module (verbatim, claim, liner…)" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;resize:vertical">${escHtml(D.text)}</textarea></label>
+    ${texts.length > 1 || (texts.length === 1 && texts[0] !== D.text.trim()) ? `<div style="font-size:11px;color:#B45309;margin-top:6px">Les modules cochés ont ${texts.length} texte${texts.length > 1 ? 's' : ''} différent${texts.length > 1 ? 's' : ''} : le texte commun les remplacera. Reprendre le texte de
+      <select onchange="if(this.value) mktFamUseText(this.value)" style="font-size:11px;padding:3px 6px;max-width:240px"><option value="">— choisir —</option>${sel.filter(m => (m.text || '').trim()).map(m => `<option value="${m.id}">${escHtml(m.name)}</option>`).join('')}</select></div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:18px;align-items:center">
+      ${D.fid ? `<button class="btn-ghost" onclick="mktFamDissolve('${D.fid}')" style="font-size:12px;padding:9px 12px;color:#B42318">Dissoudre la famille</button>` : ''}
+      <span style="margin-left:auto"></span>
+      <button class="btn-ghost" onclick="mktFamClose()" style="font-size:12px;padding:9px 14px">Annuler</button>
+      <button class="btn-primary" onclick="mktFamSave()" ${D.name.trim() && sel.length ? '' : 'disabled'} style="font-size:12px;padding:9px 16px;border-radius:9px">${D.fid ? 'Enregistrer' : 'Créer la famille'}</button>
+    </div>`;
+  if(focusId === 'mktFamName'){ const i = document.getElementById('mktFamName'); if(i){ i.focus(); if(caret != null) i.setSelectionRange(caret, caret); } }
+}
+function mktFamSave(){
+  const D = mktFamDraft; if(!D) return;
+  const d = mktGet();
+  const name = D.name.trim();
+  if(!name || !D.members.size) return;
+  let f = D.fid ? mktFam(D.fid, d) : null;
+  const now = new Date().toISOString();
+  if(!f){ f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, text: '', createdAt: now }; mktFamilies(d).push(f); }
+  const renamed = f.name !== name;
+  f.name = name; f.text = D.text; f.updatedAt = now;
+  d.montages.forEach(m => {
+    if(m.familyId === f.id && !D.members.has(m.id)){ delete m.familyId; delete m.suffix; return; }
+    if(!D.members.has(m.id)) return;
+    if(m.familyId !== f.id){ m.suffix = mktStripPrefix(m.name, name); m.familyId = f.id; }
+  });
+  mktFamApply(d, f);
+  mktSave();
+  mktFamClose();
+  renderMarketingPage();
+  const n = mktFamMembers(d, f).length;
+  showToast('✓ Famille « ' + f.name + ' » ' + (D.fid ? 'mise à jour' : 'créée') + ' · ' + n + ' module' + (n > 1 ? 's' : '') + (renamed && D.fid ? ' renommés' : ''), 'success');
 }
 let mktData = mktLoadLocal();
 let mktTab = 'playlist';
@@ -49200,7 +49432,7 @@ let mktDriveLoaded = false;
 let mktDriveTimer = null;
 
 /* ── Stockage ───────────────────────────────────────────────────────── */
-function mktEmpty(){ return { pool:[], montages:[], validity:{ from:'', to:'' }, claims:[] }; }
+function mktEmpty(){ return { pool:[], montages:[], validity:{ from:'', to:'' }, claims:[], families:[] }; }
 function mktLoadLocal(){
   let d = null;
   try{ d = JSON.parse(localStorage.getItem(MKT_LOCAL_KEY) || 'null'); }catch(e){ d = null; }
@@ -49448,11 +49680,16 @@ function mktSetCreated(id, value){
   m.createdDate = value || '';
   mktSave();
 }
-function mktAddMontage(){
+function mktAddMontage(fid){
   const d = mktGet();
+  const f = fid ? mktFam(fid, d) : null;
   const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     name: 'Module ' + (d.montages.length + 1), songs: [], text: '', onAir: true,
     createdAt: new Date().toISOString(), createdDate: fpaLocalTodayISO(), updatedAt: new Date().toISOString() };
+  if(f){
+    m.familyId = f.id; m.suffix = String(mktFamMembers(d, f).length + 1); m.name = mktJoinName(f.name, m.suffix); m.text = f.text || '';
+    const c = mktFamCollapsed(); if(c.has(f.id)){ c.delete(f.id); try{ localStorage.setItem(MKT_FAM_COLLAPSE_KEY, JSON.stringify([...c])); }catch(e){} }
+  }
   d.montages.unshift(m);
   mktSave(); renderMarketingPage();
   setTimeout(() => { const el = document.querySelector('[data-mname="' + m.id + '"]'); if(el){ el.focus(); el.select(); } }, 40);
@@ -49476,7 +49713,9 @@ let mktShowOff = false;
 function mktRename(id, name){
   const m = mktFind(id); if(!m) return;
   const oldName = m.name;
-  m.name = String(name || '').trim() || m.name;
+  const f = m.familyId ? mktFam(m.familyId) : null;
+  if(f){ m.suffix = String(name || '').trim(); m.name = mktJoinName(f.name, m.suffix); }
+  else m.name = String(name || '').trim() || m.name;
   m.updatedAt = new Date().toISOString();
   mktSave();
   if(m.name !== oldName) renderMarketingPage(); else mktRefreshHeader(id);
@@ -49704,7 +49943,10 @@ function renderMarketingPage(){
   // Un module passé off air depuis la dernière sauvegarde reste affiché
   // (en-tête bleu clair « À modifier ») jusqu'à la prochaine sauvegarde.
   const shownMods = mktSorted(mktShowOff ? onList.concat(offList) : onList.concat(offList.filter(m => mktModStatus(d, m))));
-  const cards = shownMods.map(m => {
+  const fams = mktFamilies(d);
+  const collapsed = mktFamCollapsed();
+  const cardOf = m => {
+    const fam = m.familyId ? mktFam(m.familyId, d) : null;
     const mi = d.montages.indexOf(m);
     const songs = mktSongsOf(m);
     const rows = songs.map((s, i) => `<div class="mkt-row fpa-row" style="grid-template-columns:${slotCols};padding:6px 4px">
@@ -49718,17 +49960,21 @@ function renderMarketingPage(){
     const mst = mktModStatus(d, m);
     return `<div class="mkt-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;${on ? '' : 'opacity:.62'}">
       <div id="mkth-${m.id}" class="mkt-mh${mst ? ' mod' : ''}">
-        <input data-mname="${m.id}" value="${escHtml(m.name || '')}" placeholder="Titre du module" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Titre du module">
+        ${fam ? `<span class="mkt-mh-pre" title="Début de titre commun à la famille">${escHtml(fam.name)}</span>` : ''}
+        <input data-mname="${m.id}" value="${escHtml(fam ? (m.suffix || '') : (m.name || ''))}" placeholder="${fam ? 'Suite du titre' : 'Titre du module'}" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="${fam ? 'Suite du titre (le début est celui de la famille)' : 'Titre du module'}">
         <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}" title="${escHtml(mktAirChange(d, m) || '')}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
         <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
+        ${fam ? `<button class="mkt-mh-b" onclick="mktLeaveFamily('${m.id}')" title="Sortir ce module de la famille">⤴</button>`
+              : `<button class="mkt-mh-b" onclick="mktFamOpen({ref:'${m.id}'})" title="Créer une famille à partir de ce module">👪</button>`}
         <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
       </div>
       <div style="padding:6px 12px 12px;display:flex;flex-direction:column;flex:1">
       ${songs.length ? `<div class="mkt-row" style="grid-template-columns:${slotCols};${MKT_H};padding:2px 4px 3px;border-top:none"><div></div><div></div><div>Chansons</div><div style="text-align:right">Fit</div><div style="text-align:right">Pot</div><div style="text-align:right">Fam</div><div></div></div>${rows}` : ''}
       ${songs.length > 1 ? mktAvgRow(songs, slotCols, '<div></div><div></div><div style="font-weight:800;color:var(--navy)">Moyenne</div>') : ''}
       <div class="mkt-ac-wrap" style="margin-top:6px"><input class="mkt-ac-in" data-target="${m.id}" placeholder="+ Ajouter une chanson : titre ou artiste…" oninput="mktAcInput(this)" onkeydown="mktAcKey(event,this)" onblur="mktAcBlur(this)" autocomplete="off"><div class="mkt-ac"></div></div>
-      <textarea rows="3" placeholder="Texte du module (verbatim, claim, liner…)" onchange="mktSetField('${m.id}','text',this.value)"
-        style="width:100%;box-sizing:border-box;margin-top:8px;resize:vertical;min-height:58px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;color:var(--text)">${escHtml(m.text || '')}</textarea>
+      ${fam ? `<div style="margin-top:8px;font-size:11px;color:var(--muted)">${(fam.text || '').trim() ? 'Texte : celui de la famille' : 'Pas de texte dans la famille'}</div>`
+      : `<textarea rows="3" placeholder="Texte du module (verbatim, claim, liner…)" onchange="mktSetField('${m.id}','text',this.value)"
+        style="width:100%;box-sizing:border-box;margin-top:8px;resize:vertical;min-height:58px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;color:var(--text)">${escHtml(m.text || '')}</textarea>`}
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px">
         <label style="display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--muted)">Créé le
           <input type="date" value="${escHtml(mktCreatedDate(m))}" onchange="mktSetCreated('${m.id}', this.value)" style="font-size:10.5px;padding:3px 5px;border-radius:6px;border:1.5px solid var(--border);color:var(--text2)"></label>
@@ -49739,7 +49985,49 @@ function renderMarketingPage(){
       </div>
       </div>
     </div>`;
-  }).join('');
+  };
+  // Affichage : familles (bloc pleine largeur) et modules seuls, par ordre alphabétique
+  const shownSet = new Set(shownMods.map(m => m.id));
+  const units = [];
+  shownMods.filter(m => !m.familyId || !mktFam(m.familyId, d)).forEach(m => units.push({ name: m.name, mod: m }));
+  fams.forEach(f => {
+    const all = mktFamMembers(d, f), shown = mktSorted(all.filter(m => shownSet.has(m.id)));
+    if(shown.length || !all.length) units.push({ name: f.name, fam: f, all, shown });
+  });
+  units.sort(mktByName);
+  const famHtml = u => {
+    const f = u.fam, isC = collapsed.has(f.id);
+    const nOn = u.all.filter(m => m.onAir !== false).length, nMod = u.all.filter(m => mktModStatus(d, m)).length;
+    const hidden = u.all.length - u.shown.length;
+    return `<div class="mkt-fam" style="grid-column:1/-1">
+      <div class="mkt-fh">
+        <button class="mkt-fh-t" onclick="mktFamToggle('${f.id}')" title="${isC ? 'Déplier' : 'Replier'} la famille">${isC ? '▸' : '▾'}</button>
+        <span style="font-size:15px">👪</span>
+        <input value="${escHtml(f.name)}" onchange="mktFamRename('${f.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Début de titre commun (modifie le titre de tous les modules de la famille)">
+        <span class="mkt-fh-n">${u.all.length} module${u.all.length > 1 ? 's' : ''} · ${nOn} on air${hidden ? ' · ' + hidden + ' off air masqué' + (hidden > 1 ? 's' : '') : ''}</span>
+        <span id="mktfb-${f.id}" class="mkt-mh-badge" style="${nMod ? '' : 'display:none'}">${nMod ? nMod + ' à produire / modifier' : ''}</span>
+        <span style="margin-left:auto;display:flex;gap:5px">
+          <button class="btn-ghost" onclick="mktAddMontage('${f.id}')" style="font-size:11px;padding:4px 10px">+ Module</button>
+          <button class="btn-ghost" onclick="mktFamOpen({fid:'${f.id}'})" style="font-size:11px;padding:4px 10px">Membres…</button>
+        </span>
+      </div>
+      ${isC ? `<div class="mkt-fam-sum">${u.shown.map(m => `<button onclick="mktFamToggle('${f.id}')" title="${escHtml(m.name)}"><b>${escHtml(m.suffix || '—')}</b> · ${escHtml(mktTypeLabel(m))} <span style="color:${m.onAir !== false ? '#16a34a' : 'var(--muted)'}">${m.onAir !== false ? '●' : '○'}</span>${mktModStatus(d, m) ? ' <span style="color:#1E6FD9;font-weight:800">•</span>' : ''}</button>`).join('')}
+          ${(f.text || '').trim() ? `<div style="flex-basis:100%;font-size:11.5px;color:var(--text2);font-style:italic;margin-top:2px">« ${escHtml(f.text.trim().slice(0, 180))}${f.text.trim().length > 180 ? '…' : ''} »</div>` : ''}</div>`
+      : `<div style="padding:0 12px 12px">
+        <label style="display:block;font-size:10.5px;font-weight:800;color:var(--muted);margin:2px 0 4px">Texte commun · appliqué aux ${u.all.length} module${u.all.length > 1 ? 's' : ''}</label>
+        <textarea rows="3" placeholder="Texte de la famille (verbatim, claim, liner…)" onchange="mktFamSetText('${f.id}', this.value)"
+          style="width:100%;box-sizing:border-box;resize:vertical;min-height:54px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;color:var(--text);background:var(--white)">${escHtml(f.text || '')}</textarea>
+        ${u.shown.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:start;margin-top:10px">${u.shown.map(cardOf).join('')}</div>`
+          : `<div style="font-size:12px;color:var(--muted);margin-top:8px">${u.all.length ? 'Tous les modules de cette famille sont off air.' : 'Famille vide.'} <button class="btn-ghost" onclick="mktFamDissolve('${f.id}')" style="font-size:11px;padding:3px 9px">Supprimer la famille</button></div>`}
+      </div>`}
+    </div>`;
+  };
+  const cards = units.map(u => u.fam ? famHtml(u) : cardOf(u.mod)).join('');
+  const sugg = mktFamilySuggestions(d).slice(0, 6);
+  const suggHtml = sugg.length ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-2px 0 12px;font-size:11.5px;color:var(--text2)">
+      <span>Familles possibles :</span>
+      ${sugg.map(g => `<button class="btn-ghost" onclick='mktFamOpen(${JSON.stringify(g.fam ? { fid: g.fam.id } : { prefix: g.prefix, ids: g.mods.map(m => m.id) }).replace(/'/g, "&#39;")})' title="${escHtml(g.mods.map(m => m.name).join(' · '))}" style="font-size:11px;padding:3px 10px">👪 ${escHtml(g.prefix)} <span style="color:var(--muted)">· ${g.fam ? '+' : ''}${g.mods.length} module${g.mods.length > 1 ? 's' : ''}</span></button>`).join('')}
+    </div>` : '';
 
   view.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px;flex-wrap:wrap">
@@ -49779,15 +50067,31 @@ function renderMarketingPage(){
       #marketingView .mkt-mh.mod .mkt-mh-n{background:rgba(11,29,58,.08);color:#0B1D3A}
       #marketingView .mkt-mh.mod .mkt-mh-b{background:rgba(11,29,58,.08);color:#0B1D3A}
       #marketingView .mkt-mh.mod .mkt-mh-b:hover{background:rgba(11,29,58,.16)}
+      #marketingView .mkt-mh-pre{font-family:var(--font-display);font-size:15px;font-weight:800;color:rgba(255,255,255,.6);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;padding-left:6px}
+      #marketingView .mkt-mh.mod .mkt-mh-pre{color:rgba(11,29,58,.55)}
+      #marketingView .mkt-mh-pre + input{padding-left:2px}
+      #marketingView .mkt-fam{background:#F3F5F9;border:1.5px solid var(--border);border-left:4px solid #E6007E;border-radius:12px}
+      #marketingView .mkt-fh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px}
+      #marketingView .mkt-fh input{flex:1;min-width:160px;max-width:420px;font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--navy);border:1.5px solid transparent;border-radius:7px;padding:4px 6px;background:transparent}
+      #marketingView .mkt-fh input:hover{border-color:var(--border)}
+      #marketingView .mkt-fh input:focus{outline:none;border-color:#E6007E;background:#fff}
+      #marketingView .mkt-fh-n{font-size:11px;color:var(--muted);font-weight:700}
+      #marketingView .mkt-fh-t{width:26px;height:26px;border-radius:7px;border:1.5px solid var(--border);background:var(--white);color:var(--navy);cursor:pointer;font-size:12px;padding:0}
+      #marketingView .mkt-fam-sum{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px 46px}
+      #marketingView .mkt-fam-sum button{font-size:11.5px;padding:4px 10px;border-radius:16px;border:1.5px solid var(--border);background:var(--white);color:var(--text2);cursor:pointer}
+      #marketingView .mkt-fam-sum button b{color:var(--navy)}
     </style>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
       <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--navy)">🎚️ Modules</div>
       <span id="mktPendingCount" style="font-size:11px;color:var(--muted)"></span>
       <span style="font-size:11px;color:var(--muted)">${onList.length} à l'antenne${offList.length ? ' · ' + offList.length + ' off air' : ''} · titre, chansons (autant que nécessaire) et texte</span>
       ${offList.length ? `<button class="btn-ghost" onclick="mktShowOff=!mktShowOff;renderMarketingPage()" style="font-size:11px;padding:5px 11px">${mktShowOff ? 'Masquer les off air' : 'Afficher les off air (' + offList.length + ')'}</button>` : ''}
+      ${fams.length ? `<button class="btn-ghost" onclick="mktFamCollapseAll(${collapsed.size < fams.length})" style="font-size:11px;padding:5px 11px">${collapsed.size < fams.length ? '▸ Replier les familles' : '▾ Déplier les familles'}</button>` : ''}
+      <button class="btn-ghost" onclick="mktFamOpen({})" style="font-size:11px;padding:5px 11px">👪 Nouvelle famille</button>
       <button onclick="mktAddMontage()" style="margin-left:auto;font-size:11px;padding:6px 12px;border-radius:7px;background:var(--white);border:1.5px solid #E6007E;color:#B0005F;cursor:pointer;font-weight:800">+ Nouveau module</button>
     </div>
-    ${shownMods.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;align-items:start">${cards}</div>`
+    ${suggHtml}
+    ${units.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;align-items:start">${cards}</div>`
       : `<div class="mkt-card" style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px">${d.montages.length ? 'Aucun module à l\'antenne — affichez les off air pour les retrouver.' : 'Aucun module pour ' + escHtml(stLabel) + '.'} <button class="btn-primary" onclick="mktAddMontage()" style="margin-left:8px;font-size:12px;padding:8px 14px">+ Nouveau module</button></div>`}`;
   mktRefreshPendingCount();
 }
@@ -50052,6 +50356,7 @@ async function mktArchiveSave(){
     station: st, date, savedAt: new Date().toISOString(),
     validity: Object.assign({}, d.validity),
     montages: d.montages.map(m => Object.assign({}, m, { createdDate: mktCreatedDate(m), songs: mktSongsOf(m).map(withScores), averages: mktAverages(mktSongsOf(m)) })),
+    families: (d.families || []).map(f => Object.assign({}, f)),
     pool: d.pool.map(withScores),
     screener, screenerAverages: mktAverages(screener),
     screenerCreatedDate: (() => { try{ return screenerCreatedDate(targetGet(st).montage); }catch(e){ return ''; } })()
@@ -50168,10 +50473,13 @@ async function mktArchiveRestore(date){
   if(!confirm('Remplacer les montages et la liste de titres actuels par la sauvegarde du ' + formatDateFr(date) + ' ? (Le Screener n\'est pas modifié.)')) return;
   const strip = s => s ? { title: s.title, artist: s.artist, key: s.key || comiteKey(s.title, s.artist) } : null;
   const d = mktGet(st);
-  d.montages = (snap.montages || []).map(m => ({ id: m.id, name: m.name, songs: mktSongsOf(m).map(strip), text: m.text || '', onAir: m.onAir !== false, createdAt: m.createdAt, createdDate: m.createdDate || (m.createdAt || '').slice(0, 10), updatedAt: new Date().toISOString() }));
+  d.montages = (snap.montages || []).map(m => Object.assign({ id: m.id, name: m.name, songs: mktSongsOf(m).map(strip), text: m.text || '', onAir: m.onAir !== false, createdAt: m.createdAt, createdDate: m.createdDate || (m.createdAt || '').slice(0, 10), updatedAt: new Date().toISOString() },
+    m.familyId ? { familyId: m.familyId, suffix: m.suffix || '' } : {}));
+  d.families = (snap.families || []).map(f => Object.assign({}, f));
   // anciennes sauvegardes : textes / claims stockés à part
   (snap.claims || []).forEach(c => d.montages.push({ id: c.id, name: c.name, songs: [], text: c.text || '', onAir: c.onAir !== false, createdAt: c.createdAt, createdDate: c.airDate || (c.createdAt || '').slice(0, 10), updatedAt: new Date().toISOString() }));
   d.claims = [];
+  mktNormalize(d);
   d.pool = (snap.pool || []).map(s => Object.assign(strip(s), { addedAt: s.addedAt || snap.savedAt }));
   d.validity = Object.assign({ from:'', to:'' }, snap.validity);
   mktSetBaseline(d, snap.savedAt);
