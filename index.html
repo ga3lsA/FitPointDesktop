@@ -4760,8 +4760,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.290';
-const FPA_BUILD_ISO = '2026-12-03T21:00:00+01:00';
+const FPA_VERSION   = 'v30.291';
+const FPA_BUILD_ISO = '2026-12-04T10:30:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49102,6 +49102,13 @@ function mktRefreshPendingCount(){
   const b = mktBaselineOf(d);
   el.innerHTML = n ? `<b style="color:#1E6FD9">${n} module${n > 1 ? 's' : ''} à produire / modifier</b> depuis la sauvegarde${b.at ? ' du ' + escHtml(new Date(b.at).toLocaleDateString('fr-FR')) : ''}` : (b.at ? 'Tout est à jour depuis la sauvegarde du ' + escHtml(new Date(b.at).toLocaleDateString('fr-FR')) : '');
 }
+/** v30.291 — Ordre d'affichage et d'export : alphabétique sur le titre du
+ *  module (français, insensible aux accents et à la casse, « Module 2 »
+ *  avant « Module 10 »). */
+function mktByName(a, b){
+  return String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'fr', { sensitivity:'base', numeric:true, ignorePunctuation:true });
+}
+function mktSorted(list){ return (list || []).slice().sort(mktByName); }
 function mktNormalize(d){
   if(!d) return d;
   d.montages = (d.montages || []).map(m => {
@@ -49400,10 +49407,11 @@ function mktSongMove(id, i, delta){
 let mktShowOff = false;
 function mktRename(id, name){
   const m = mktFind(id); if(!m) return;
+  const oldName = m.name;
   m.name = String(name || '').trim() || m.name;
   m.updatedAt = new Date().toISOString();
   mktSave();
-  mktRefreshHeader(id);
+  if(m.name !== oldName) renderMarketingPage(); else mktRefreshHeader(id);
 }
 function mktDeleteMontage(id){
   const d = mktGet(), m = mktFind(id); if(!m) return;
@@ -49597,7 +49605,7 @@ function renderMarketingPage(){
   const poolCols = '18px minmax(0,1.4fr) 44px 44px 44px minmax(0,1.6fr) 22px';
   const poolRows = d.pool.map((t, i) => {
     const ms = d.montages.filter(m => m.songs.some(s => s && mktSame(s, t)));
-    const free = d.montages.filter(m => !ms.includes(m));
+    const free = mktSorted(d.montages.filter(m => !ms.includes(m)));
     return `<div class="mkt-row fpa-row" style="grid-template-columns:${poolCols}">
       ${fpaMatchBadgeHtml(t.title, t.artist)}
       ${mktTitleCell(t.title, t.artist)}
@@ -49625,7 +49633,7 @@ function renderMarketingPage(){
   // 3) Modules (titre, chansons, texte)
   const slotCols = '16px 18px minmax(0,1fr) 40px 40px 40px 52px';
   const onList = d.montages.filter(m => m.onAir !== false), offList = d.montages.filter(m => m.onAir === false);
-  const shownMods = mktShowOff ? onList.concat(offList) : onList;
+  const shownMods = mktSorted(mktShowOff ? onList.concat(offList) : onList);
   const cards = shownMods.map(m => {
     const mi = d.montages.indexOf(m);
     const songs = mktSongsOf(m);
@@ -49643,8 +49651,6 @@ function renderMarketingPage(){
         <input data-mname="${m.id}" value="${escHtml(m.name || '')}" placeholder="Titre du module" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="Titre du module">
         <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
         <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
-        <button class="mkt-mh-b" onclick="mktMove('${m.id}',-1)" title="Monter le module" ${mi === 0 ? 'disabled' : ''}>↑</button>
-        <button class="mkt-mh-b" onclick="mktMove('${m.id}',1)" title="Descendre le module" ${mi === d.montages.length - 1 ? 'disabled' : ''}>↓</button>
         <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
       </div>
       <div style="padding:6px 12px 12px;display:flex;flex-direction:column;flex:1">
@@ -49754,7 +49760,7 @@ async function exportMarketingPDF(snapshot){
   // v30.288 : modules de hauteur variable (0 à N chansons + texte), deux par ligne
   const textLines = m => { if(!m || !m.text || !m.text.trim()) return []; doc.setFont('helvetica','italic'); doc.setFontSize(8.5); return doc.splitTextToSize(m.text.trim(), BW - 8).slice(0, 14); };
   const blockH = m => !m ? 0 : 9 + mktSlotsOf(m) * 8 + (textLines(m).length ? textLines(m).length * 3.8 + 4 : 0) + 3;
-  const mods = d.montages.filter(m => m && m.onAir !== false);
+  const mods = mktSorted(d.montages.filter(m => m && m.onAir !== false));
   for(let i = 0; i < mods.length; i += 2){
     const BH = Math.max(blockH(mods[i]), blockH(mods[i + 1]));
     if(y + BH > PH - 16){ footer(); doc.addPage(); page++; header(); }
@@ -49934,9 +49940,9 @@ async function mktReportGenerate(refDate){
     });
     y += 4;
   };
-  section('Modules créés', GREEN, created);
-  section('Modules supprimés', RED, deleted);
-  section('Modules actuels', NAVY, d.montages, { changed });
+  section('Modules créés', GREEN, mktSorted(created));
+  section('Modules supprimés', RED, mktSorted(deleted));
+  section('Modules actuels', NAVY, mktSorted(d.montages), { changed });
   footer();
   doc.save('Compte_rendu_marketing_antenne_' + stLabel.replace(/\s+/g, '_') + '_' + mktTodayISO() + '.pdf');
   showToast('✓ Compte rendu généré — ' + created.length + ' créé(s), ' + deleted.length + ' supprimé(s)', 'success');
@@ -50071,7 +50077,7 @@ async function mktArchiveView(date){
     <div style="font-size:14px;font-weight:800;color:var(--navy)">Sauvegarde du ${escHtml(formatDateFr(snap.date))}</div>
     <div style="font-size:11.5px;color:var(--text2);margin-bottom:12px">Scores tels qu'au jour de la sauvegarde</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px">
-      ${(snap.montages || []).map(m => `<div class="mkt-card" style="padding:10px"><div style="font-weight:800;color:var(--navy);margin-bottom:4px">${escHtml(m.name || 'Sans nom')}${m.createdDate ? ` <span style="font-size:10.5px;font-weight:600;color:var(--muted)">· créé le ${escHtml(formatDateFr(m.createdDate))}</span>` : ''}</div>${mktSongsOf(m).map(row).join('')}${mktSongsOf(m).length > 1 ? avg(m.averages) : ''}${m.text ? `<div style="font-size:11.5px;color:var(--text2);font-style:italic;white-space:pre-wrap;border-top:1px solid var(--border);padding-top:5px;margin-top:4px">${escHtml(m.text)}</div>` : ''}${m.onAir === false ? '<div style="font-size:10px;color:var(--muted);margin-top:3px">○ Off air</div>' : ''}</div>`).join('')}
+      ${mktSorted(snap.montages || []).map(m => `<div class="mkt-card" style="padding:10px"><div style="font-weight:800;color:var(--navy);margin-bottom:4px">${escHtml(m.name || 'Sans nom')}${m.createdDate ? ` <span style="font-size:10.5px;font-weight:600;color:var(--muted)">· créé le ${escHtml(formatDateFr(m.createdDate))}</span>` : ''}</div>${mktSongsOf(m).map(row).join('')}${mktSongsOf(m).length > 1 ? avg(m.averages) : ''}${m.text ? `<div style="font-size:11.5px;color:var(--text2);font-style:italic;white-space:pre-wrap;border-top:1px solid var(--border);padding-top:5px;margin-top:4px">${escHtml(m.text)}</div>` : ''}${m.onAir === false ? '<div style="font-size:10px;color:var(--muted);margin-top:3px">○ Off air</div>' : ''}</div>`).join('')}
       ${(snap.screener || []).length ? `<div class="mkt-card" style="padding:10px;background:#F7F8FF"><div style="font-weight:800;color:#3730A3;margin-bottom:4px">🎼 Screener${snap.screenerCreatedDate ? ` <span style="font-size:10.5px;font-weight:600;color:var(--muted)">· créé le ${escHtml(formatDateFr(snap.screenerCreatedDate))}</span>` : ''}</div>${snap.screener.map(row).join('')}${avg(snap.screenerAverages)}</div>` : ''}
     </div>`;
 }
