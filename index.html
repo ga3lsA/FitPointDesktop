@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.306';
-const FPA_BUILD_ISO = '2026-12-05T13:35:00+01:00';
+const FPA_VERSION   = 'v30.307';
+const FPA_BUILD_ISO = '2026-12-05T13:55:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -55087,10 +55087,16 @@ function renderAirModels(){
 
 /** Décode le fichier et renvoie une fonction de lecture des tranches à 16 kHz mono. */
 async function airDecode(file){
-  const buf = await file.arrayBuffer();
+  let buf = await file.arrayBuffer();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   let ab;
-  try{ ab = await ctx.decodeAudioData(buf); } finally { try{ ctx.close(); }catch(e){} }
+  try{ ab = await ctx.decodeAudioData(buf); }
+  catch(e){
+    throw new Error(airIsVideo(file)
+      ? 'le son de cette vidéo n\'a pas pu être extrait : vidéo sans piste son, ou format audio non pris en charge par ce navigateur. Utilisez une vidéo MP4 (son AAC), ou exportez le son en MP3.'
+      : 'format audio non reconnu par le navigateur (' + (e && e.message || e) + ')');
+  }
+  finally { buf = null; try{ ctx.close(); }catch(e){} }   // libère la vidéo dès que le son est extrait
   const sr = ab.sampleRate, dur = ab.duration;
   const slice = async (from, to) => {
     const a = Math.floor(from * sr), b = Math.min(ab.length, Math.ceil(to * sr));
@@ -55119,10 +55125,17 @@ function airCleanSegments(segs){
 }
 
 /* ── File d'attente d'import ──────────────────────────────────────────── */
+/* v30.307 — Vidéos acceptées (MP4, MOV, M4V, WebM) : le son est extrait
+   automatiquement par le navigateur au décodage, la vidéo n'est jamais lue
+   ni enregistrée ; le lecteur de réécoute joue la piste son du fichier. */
+const AIR_VIDEO_RE = /^video\/|\.(mp4|m4v|mov|webm|mkv|avi)$/i;
+const AIR_MEDIA_RE = /audio|video|mpeg|mp3|mp4|m4a|m4v|mov|webm|wav|ogg|aac|flac|mkv/i;
+function airIsVideo(f){ return AIR_VIDEO_RE.test(f.type || '') || AIR_VIDEO_RE.test(f.name || ''); }
 function airAddFiles(files){
   const st = ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2';
   Array.from(files || []).forEach(f => {
-    if(!/audio|mpeg|mp3|m4a|wav|ogg|aac|flac/i.test(f.type + ' ' + f.name)){ showToast('« ' + f.name + ' » n\'est pas un fichier audio', 'err'); return; }
+    if(!AIR_MEDIA_RE.test(f.type + ' ' + f.name)){ showToast('« ' + f.name + ' » n\'est ni un fichier audio ni une vidéo', 'err'); return; }
+    if(f.size > 1.9e9){ showToast('« ' + f.name + ' » est trop lourd (' + (f.size / 1e9).toFixed(1).replace('.', ',') + ' Go) : le navigateur ne peut pas ouvrir plus de 2 Go d\'un coup. Découpez la vidéo ou exportez seulement le son (MP3).', 'err'); return; }
     const g = airGuessFromName(f.name);
     airUI.queue.push({ qid: Math.random().toString(36).slice(2), file: f, name: f.name.replace(/\.[^.]+$/, ''), station: st, date: g.date, start: g.start, status: 'wait', progress: 0, msg: '' });
   });
@@ -55136,7 +55149,7 @@ async function airRunQueue(){
   await airLoad();
   try{
     for(const q of airUI.queue.filter(x => x.status === 'wait')){
-      q.status = 'run'; q.msg = 'Décodage de l\'audio…'; renderAirQueue();
+      q.status = 'run'; q.msg = airIsVideo(q.file) ? 'Extraction du son de la vidéo…' : 'Décodage de l\'audio…'; renderAirQueue();
       const t0 = Date.now();
       try{
         const dec = await airDecode(q.file);
@@ -56566,7 +56579,7 @@ async function renderAirPage(){
           <div style="font-size:11.5px;color:var(--muted)">${escHtml(STATION_LABELS[open.station] || open.station)}${open.date ? ' · ' + escHtml(formatDateFr(open.date)) : ''}${open.start ? ' · début ' + escHtml(open.start) : ' · heure de début inconnue (horaires relatifs)'} · transcrit le ${escHtml(new Date(open.createdAt).toLocaleDateString('fr-FR'))} (${escHtml(AIR_MODELS[open.model] ? AIR_MODELS[open.model].label.split(' (')[0] : open.model)})</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="${airUI.learn ? 'btn-primary' : 'btn-ghost'}" onclick="airLearnToggle()" style="font-size:11px;padding:5px 10px">🎓 ${airUI.learn ? 'Fermer l\'apprentissage' : 'Apprentissage'}</button>
-          <label class="btn-ghost" style="font-size:11px;padding:5px 10px;cursor:pointer">🔗 Rattacher l'audio<input type="file" accept="audio/*,.mp3,.mpeg,.m4a,.wav" style="display:none" onchange="airAttach('${open.id}',this)"></label>
+          <label class="btn-ghost" style="font-size:11px;padding:5px 10px;cursor:pointer">🔗 Rattacher l'audio / la vidéo<input type="file" accept="audio/*,video/*,.mp3,.mpeg,.m4a,.wav,.mp4,.m4v,.mov,.webm" style="display:none" onchange="airAttach('${open.id}',this)"></label>
           <button class="btn-ghost" onclick="airExport('${open.id}','txt')" style="font-size:11px;padding:5px 10px">⬇ Texte</button>
           <button class="btn-ghost" onclick="airExport('${open.id}','srt')" style="font-size:11px;padding:5px 10px">⬇ SRT</button>
           <button class="btn-ghost" onclick="airDelete('${open.id}')" style="font-size:11px;padding:5px 10px">🗑</button>
@@ -56681,8 +56694,8 @@ async function renderAirPage(){
     </div>
     <div class="air-card">
       <div class="air-drop" id="airDrop" onclick="document.getElementById('airFile').click()">
-        🎧 <b>Déposez des fichiers audio ici</b> ou cliquez pour les choisir (MP3 / MPEG, M4A, WAV…) — idéalement 10 à 60 min par fichier
-        <input id="airFile" type="file" accept="audio/*,.mp3,.mpeg,.mpga,.m4a,.wav,.aac,.ogg" multiple style="display:none" onchange="airAddFiles(this.files);this.value=''">
+        🎧 <b>Déposez des fichiers audio ou vidéo ici</b> ou cliquez pour les choisir (MP3 / MPEG, M4A, WAV, MP4, MOV…) — le son des vidéos est extrait automatiquement — idéalement 10 à 60 min par fichier
+        <input id="airFile" type="file" accept="audio/*,video/*,.mp3,.mpeg,.mpga,.m4a,.wav,.aac,.ogg,.mp4,.m4v,.mov,.webm" multiple style="display:none" onchange="airAddFiles(this.files);this.value=''">
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--text2)">
         <span style="font-weight:700">Moteur :</span>
