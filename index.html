@@ -2467,16 +2467,16 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
     </div>
 
     <!-- Sous-onglets Analyse : Programmation musicale vs Audience digitale -->
-    <div style="display:flex;gap:6px;margin-bottom:18px;border-bottom:1.5px solid var(--border)">
-      <button id="analyseSubProgBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--navy)" onclick="analyseSetSubView('prog')">📊 Programmation hebdomadaire</button>
-      <button id="analyseSubDailyBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('daily')">🗓️ Programmation quotidienne</button>
-      <button id="analyseSubAudienceBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('audience')">🎧 Audience digitale</button>
-      <button id="analyseSubMediaBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('media')">📡 Médiamétrie</button>
-      <button id="analyseSubGraphBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('graph')">📈 Graphiques</button>
-      <button id="analyseSubCorrBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corr')">🔗 Corrélation Digitale</button>
-      <button id="analyseSubCorrMmtBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corrmmt')">📻 Corrélation Médiamétrie</button>
-      <button id="analyseSubAirBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('air')">🎙️ Écoutes antenne</button>
-      <button id="analyseSubTargetBtn" class="btn-ghost" style="font-size:12px;font-weight:800;padding:9px 16px;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('target')">🎯 Cible de recherche</button>
+    <div style="display:flex;flex-wrap:wrap;gap:2px 4px;margin-bottom:18px;border-bottom:1.5px solid var(--border)">
+      <button id="analyseSubProgBtn" title="Programmation hebdomadaire" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--navy)" onclick="analyseSetSubView('prog')">📊 Prog Hebdo</button>
+      <button id="analyseSubDailyBtn" title="Programmation quotidienne" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('daily')">🗓️ Prog Quotidienne</button>
+      <button id="analyseSubAudienceBtn" title="Audience digitale" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('audience')">🎧 Audience Digitale</button>
+      <button id="analyseSubMediaBtn" title="Médiamétrie" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('media')">📡 Médiamétrie</button>
+      <button id="analyseSubGraphBtn" title="Graphiques" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('graph')">📈 Graphiques</button>
+      <button id="analyseSubCorrBtn" title="Corrélation audience digitale" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corr')">🔗 Corrél. Digitale</button>
+      <button id="analyseSubCorrMmtBtn" title="Corrélation Médiamétrie" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('corrmmt')">📻 Corrél. Médiamétrie</button>
+      <button id="analyseSubAirBtn" title="Écoutes antenne" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('air')">🎙️ Écoutes</button>
+      <button id="analyseSubTargetBtn" title="Cible de recherche" class="btn-ghost" style="font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap;border-radius:8px 8px 0 0;border-bottom:2.5px solid transparent;color:var(--muted)" onclick="analyseSetSubView('target')">🎯 Cible</button>
     </div>
 
     <div id="analyseTargetContainer" style="display:none"></div>
@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.307';
-const FPA_BUILD_ISO = '2026-12-05T13:55:00+01:00';
+const FPA_VERSION   = 'v30.309';
+const FPA_BUILD_ISO = '2026-12-05T18:50:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -42206,7 +42206,7 @@ async function computeRadarRows(){
   }
   if(!prevData){
     const detail = skipped.length
-      ? ' (semaine(s) illisible(s) sur Drive : ' + skipped.map(s => s.label || s.date).join(', ') + ')'
+      ? ' (semaine(s) illisible(s) ou injoignable(s) sur Drive : ' + skipped.map(s => s.label || s.date).join(', ') + ')'
       : '';
     return {status:'error', message: 'Aucune semaine de référence lisible' + detail};
   }
@@ -44764,7 +44764,13 @@ async function driveCall(action, key, payload, onProgress) {
     // très lent par morceaux) — le script a déjà confirmé la taille et
     // l'empreinte du contenu reçu (upload_status).
     if(payload.length > DRIVE_VERIFY_MAX){ if(onProgress) onProgress(3, 3); return { ok:true, verified:'server' }; }
-    const back = await driveCallJSONPWithRetry({ action: 'load', key }, 60000);
+    // v30.309 : le script a confirmé taille + empreinte ; la relecture n'est
+    // qu'une double vérification — si elle échoue faute de réseau, on ne
+    // recommence PAS tout l'envoi (c'était la cause des sauvegardes qui
+    // repartaient plusieurs fois avant d'aboutir).
+    let back;
+    try{ back = await driveCallJSONPWithRetry({ action: 'load', key }, 90000, 1); }
+    catch(e){ if(onProgress) onProgress(3, 3); return { ok:true, verified:'server' }; }
     let same = !!back && typeof back.data === 'string' && back.data === payload;
     if(!same && back && typeof back.data === 'string'){ try{ same = JSON.stringify(JSON.parse(back.data)) === JSON.stringify(JSON.parse(payload)); }catch(e){ same = false; } }
     if(!same)
@@ -44778,9 +44784,13 @@ async function driveCall(action, key, payload, onProgress) {
         return await postUpload();
       }catch(e){
         if(/v6 requise|Action inconnue|inconnue|non autoris|not allowed/i.test(e.message || '')) _drivePostUnsupported = true;
-        // Gros fichier : le repli par morceaux de 1 500 caractères prendrait
-        // des dizaines de minutes — on échoue vite pour réessayer plus tard.
-        if(!_drivePostUnsupported && payload.length > DRIVE_VERIFY_MAX) throw e;
+        if(!_drivePostUnsupported){
+          // v30.309 : un aléa de l'envoi direct → une seconde tentative
+          // directe, jamais le repli par centaines de morceaux (lent, et
+          // source de fichiers incomplets s'il est interrompu).
+          await new Promise(r => setTimeout(r, 3000));
+          return await postUpload();
+        }
         console.warn('[FPA] Envoi direct (save_post) de « ' + key + ' » impossible, repli sur l\'envoi en morceaux :', e.message);
       }
     }
@@ -44963,9 +44973,9 @@ function rebuildChartsIndexFromWeeks(){
     for(let k = 0; k < MAX_CHARTS_WEEKS + 8; k++){ const d = new Date(d0); d.setDate(d.getDate() - 7 * k); dates.push(fridayWeekKey(d)); }
     await Promise.all([...new Set(dates)].map(async date => {
       try{
-        const r = await driveCallJSONP({ action:'load', key:'charts_week_' + date }, 40000);
+        const r = await driveCallJSONP({ action:'load', key:'charts_week_' + date }, 90000);
         if(!r || !r.data) return;
-        let e = null; try{ e = JSON.parse(r.data); }catch(err){ return; }
+        let e = null; try{ e = await chartsWeekDecode(r.data); }catch(err){ return; }
         if(!e) return;
         chartsHistoryWeeks[date] = e;
         out.push({ date, label: e.label || ('Semaine du ' + date), savedAt: e.savedAt || new Date(date + 'T12:00:00').toISOString() });
@@ -45011,19 +45021,93 @@ async function loadChartsIndex() {
   updateDriveSyncStatus();
 }
 
-// ── Charger une semaine depuis Drive (à la demande) ───────────────────────
+/* ── Semaines de classements : stockage fiable (v30.309) ──────────────────
+   • Envoi compressé (gzip + base64, préfixe « FPAGZ1: ») : 250 Ko → ~50 Ko,
+     d'où un envoi direct rapide au lieu de centaines de morceaux.
+   • Copie locale (IndexedDB) de chaque semaine enregistrée ou relue : plus
+     besoin de retélécharger depuis Drive à chaque démarrage.
+   • Lecture : un délai dépassé ou une coupure n'est PLUS confondu avec un
+     fichier illisible (erreur « injoignable », à réessayer) ; seul un contenu
+     vraiment invalide est signalé « illisible ».
+   Les semaines déjà enregistrées (JSON non compressé) restent lues telles
+   quelles : aucune donnée existante n'est modifiée. */
+const CHARTS_WEEK_IDB_PREFIX = 'fpa_charts_week_';
+async function chartsWeekDecode(raw){
+  if(raw && typeof raw === 'object') return raw;
+  let txt = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+  if(txt.startsWith('FPAGZ1:')) txt = await fpaGunzipString(txt);
+  const data = JSON.parse(txt);
+  if(!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('contenu inattendu');
+  return data;
+}
+async function chartsWeekLocalGet(date){
+  try{ return await idbGet(CHARTS_WEEK_IDB_PREFIX + date); }catch(e){ return null; }
+}
+function chartsWeekLocalSet(date, entry){
+  try{ idbSet(CHARTS_WEEK_IDB_PREFIX + date, entry).catch(() => {}); }catch(e){}
+}
+/** Enregistre une semaine sur Drive (compressée) + copie locale. */
+async function chartsWeekStore(date, entry, onProgress){
+  const json = JSON.stringify(entry);
+  const payload = await fpaGzipString(json);
+  await driveCall('save', 'charts_week_' + date, payload, onProgress);
+  chartsHistoryWeeks[date] = entry;
+  chartsWeekLocalSet(date, entry);
+}
+// ── Charger une semaine (mémoire → copie locale à jour → Drive) ────────────
 async function loadChartsWeek(date) {
   if (chartsHistoryWeeks[date]) return chartsHistoryWeeks[date];
+  const idx = (chartsHistoryIndex || []).find(e => e.date === date);
+  const local = await chartsWeekLocalGet(date);
+  if(local && (!idx || !idx.savedAt || local.savedAt === idx.savedAt)){
+    chartsHistoryWeeks[date] = local;
+    return local;
+  }
   const key = 'charts_week_' + date;
-  const r   = await driveCall('load', key);
+  let r;
+  try{
+    r = await driveCallJSONPWithRetry({ action: 'load', key }, 90000, 2);
+  }catch(netErr){
+    if(local){ chartsHistoryWeeks[date] = local; return local; }   // copie locale plus ancienne : mieux que rien
+    throw Object.assign(new Error('Drive injoignable pour la semaine ' + date + ' (' + (netErr.message || netErr) + ') — réessayez plus tard'), { kind: 'network' });
+  }
   try {
-    const data = JSON.parse(r.data);
+    const data = await chartsWeekDecode(r && r.data);
     chartsHistoryWeeks[date] = data;
+    chartsWeekLocalSet(date, data);
     return data;
   } catch(parseErr) {
-    const preview = (r.data || '').slice(0, 120);
+    if(local){ chartsHistoryWeeks[date] = local; return local; }
+    const preview = String((r && r.data) || '').slice(0, 120);
     console.warn('Drive week parse error. Contenu reçu :', preview);
-    throw new Error('JSON invalide pour la semaine ' + date + '. Aperçu : ' + preview);
+    throw Object.assign(new Error('JSON invalide pour la semaine ' + date + '. Aperçu : ' + preview), { kind: 'corrupt' });
+  }
+}
+/** Restaure une semaine depuis un fichier JSON (téléchargé depuis le dossier
+ *  Drive de FPA ou exporté) : la renvoie sur Drive et met l'index à jour. */
+async function chartsWeekImportFile(input, expectedDate){
+  const f = input && input.files && input.files[0];
+  if(input) input.value = '';
+  if(!f) return;
+  try{
+    const entry = await chartsWeekDecode(await f.text());
+    let date = entry.date || expectedDate || ((f.name.match(/(\d{4}-\d{2}-\d{2})/) || [])[1]);
+    if(!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date de semaine introuvable dans le fichier');
+    if(expectedDate && date !== expectedDate && !confirm('Le fichier concerne la semaine du ' + date + ', pas celle du ' + expectedDate + '. Importer quand même pour le ' + date + ' ?')) return;
+    entry.date = date;
+    entry.label = entry.label || ('Semaine du ' + date);
+    if(!entry.savedAt) entry.savedAt = new Date().toISOString();
+    showToast('Envoi de la semaine du ' + date + ' sur Drive…', 'info');
+    await chartsWeekStore(date, entry);
+    const i = chartsHistoryIndex.findIndex(e => e.date === date);
+    const ie = { date, label: entry.label, savedAt: entry.savedAt };
+    if(i >= 0) chartsHistoryIndex[i] = ie; else chartsHistoryIndex.push(ie);
+    chartsHistoryIndex = dedupeAndSortChartsIndex(chartsHistoryIndex);
+    await saveChartsIndex();
+    renderDriveSyncPanel();
+    showToast('✓ Semaine du ' + date + ' restaurée et réenregistrée sur Drive', 'success');
+  }catch(e){
+    showToast('Import impossible : ' + (e.message || e), 'err');
   }
 }
 
@@ -45184,9 +45268,7 @@ async function saveCurrentChartsWeek(customDateStr, onProgress) {
   if(entry.airplay && entry.airplayPeriod) updateYacastAnchorFromPeriod(entry.airplayPeriod, date);
 
   // 1. Sauvegarder les données de la semaine
-  const key = 'charts_week_' + date;
-  await driveCall('save', key, JSON.stringify(entry), onProgress);
-  chartsHistoryWeeks[date] = entry;
+  await chartsWeekStore(date, entry, onProgress);
 
   // 2. Mettre à jour l'index
   const existingIdx = chartsHistoryIndex.findIndex(e => e.date === date);
@@ -45247,8 +45329,7 @@ async function clearWeekSource(date, sourceKey){
     if(!entry) entry = await loadChartsWeek(date);
     fields.forEach(f => { entry[f] = null; });
     entry.savedAt = new Date().toISOString();
-    await driveCall('save', 'charts_week_' + date, JSON.stringify(entry));
-    chartsHistoryWeeks[date] = entry;
+    await chartsWeekStore(date, entry);
     const idx = chartsHistoryIndex.findIndex(e => e.date === date);
     if(idx >= 0) chartsHistoryIndex[idx].savedAt = entry.savedAt;
     await saveChartsIndex();
@@ -45342,7 +45423,7 @@ async function archiveSpotifyToDrive(file){
   entry.spotifyDate = res.dateUsed;
   entry.savedAt     = new Date().toISOString();
 
-  await driveCall('save', 'charts_week_' + date, JSON.stringify(entry));
+  await chartsWeekStore(date, entry);
   chartsHistoryWeeks[date] = entry;
 
   const idx = chartsHistoryIndex.findIndex(e => e.date === date);
@@ -45401,7 +45482,7 @@ async function archiveSpotifyFilesToDrive(files){
       entry.spotifyDate = res.dateUsed;
       entry.savedAt     = new Date().toISOString();
 
-      await driveCall('save', 'charts_week_' + date, JSON.stringify(entry));
+      await chartsWeekStore(date, entry);
       chartsHistoryWeeks[date] = entry;
 
       const idx = chartsHistoryIndex.findIndex(e => e.date === date);
@@ -45487,7 +45568,7 @@ async function archiveAirplayFilesToDrive(files){
       entry.savedAt       = new Date().toISOString();
       updateYacastAnchorFromPeriod(res.period, date);
 
-      await driveCall('save', 'charts_week_' + date, JSON.stringify(entry));
+      await chartsWeekStore(date, entry);
       chartsHistoryWeeks[date] = entry;
 
       const idx = chartsHistoryIndex.findIndex(e => e.date === date);
@@ -45524,14 +45605,14 @@ async function loadChartsHistoryFromDrive() {
     // seule semaine défaillante ne doit pas bloquer tout le chargement auto.
     if(n > 0){
       let entry = null, latest = null;
-      const corrupted = [];
+      const corrupted = [], unreachable = [];
       for(const candidate of chartsHistoryIndex){
         try {
           entry = await loadChartsWeek(candidate.date);
           latest = candidate;
           break;
         } catch(weekErr){
-          corrupted.push(candidate.label || candidate.date);
+          (weekErr && weekErr.kind === 'corrupt' ? corrupted : unreachable).push(candidate.label || candidate.date);
         }
       }
 
@@ -45564,9 +45645,12 @@ async function loadChartsHistoryFromDrive() {
         updateCalloutLoadedStatus();
 
         showToast('✓ Drive — ' + n + ' sem. · données du ' + latest.label + ' chargées'
-          + (corrupted.length ? ' — ⚠ illisible(s) et à supprimer (Historique) : ' + corrupted.join(', ') : ''), 'success');
+          + (corrupted.length ? ' — ⚠ illisible(s) : ' + corrupted.join(', ') + ' (Drive Sync → Historique → 📥 réimporter le fichier)' : '')
+          + (unreachable.length ? ' — Drive lent, non relue(s) pour l\'instant : ' + unreachable.join(', ') : ''), 'success');
+      } else if(!corrupted.length){
+        showToast('Drive lent ou injoignable : les semaines n\u2019ont pas pu être relues pour l\u2019instant (' + unreachable.join(', ') + '). Rien n\u2019est perdu — réessayez avec « ↻ Recharger l\u2019index ».', 'err');
       } else {
-        showToast('⚠ Aucune semaine lisible dans l\u2019historique Drive (' + corrupted.join(', ') + ' corrompue(s)). Supprimez-les depuis le panneau Drive Sync → Historique, puis sauvegardez à nouveau.', 'err');
+        showToast('⚠ Aucune semaine lisible dans l\u2019historique Drive (' + corrupted.join(', ') + ' illisible(s)). Panneau Drive Sync → Historique : 📥 réimportez le fichier JSON de la semaine, ou supprimez-la.', 'err');
       }
     } else {
       showToast('✓ Drive Sync connecté — aucune semaine enregistrée', 'success');
@@ -45644,9 +45728,9 @@ async function loadLatestAirplayOnStartup(){
     if(!index.length){ if(statusEl) statusEl.textContent = 'Aucune semaine enregistrée sur Drive'; return; }
 
     const latest = index[0];
-    const weekRes = await callWithOneRetry({ action:'load', key: 'charts_week_' + latest.date });
     let entry;
-    try { entry = JSON.parse(weekRes.data); } catch(e){ throw new Error('Semaine Drive illisible'); }
+    try { entry = await loadChartsWeek(latest.date); }
+    catch(e){ throw new Error(e && e.kind === 'corrupt' ? 'Semaine Drive illisible' : 'Semaine Drive injoignable pour l\'instant'); }
 
     if(entry && entry.airplay){
       airplayStore.fortes = { data: entry.airplay, period: entry.airplayPeriod || '', loaded: true };
@@ -45839,6 +45923,8 @@ function renderDriveSyncPanel() {
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
+          <label title="Réimporter cette semaine depuis son fichier JSON (téléchargé depuis le dossier Drive de FPA) — la renvoie sur Drive"
+            style="font-size:10px;padding:4px 8px;border-radius:6px;background:var(--white);border:1px solid var(--border);color:var(--navy);cursor:pointer;font-weight:700">📥<input type="file" accept=".json,application/json" style="display:none" onchange="chartsWeekImportFile(this,'${e.date}')"></label>
           <button onclick="restoreChartsWeek('${e.date}').then(()=>renderDriveSyncPanel())"
             style="font-size:10px;padding:4px 10px;border-radius:6px;background:var(--cyan-light);border:1px solid var(--cyan-mid);color:#007B87;cursor:pointer;font-weight:700">Restaurer</button>
           <button onclick="if(confirm('Supprimer définitivement la semaine « ${escHtml(e.label).replace(/'/g,"\\'")} » (${e.date}) ? Utile si son fichier est corrompu sur Drive (JSON invalide) et bloque son chargement.')){
@@ -45998,6 +46084,10 @@ function renderDriveSyncPanel() {
             style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--white);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700">
             ↻ Recharger l'index
           </button>
+          <label title="Restaurer une semaine depuis son fichier JSON (dossier Drive de FPA) — elle est renvoyée sur Drive et ajoutée à l'historique"
+            style="font-size:11px;padding:6px 12px;border-radius:7px;background:var(--white);border:1.5px solid var(--border);color:var(--text2);cursor:pointer;font-weight:700">
+            📥 Importer une semaine (JSON)<input type="file" accept=".json,application/json" style="display:none" onchange="chartsWeekImportFile(this)">
+          </label>
         </div>
       </div>
       <!-- v30.278 : « Migration vers un autre poste » et « Apprentissage Prédiction » retirés du panneau Drive — couverts par la synchronisation automatique (bloc ci-dessous) -->
