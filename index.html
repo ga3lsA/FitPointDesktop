@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.303';
-const FPA_BUILD_ISO = '2026-12-05T12:10:00+01:00';
+const FPA_VERSION   = 'v30.304';
+const FPA_BUILD_ISO = '2026-12-05T12:45:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -55866,7 +55866,7 @@ function renderAirMkt(st, open){
       <button class="btn-primary" onclick="airMktAdd('${st}')" style="font-size:11.5px;padding:6px 12px">Ajouter</button>
     </div>
     <div style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Mot-clé ou expression (jusqu'à 3 mots) : chaque occurrence est comptée. Phrase : comptée quand l'essentiel de ses mots est prononcé. Hors paroles de chansons et publicités annonceurs. Cliquez une ligne pour ${open ? 'écouter les passages' : 'voir les écoutes concernées'}.</div>
-    <div style="max-height:420px;overflow:auto">${list || '<div style="font-size:12px;color:var(--muted);padding:6px 0">Aucun mot-clé ni phrase pour ' + escHtml(stLab) + '. Ajoutez vos claims, liners, noms d\'opérations, slogans…</div>'}</div>
+    <div id="airMktList" data-keep-scroll style="max-height:420px;overflow:auto">${list || '<div style="font-size:12px;color:var(--muted);padding:6px 0">Aucun mot-clé ni phrase pour ' + escHtml(stLab) + '. Ajoutez vos claims, liners, noms d\'opérations, slogans…</div>'}</div>
   </div>`;
 }
 
@@ -56168,7 +56168,7 @@ function airEditSeg(id, s){
   const it = airStore.items.find(x => x.id === id); if(!it) return;
   const g = it.segments.find(x => x.s === s); if(!g) return;
   airUI.editing = id + '|' + s;
-  renderAirPage().then(() => { const el = document.getElementById('airEditInput'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  renderAirPage().then(() => { const el = document.getElementById('airEditInput'); if(el){ el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } });
 }
 function airEditCancel(){ airUI.editing = null; renderAirPage(); }
 function airEditSave(id, s, value){
@@ -56383,7 +56383,7 @@ async function renderAirPage(){
     ${renderAirFixes(open.station)}
     <div class="air-card"><div class="air-h">📝 Transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? '' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige le type du passage</span></div>
       <div class="air-filt">${['', ...AIR_CAT_IDS].map(c => `<button class="${airUI.tcat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + cls.filter(x => x.cat === c).length + '</span>' : 'Tout <span>' + cls.length + '</span>'}</button>`).join('')}</div>
-      <div style="max-height:520px;overflow:auto">${open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
+      <div id="airTransList-${open.id}" data-keep-scroll style="max-height:520px;overflow:auto">${open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
         ? `<span onclick="event.stopPropagation()" style="display:flex;gap:5px"><input id="airEditInput" value="${escHtml(g.t)}" onkeydown="if(event.key==='Enter') airEditSave('${open.id}',${g.s},this.value); else if(event.key==='Escape') airEditCancel()" style="flex:1;min-width:0;font-size:12.5px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cyan)"><button class="btn-primary" onclick="airEditSave('${open.id}',${g.s},document.getElementById('airEditInput').value)" style="font-size:11px;padding:3px 9px">OK</button></span>`
         : `<span ${g.o !== undefined && g.o !== g.t ? `title="${escHtml('Transcription d\'origine : ' + g.o)}"` : ''}>${escHtml(g.t)}${g.man ? ' <span style="color:var(--cyan);font-size:10px;font-weight:800">✎ corrigé</span>' : g.fx ? ' <span style="color:var(--muted);font-size:10px" title="' + escHtml(g.fx.map(f => f[0] + ' → ' + f[1]).join(' · ')) + '">✓ noms</span>' : ''}</span>`}<span style="display:flex;gap:3px;align-items:center">${airSegSelect(open, i, cls[i])}<button class="air-ed" onclick="event.stopPropagation();airEditSeg('${open.id}',${g.s})" title="Corriger le texte de ce passage">✎</button></span></div>`).join('') || '<div style="font-size:12px;color:var(--muted)">Aucune parole détectée.</div>'}</div>
     </div>`;
@@ -56395,6 +56395,12 @@ async function renderAirPage(){
   // Le lecteur audio est conservé d'un rendu à l'autre (lecture non interrompue)
   const keepPlayer = document.getElementById('airPlayer');
   if(keepPlayer) keepPlayer.remove();
+  // v30.304 — positions de défilement conservées d'un réaffichage à l'autre
+  // (page et listes : transcription, Marketing antenne…), pour qu'une
+  // correction ou une étiquette ne ramène pas la liste au début.
+  const keepScroll = { win: window.scrollY };
+  root.querySelectorAll('[data-keep-scroll][id]').forEach(el => { keepScroll[el.id] = el.scrollTop; });
+  root.querySelectorAll('.air-grid .air-card').forEach((el, i) => { keepScroll['grid' + i] = el.scrollTop; });
   root.innerHTML = `
     <style>
       #analyseAirContainer .air-card{background:var(--white);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:12px}
@@ -56480,6 +56486,9 @@ async function renderAirPage(){
   if(keepPlayer){ const ph = document.getElementById('airPlayer'); if(ph){ keepPlayer.style.display = ph.style.display; ph.replaceWith(keepPlayer); } }
   renderAirQueue();
   airSlotRestore();
+  root.querySelectorAll('[data-keep-scroll][id]').forEach(el => { if(keepScroll[el.id] != null) el.scrollTop = keepScroll[el.id]; });
+  root.querySelectorAll('.air-grid .air-card').forEach((el, i) => { if(keepScroll['grid' + i] != null) el.scrollTop = keepScroll['grid' + i]; });
+  if(Math.abs(window.scrollY - keepScroll.win) > 2) window.scrollTo(0, keepScroll.win);
   const drop = document.getElementById('airDrop');
   if(drop){
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
