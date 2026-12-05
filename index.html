@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.304';
-const FPA_BUILD_ISO = '2026-12-05T12:45:00+01:00';
+const FPA_VERSION   = 'v30.305';
+const FPA_BUILD_ISO = '2026-12-05T13:05:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -54872,7 +54872,7 @@ function airGetWorker(){
     env.allowLocalModels = false;
     let asr = null, cur = null;
     self.onmessage = async (e) => {
-      const { id, model, audio, offset } = e.data;
+      const { id, model, audio, offset, load } = e.data;
       try{
         if(!asr || cur !== model){
           // WASM + poids quantifiés 8 bits : le plus fiable sur tous les postes
@@ -54884,6 +54884,7 @@ function airGetWorker(){
           cur = model;
           self.postMessage({ id, kind:'ready', device });
         }
+        if(load){ self.postMessage({ id, kind:'done', chunks: [] }); return; }   // téléchargement seul
         const out = await asr(audio, { language:'french', task:'transcribe', chunk_length_s:30, stride_length_s:5, return_timestamps:true });
         const chunks = (out.chunks || []).map(c => ({ s: (c.timestamp[0] ?? 0) + offset, e: (c.timestamp[1] ?? (c.timestamp[0] ?? 0) + 2) + offset, t: c.text }));
         self.postMessage({ id, kind:'done', chunks });
@@ -54898,7 +54899,7 @@ function airGetWorker(){
  * ex. fichier ouvert en local) : même moteur dans la page — l'interface est
  * moins réactive pendant la transcription, mais le résultat est identique. */
 let airWorkerBroken = false, airMainAsr = null, airMainModel = null;
-async function airTranscribeMain(model, audio, offset, onMsg){
+async function airTranscribeMain(model, audio, offset, onMsg, loadOnly){
   if(!airMainAsr || airMainModel !== model){
     const tf = await import(AIR_TF_URL);
     tf.env.allowLocalModels = false;
@@ -54907,6 +54908,7 @@ async function airTranscribeMain(model, audio, offset, onMsg){
     airMainModel = model;
     onMsg && onMsg({ kind:'ready', device:'wasm (page)' });
   }
+  if(loadOnly) return [];
   await new Promise(r => setTimeout(r, 30)); // laisse l'interface se rafraîchir
   const out = await airMainAsr(audio, { language:'french', task:'transcribe', chunk_length_s:30, stride_length_s:5, return_timestamps:true });
   return (out.chunks || []).map(c => ({ s: (c.timestamp[0] ?? 0) + offset, e: (c.timestamp[1] ?? (c.timestamp[0] ?? 0) + 2) + offset, t: c.text }));
@@ -54933,6 +54935,156 @@ function airTranscribeWorker(model, audio, offset, onMsg){
     airGetWorker().postMessage({ id, model, audio, offset }, [audio.buffer]);
   });
 }
+
+/* ── Modèles enregistrés sur ce poste (v30.305) ───────────────────────────
+   transformers.js range les fichiers du modèle dans le stockage du navigateur
+   (Cache Storage « transformers-cache ») : téléchargés une fois par navigateur
+   et par ordinateur. Ici : état de chaque modèle, téléchargement à l'avance,
+   suppression, et demande de stockage protégé (pas d'effacement automatique
+   quand le disque se remplit). */
+const AIR_TF_CACHE = 'transformers-cache';
+const airModelUI = { stat: null, busy: null, pct: 0, err: '', persisted: null, est: null, checking: false };
+async function airModelFiles(modelId){
+  if(!window.caches) return null;
+  const c = await caches.open(AIR_TF_CACHE);
+  const keys = await c.keys();
+  const out = [];
+  for(const req of keys){
+    if(!req.url.includes('/' + modelId + '/')) continue;
+    let size = 0;
+    try{
+      const r = await c.match(req);
+      const cl = r && r.headers.get('content-length');
+      size = cl ? +cl : (r ? (await r.blob()).size : 0);
+    }catch(e){}
+    out.push({ req, url: req.url, size });
+  }
+  return out;
+}
+async function airModelRefresh(){
+  if(airModelUI.checking) return;
+  airModelUI.checking = true;
+  try{
+    const stat = {};
+    for(const [k, m] of Object.entries(AIR_MODELS)){
+      const files = await airModelFiles(m.id);
+      if(files === null){ stat[k] = { unknown: true }; continue; }
+      const onnx = files.filter(f => /\.onnx(\?|$)/.test(f.url));
+      stat[k] = {
+        complete: onnx.some(f => /encoder/.test(f.url)) && onnx.some(f => /decoder/.test(f.url)),
+        partial: files.length > 0, size: files.reduce((a, f) => a + f.size, 0), n: files.length
+      };
+    }
+    airModelUI.stat = stat;
+    if(navigator.storage){
+      try{ airModelUI.persisted = navigator.storage.persisted ? await navigator.storage.persisted() : null; }catch(e){}
+      try{ airModelUI.est = navigator.storage.estimate ? await navigator.storage.estimate() : null; }catch(e){}
+    }
+  }catch(e){ airModelUI.stat = airModelUI.stat || {}; console.warn('Écoutes antenne — état des modèles', e); }
+  airModelUI.checking = false;
+  const box = document.getElementById('airModelBox');
+  if(box) box.outerHTML = renderAirModels();
+}
+/** Demande au navigateur de ne pas effacer le stockage de FPA de lui-même. */
+async function airPersist(manual){
+  if(!navigator.storage || !navigator.storage.persist) { if(manual) showToast('Ce navigateur ne permet pas de protéger le stockage', 'err'); return false; }
+  let ok = false;
+  try{ ok = await navigator.storage.persisted() || await navigator.storage.persist(); }catch(e){}
+  airModelUI.persisted = ok;
+  if(manual) showToast(ok ? '✓ Stockage protégé : le navigateur ne supprimera pas les modèles de lui-même' : 'Le navigateur a refusé pour l\'instant (il accepte souvent après quelques visites, ou si FPA est en favori / installé comme application)', ok ? 'success' : 'info');
+  const box = document.getElementById('airModelBox'); if(box) box.outerHTML = renderAirModels();
+  return ok;
+}
+async function airModelDownload(k){
+  const m = AIR_MODELS[k]; if(!m || airModelUI.busy) return;
+  airModelUI.busy = k; airModelUI.pct = 0; airModelUI.err = '';
+  const files = {};
+  const onMsg = msg => {
+    if(msg.kind === 'dl' && msg.file){
+      files[msg.file] = msg.progress || 0;
+      const v = Object.values(files);
+      airModelUI.pct = v.reduce((a, x) => a + x, 0) / Math.max(1, v.length);
+      const el = document.getElementById('airModelPct'); if(el) el.textContent = Math.round(airModelUI.pct) + ' %';
+    }
+  };
+  const boxRefresh = () => { const box = document.getElementById('airModelBox'); if(box) box.outerHTML = renderAirModels(); };
+  boxRefresh();
+  airPersist(false);
+  try{
+    if(!airWorkerBroken){
+      try{
+        await new Promise((resolve, reject) => {
+          const id = ++airWorkerReq;
+          airWorkerCb[id] = msg => {
+            if(msg.kind === 'done'){ delete airWorkerCb[id]; resolve(); }
+            else if(msg.kind === 'error'){ delete airWorkerCb[id]; reject(new Error(msg.error)); }
+            else onMsg(msg);
+          };
+          airGetWorker().postMessage({ id, model: m.id, load: true });
+        });
+      }catch(e){
+        if(!/n'a pas pu démarrer/.test(e.message || '')) throw e;
+        airWorkerBroken = true;
+        await airTranscribeMain(m.id, null, 0, onMsg, true);
+      }
+    } else await airTranscribeMain(m.id, null, 0, onMsg, true);
+    showToast('✓ ' + m.label.split(' (')[0] + ' : modèle enregistré sur ce poste', 'success');
+  }catch(e){
+    airModelUI.err = 'Téléchargement impossible : ' + (e.message || e) + ' (connexion à huggingface.co et cdn.jsdelivr.net nécessaire)';
+    showToast(airModelUI.err, 'err');
+  }
+  airModelUI.busy = null;
+  await airModelRefresh();
+}
+async function airModelDelete(k){
+  const m = AIR_MODELS[k]; if(!m || !window.caches) return;
+  if(!confirm('Supprimer le modèle « ' + m.label.split(' (')[0] + ' » de ce poste ? Il sera retéléchargé à la prochaine transcription avec ce moteur.')) return;
+  try{
+    const files = await airModelFiles(m.id) || [];
+    const c = await caches.open(AIR_TF_CACHE);
+    for(const f of files) await c.delete(f.req);
+    // libère aussi la mémoire si ce modèle est chargé
+    if(airMainModel === m.id){ airMainAsr = null; airMainModel = null; }
+    if(airWorker){ try{ airWorker.terminate(); }catch(e){} airWorker = null; }
+    showToast('Modèle supprimé de ce poste', 'success');
+  }catch(e){ showToast('Suppression impossible : ' + (e.message || e), 'err'); }
+  await airModelRefresh();
+}
+function airFmtMo(b){ return b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b / 1e6)) + ' Mo'; }
+function renderAirModels(){
+  const st = airModelUI.stat;
+  if(!st && !airModelUI.checking) setTimeout(airModelRefresh, 0);
+  const rows = Object.entries(AIR_MODELS).map(([k, m]) => {
+    const x = st ? st[k] : null, busy = airModelUI.busy === k;
+    let state, btn = '';
+    if(busy) state = `<span style="color:var(--cyan);font-weight:700">⏳ téléchargement… <span id="airModelPct">${Math.round(airModelUI.pct)} %</span></span>`;
+    else if(!x) state = '<span style="color:var(--muted)">vérification…</span>';
+    else if(x.unknown) state = '<span style="color:var(--muted)">état inconnu (stockage du navigateur inaccessible ici)</span>';
+    else if(x.complete) state = `<span style="color:#16a34a;font-weight:700">✓ enregistré sur ce poste</span> <span style="color:var(--muted)">· ${airFmtMo(x.size)}</span>`;
+    else if(x.partial) state = `<span style="color:#B45309;font-weight:700">téléchargement incomplet</span> <span style="color:var(--muted)">· ${airFmtMo(x.size)}</span>`;
+    else state = '<span style="color:var(--muted)">non téléchargé</span>';
+    if(!busy && x && !x.unknown){
+      btn = x.complete
+        ? `<button class="btn-ghost" onclick="airModelDelete('${k}')" style="font-size:10.5px;padding:2px 8px" title="Libérer la place sur ce poste">Supprimer</button>`
+        : `<button class="btn-ghost" ${airModelUI.busy ? 'disabled' : ''} onclick="airModelDownload('${k}')" style="font-size:10.5px;padding:2px 8px">⬇ Télécharger maintenant</button>`;
+    } else if(!busy && x && x.unknown){
+      btn = `<button class="btn-ghost" ${airModelUI.busy ? 'disabled' : ''} onclick="airModelDownload('${k}')" style="font-size:10.5px;padding:2px 8px">⬇ Télécharger maintenant</button>`;
+    }
+    return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0"><b style="min-width:62px;color:var(--navy)">${escHtml(m.label.split(' (')[0])}</b>${state}${btn}</div>`;
+  }).join('');
+  const est = airModelUI.est;
+  const per = airModelUI.persisted;
+  return `<div id="airModelBox" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--bg);font-size:11.5px;color:var(--text2)">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:2px">
+      <span style="font-weight:800;color:var(--navy)">Modèles sur ce poste</span>
+      <span style="font-size:10.5px;color:var(--muted)">${per === true ? '🔒 stockage protégé' : per === false ? `stockage non protégé <button class="btn-ghost" onclick="airPersist(true)" style="font-size:10.5px;padding:1px 7px">Protéger</button>` : ''}${est && est.quota ? ' · FPA utilise ' + airFmtMo(est.usage || 0) + ' sur ' + airFmtMo(est.quota) + ' disponibles' : ''}</span>
+    </div>
+    ${rows}
+    ${airModelUI.err ? `<div style="color:#B42318;font-size:11px;margin-top:3px">${escHtml(airModelUI.err)}</div>` : ''}
+    <div style="font-size:10.5px;color:var(--muted);margin-top:3px">Un modèle n'est téléchargé qu'une fois par navigateur et par ordinateur. À refaire sur un autre poste ou un autre navigateur, en navigation privée, ou si les données du site sont effacées.</div>
+  </div>`;
+}
+
 /** Décode le fichier et renvoie une fonction de lecture des tranches à 16 kHz mono. */
 async function airDecode(file){
   const buf = await file.arrayBuffer();
@@ -54998,7 +55150,7 @@ async function airRunQueue(){
           q.progress = done; q.msg = 'Transcription ' + (i + 1) + '/' + n + (eta ? ' · environ ' + airFmtDur(eta) + ' restantes' : ''); renderAirQueue();
           const chunk = await airTranscribeChunk(AIR_MODELS[airUI.model].id, audio, from, msg => {
             if(msg.kind === 'dl' && msg.progress != null){ q.msg = 'Téléchargement du modèle (une seule fois) · ' + Math.round(msg.progress) + ' %'; renderAirQueue(); }
-            if(msg.kind === 'ready'){ q.device = msg.device; }
+            if(msg.kind === 'ready'){ q.device = msg.device; airPersist(false); setTimeout(airModelRefresh, 500); }
           });
           segs = segs.concat(chunk.filter(c => !i || c.s >= from + AIR_OVERLAP_S / 2));
         }
@@ -56474,8 +56626,9 @@ async function renderAirPage(){
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--text2)">
         <span style="font-weight:700">Moteur :</span>
         ${Object.entries(AIR_MODELS).map(([k, m]) => `<label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="airModel" ${airUI.model === k ? 'checked' : ''} onchange="airUI.model='${k}'"> ${escHtml(m.label)}</label>`).join('')}
-        <span style="color:var(--muted)">· comptez environ la durée de l'audio en mode Rapide, 2 à 3 fois plus en mode Précis · le modèle est téléchargé une fois puis gardé par le navigateur</span>
+        <span style="color:var(--muted)">· comptez environ la durée de l'audio en mode Rapide, 2 à 3 fois plus en mode Précis</span>
       </div>
+      ${renderAirModels()}
       <div id="airQueue"></div>
     </div>
     <audio id="airPlayer" controls style="width:100%;margin-bottom:12px;${Object.keys(airAudio).length ? '' : 'display:none'}"></audio>
