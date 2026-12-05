@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.305';
-const FPA_BUILD_ISO = '2026-12-05T13:05:00+01:00';
+const FPA_VERSION   = 'v30.306';
+const FPA_BUILD_ISO = '2026-12-05T13:35:00+01:00';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -56392,12 +56392,73 @@ function airPlay(id, t){
   p.currentTime = Math.max(0, t - 1);
   p.play().catch(() => {});
 }
+
+/* ── Lecture au clavier (v30.306) : barre d'espace = lecture / pause, partout
+   sur la page Écoutes sauf pendant une saisie ; pastille flottante avec
+   l'horaire quand le lecteur n'est plus visible à l'écran. */
+function airPageVisible(){ const c = document.getElementById('analyseAirContainer'); return !!(c && c.offsetParent !== null && typeof analyseSubView !== 'undefined' && analyseSubView === 'air'); }
+function airTogglePlay(){
+  const p = document.getElementById('airPlayer');
+  if(!p) return;
+  if(!p.dataset.id || !p.src){
+    const id = airUI.open && airAudio[airUI.open] ? airUI.open : Object.keys(airAudio)[0];
+    if(!id){ showToast('Rattachez l\'audio de l\'écoute (« 🔗 Rattacher l\'audio ») pour pouvoir l\'écouter', 'info'); return; }
+    airPlay(id, 1); return;
+  }
+  if(p.paused) p.play().catch(() => {}); else p.pause();
+}
+function airFloatUpdate(){
+  const p = document.getElementById('airPlayer');
+  let f = document.getElementById('airFloat');
+  if(!f){
+    f = document.createElement('button');
+    f.id = 'airFloat'; f.type = 'button';
+    f.title = 'Lecture / pause (barre d\'espace)';
+    f.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:400;display:none;align-items:center;gap:8px;padding:8px 14px;border-radius:22px;border:none;background:#0B1D3A;color:#fff;font:700 12.5px var(--font-body, system-ui);box-shadow:0 6px 20px rgba(11,29,58,.3);cursor:pointer;font-variant-numeric:tabular-nums';
+    f.addEventListener('click', e => { e.preventDefault(); airTogglePlay(); f.blur(); });
+    document.body.appendChild(f);
+  }
+  let show = false;
+  if(p && p.dataset.id && p.src && airPageVisible()){
+    const r = p.getBoundingClientRect();
+    show = r.bottom < 0 || r.top > window.innerHeight;   // lecteur hors de l'écran
+  }
+  f.style.display = show ? 'flex' : 'none';
+  if(show){
+    const it = airStore && airStore.items.find(x => x.id === p.dataset.id);
+    const t = it ? airClock(it, p.currentTime || 0) : airFmtDur(p.currentTime || 0);
+    const html = `<span style="font-size:14px">${p.paused ? '▶' : '⏸'}</span><span>${t}</span><span style="opacity:.6;font-weight:600;font-size:11px">Espace</span>`;
+    if(f.innerHTML !== html) f.innerHTML = html;
+  }
+}
+function airBindPlayer(){
+  const p = document.getElementById('airPlayer');
+  if(!p || p.dataset.bound) return;
+  p.dataset.bound = '1';
+  ['play', 'pause', 'timeupdate', 'ended', 'loadedmetadata'].forEach(ev => p.addEventListener(ev, airFloatUpdate));
+}
+if(!window.__airSpaceKey){
+  window.__airSpaceKey = true;
+  document.addEventListener('keydown', e => {
+    if(e.code !== 'Space' && e.key !== ' ') return;
+    if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if(!airPageVisible()) return;
+    const tg = e.target;
+    if(tg && (/^(INPUT|TEXTAREA|SELECT|AUDIO|VIDEO)$/.test(tg.tagName) || tg.isContentEditable)) return;   // saisie en cours / lecteur natif
+    if(document.getElementById('airRevModal')) return;
+    e.preventDefault();
+    if(tg && tg.tagName === 'BUTTON') tg.blur();   // évite de « cliquer » le bouton qui a le focus
+    airTogglePlay();
+  }, true);
+  window.addEventListener('scroll', () => { if(document.getElementById('airPlayer')) airFloatUpdate(); }, { passive: true });
+  setInterval(() => { const f = document.getElementById('airFloat'); if(f && f.style.display !== 'none') airFloatUpdate(); }, 1000);
+}
 function airAttach(id, input){
   const f = input.files && input.files[0];
   if(!f) return;
   if(airAudio[id]) URL.revokeObjectURL(airAudio[id]);
   airAudio[id] = URL.createObjectURL(f);
-  showToast('Audio rattaché — cliquez sur un horaire pour l\'écouter', 'success');
+  showToast('Audio rattaché — cliquez sur un horaire pour l\'écouter, ou barre d\'espace pour lecture / pause', 'success');
   renderAirPage();
 }
 function airExport(id, fmt){
@@ -56533,7 +56594,7 @@ async function renderAirPage(){
     </div>
     ${renderAirMkt(open.station, open)}
     ${renderAirFixes(open.station)}
-    <div class="air-card"><div class="air-h">📝 Transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? '' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige le type du passage</span></div>
+    <div class="air-card"><div class="air-h">📝 Transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? ' · barre d\'espace : lecture / pause' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige le type du passage</span></div>
       <div class="air-filt">${['', ...AIR_CAT_IDS].map(c => `<button class="${airUI.tcat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + cls.filter(x => x.cat === c).length + '</span>' : 'Tout <span>' + cls.length + '</span>'}</button>`).join('')}</div>
       <div id="airTransList-${open.id}" data-keep-scroll style="max-height:520px;overflow:auto">${open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
         ? `<span onclick="event.stopPropagation()" style="display:flex;gap:5px"><input id="airEditInput" value="${escHtml(g.t)}" onkeydown="if(event.key==='Enter') airEditSave('${open.id}',${g.s},this.value); else if(event.key==='Escape') airEditCancel()" style="flex:1;min-width:0;font-size:12.5px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cyan)"><button class="btn-primary" onclick="airEditSave('${open.id}',${g.s},document.getElementById('airEditInput').value)" style="font-size:11px;padding:3px 9px">OK</button></span>`
@@ -56639,6 +56700,7 @@ async function renderAirPage(){
   if(keepPlayer){ const ph = document.getElementById('airPlayer'); if(ph){ keepPlayer.style.display = ph.style.display; ph.replaceWith(keepPlayer); } }
   renderAirQueue();
   airSlotRestore();
+  airBindPlayer(); airFloatUpdate();
   root.querySelectorAll('[data-keep-scroll][id]').forEach(el => { if(keepScroll[el.id] != null) el.scrollTop = keepScroll[el.id]; });
   root.querySelectorAll('.air-grid .air-card').forEach((el, i) => { if(keepScroll['grid' + i] != null) el.scrollTop = keepScroll['grid' + i]; });
   if(Math.abs(window.scrollY - keepScroll.win) > 2) window.scrollTo(0, keepScroll.win);
