@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.312';
-const FPA_BUILD_ISO = '2026-12-06T09:41:36Z';
+const FPA_VERSION   = 'v30.313';
+const FPA_BUILD_ISO = '2026-12-06T10:05:21Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -55880,7 +55880,11 @@ function airSetSlotType(st, labelNorm, type, el){
   airUI.slotDirty = true;
   if(el){
     const row = el.closest('[data-slot]');
-    if(row){ row.dataset.type = type; row.style.background = 'color-mix(in srgb, var(--cyan) 8%, white)'; }
+    if(row){
+      row.dataset.type = type; row.style.background = 'color-mix(in srgb, var(--cyan) 8%, white)';
+      const lab = row.querySelector('.air-slot-lab');
+      if(lab && !lab.querySelector('.air-slot-ok')) lab.insertAdjacentHTML('beforeend', ' <span class="air-slot-ok" style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>');
+    }
     const b = document.getElementById('airSlotApply'); if(b) b.style.display = '';
   }
 }
@@ -55890,7 +55894,7 @@ function airSlotFilter(){
   let n = 0;
   box.querySelectorAll('[data-slot]').forEach(r => {
     const ok = (!f || r.dataset.type === f) && (!q || r.dataset.slot.includes(q));
-    r.style.display = ok ? '' : 'none'; if(ok) n++;
+    r.style.display = ok ? 'flex' : 'none'; if(ok) n++;   // 'flex' : un '' effaçait la mise en page de la ligne
   });
   const c = document.getElementById('airSlotCount'); if(c) c.textContent = n + ' affiché(s)';
 }
@@ -56000,7 +56004,12 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
     airTextSig = '';
     airLearnVer++;
     try{ idbSet(AIR_LEARN_KEY, airLearn).catch(() => {}); }catch(e){}
-    if(typeof analyseSubView !== 'undefined' && analyseSubView === 'air') renderAirPage();
+    if(typeof analyseSubView !== 'undefined' && analyseSubView === 'air'){
+      // liste des éléments du conducteur ouverte : on ne la redessine pas (elle garderait
+      // sa place, mais un menu déroulant en cours d'utilisation se refermerait)
+      if(airUI.slotOpen && document.getElementById('airSlotList')){ airUI.slotDirty = true; const b = document.getElementById('airSlotApply'); if(b) b.style.display = ''; }
+      else renderAirPage();
+    }
   }
 });
 airLearnLoad();
@@ -56231,8 +56240,8 @@ function renderAirLearn(open){
         <span id="airSlotCount" style="font-size:10.5px;color:var(--muted)"></span>
         <button id="airSlotApply" class="btn-ghost" onclick="airSlotApplyNow()" style="font-size:11px;padding:3px 9px;${airUI.slotDirty ? '' : 'display:none'}">Appliquer maintenant</button>
       </div>
-      <div id="airSlotList" style="max-height:320px;overflow:auto" onscroll="airUI.slotScroll=this.scrollTop">${labels.map(l => { const cur = t2(slt[l.k] || l.type); return `<div data-slot="${escHtml(l.k)}" data-type="${cur}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 4px;border-top:1px solid var(--border);font-size:11.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span>${slt[l.k] ? ' <span style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>' : ''}</span>
-        <select onchange="airSetSlotType('${open.station}','${jsAttrEscape(l.k)}',this.value,this)" style="font-size:11px;padding:2px 4px">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select></div>`; }).join('')}</div></details>` : '';
+      <div id="airSlotList" data-keep-scroll style="max-height:320px;overflow:auto" onscroll="airUI.slotScroll=this.scrollTop">${labels.map(l => { const cur = t2(slt[l.k] || l.type); return `<div data-slot="${escHtml(l.k)}" data-type="${cur}" style="display:flex;gap:10px;align-items:center;padding:3px 4px;border-top:1px solid var(--border);font-size:11.5px"><span class="air-slot-lab" style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span>${slt[l.k] ? ' <span style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>' : ''}</span>
+        <select onchange="airSetSlotType('${open.station}','${jsAttrEscape(l.k)}',this.value,this)" style="flex:0 0 auto;margin-left:auto;width:170px;font-size:11px;padding:2px 4px">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select></div>`; }).join('')}</div></details>` : '';
   return `<div class="air-card" id="airLearnCard" style="border-color:var(--cyan-mid)">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
       <div><div class="air-h" style="margin-bottom:2px">🎓 Apprentissage ${escHtml(stLab)} — ${queue.length ? queue.length + (queue.length >= 40 ? '+' : '') + ' passage(s) à vérifier' : 'écoute vérifiée'}</div>
