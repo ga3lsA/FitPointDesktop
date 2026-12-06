@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.313';
-const FPA_BUILD_ISO = '2026-12-06T10:05:21Z';
+const FPA_VERSION   = 'v30.314';
+const FPA_BUILD_ISO = '2026-12-06T11:17:29Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48130,10 +48130,12 @@ function dailyCheckFmtSeqRule(fmt){
   };
 }
 
-function dailyCheckHourRule(key, label){
+function dailyCheckHourRule(key, label, belowOnly){
   return {
-    id: 'hour_' + key, label: 'Heure éloignée de la moyenne du jour — ' + label, icon: key === 'fit' ? '🎯' : key === 'pot' ? '📋' : '💗',
-    description: 'Alerte quand le ' + label + ' moyen d\'une heure s\'écarte de plus de X % de la moyenne de la journée, au-dessus comme en dessous.',
+    id: 'hour_' + key, label: (belowOnly ? 'Heure sous la moyenne du jour — ' : 'Heure éloignée de la moyenne du jour — ') + label, icon: key === 'fit' ? '🎯' : key === 'pot' ? '📋' : '💗',
+    description: belowOnly
+      ? 'Alerte quand le ' + label + ' moyen d\'une heure est inférieur de plus de X % à la moyenne de la journée (une heure au-dessus de la moyenne n\'est pas signalée : c\'est positif).'
+      : 'Alerte quand le ' + label + ' moyen d\'une heure s\'écarte de plus de X % de la moyenne de la journée, au-dessus comme en dessous.',
     params: [
       { id:'pct', label:'Écart minimum (% de la moyenne du jour)', def:10, step:1, min:1 },
       { id:'minMatched', label:'Titres matchés minimum dans l\'heure', def:2, step:1, min:1 }
@@ -48150,10 +48152,46 @@ function dailyCheckHourRule(key, label){
         const agg = dailyProgAggregate(byH[h].map(i => day.items[i]), day.date);
         if(agg[key] === null || agg[key + 'N'] < p.minMatched) return;
         const dev = (agg[key] - ref) / ref * 100;
-        if(Math.abs(dev) > p.pct)
+        if(belowOnly ? dev < -p.pct : Math.abs(dev) > p.pct)
           alerts.push({ hour: h, items: [], text: String(h).padStart(2,'0') + 'h : ' + label + ' ' + fmt(agg[key]) + ' — ' + (dev > 0 ? '+' : '') + fmt(dev) + ' % par rapport à la journée (' + fmt(ref) + ') · ' + agg[key + 'N'] + '/' + agg.total + ' titres matchés' });
       });
-      return { alerts, note: 'Moyenne de la journée : ' + fmt(ref) + ' · alerte au-delà de ±' + p.pct + ' %' };
+      return { alerts, note: 'Moyenne de la journée : ' + fmt(ref) + ' · alerte ' + (belowOnly ? 'en dessous de −' : 'au-delà de ±') + p.pct + ' %' };
+    }
+  };
+}
+/** v30.314 — Enchaînement de titres consécutifs dont la moyenne (Fit, Pot ou Fam Score)
+ *  est inférieure à la moyenne de la journée (fenêtre glissante, fenêtres voisines fusionnées). */
+function dailyCheckSeqScoreRule(key, label){
+  return {
+    id: 'seq_' + key, label: 'Enchaînement sous la moyenne du jour — ' + label, icon: key === 'fit' ? '🎯' : key === 'pot' ? '📋' : '💗',
+    description: 'Alerte quand la moyenne du ' + label + ' de titres qui passent à la suite (3 par défaut) est inférieure à la moyenne de la journée. Les enchaînements qui se chevauchent sont regroupés en une seule alerte.',
+    params: [
+      { id:'window', label:'Titres consécutifs examinés', def:3, step:1, min:2 },
+      { id:'pct', label:'Écart minimum sous la moyenne du jour (%) — 0 : toute moyenne inférieure', def:0, step:1, min:0 },
+      { id:'minMatched', label:'Titres avec un ' + label + ' minimum dans l\'enchaînement', def:2, step:1, min:1 }
+    ],
+    run(day, p){
+      const ref = dailyProgAggregate(day.items, day.date)[key];
+      if(ref === null || !ref) return { alerts:[], note:'Aucun ' + label + ' disponible pour cette journée.' };
+      const W = Math.max(2, Math.round(p.window)), fmt = v => v.toLocaleString('fr-FR', { minimumFractionDigits:1, maximumFractionDigits:1 });
+      const one = day.items.map(it => { const a = dailyProgAggregate([it], day.date); return a[key + 'N'] ? a[key] : null; });
+      const segs = [];
+      for(let i = 0; i + W <= day.items.length; i++){
+        const v = one.slice(i, i + W).filter(x => x !== null);
+        if(v.length < Math.min(W, Math.max(1, p.minMatched))) continue;
+        const m = v.reduce((x, y) => x + y, 0) / v.length;
+        if(!(m < ref * (1 - p.pct / 100))) continue;
+        const last = segs[segs.length - 1];
+        if(last && i <= last.end){ last.end = i + W - 1; last.worst = Math.min(last.worst, m); }
+        else segs.push({ start:i, end:i + W - 1, worst:m });
+      }
+      const alerts = segs.map(sg => {
+        const idx = []; for(let i = sg.start; i <= sg.end; i++) idx.push(i);
+        const v = idx.map(i => one[i]).filter(x => x !== null), m = v.reduce((x, y) => x + y, 0) / v.length;
+        const a = day.items[sg.start], b = day.items[sg.end];
+        return { items: idx, hour: a.hour, text: a.time + ' → ' + b.time + ' : ' + label + ' moyen ' + fmt(m) + ' sur ' + idx.length + ' titres' + (idx.length > W ? ' (pire enchaînement de ' + W + ' : ' + fmt(sg.worst) + ')' : '') + ' — journée ' + fmt(ref) + ' · ' + idx.map(i => day.items[i].time + ' « ' + titleCaseDisplay(day.items[i].title) + ' » ' + (one[i] !== null ? fmt(one[i]) : '—')).join(', ') };
+      });
+      return { alerts, note: 'Moyenne de la journée : ' + fmt(ref) + ' · enchaînements de ' + W + ' titres' + (p.pct ? ' à plus de ' + p.pct + ' % sous la moyenne' : ' sous la moyenne') };
     }
   };
 }
@@ -48229,8 +48267,11 @@ const DAILY_CHECK_RULES = [
       return { alerts };
     }
   },
-  dailyCheckHourRule('fit', 'Fit Score'),
-  dailyCheckHourRule('pot', 'Pot Score'),
+  dailyCheckSeqScoreRule('fit', 'Fit Score'),
+  dailyCheckSeqScoreRule('pot', 'Pot Score'),
+  dailyCheckSeqScoreRule('fam', 'Fam Score'),
+  dailyCheckHourRule('fit', 'Fit Score', true),
+  dailyCheckHourRule('pot', 'Pot Score', true),
   dailyCheckHourRule('fam', 'Fam Score'),
   dailyCheckFmtHourRule('market'),
   dailyCheckFmtHourRule('border')
