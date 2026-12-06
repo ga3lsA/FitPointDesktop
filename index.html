@@ -4778,8 +4778,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.311';
-const FPA_BUILD_ISO = '2026-12-05T20:05:26Z';
+const FPA_VERSION   = 'v30.312';
+const FPA_BUILD_ISO = '2026-12-06T09:41:36Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -54955,7 +54955,38 @@ async function airLoad(){
   let s = null;
   try{ s = await idbGet(AIR_IDB_KEY); }catch(e){}
   airStore = (s && Array.isArray(s.items)) ? s : { items: [] };
+  // v30.312 — nettoyage de l'analyse du son de la v30.311 (abandonnée)
+  let cl = false;
+  airStore.items.forEach(it => { if(it.snd || it.fpm){ delete it.snd; delete it.fpm; cl = true; } if(it.mus && !it.mus.length){ delete it.mus; cl = true; } });
+  if(cl){ try{ idbSet(AIR_IDB_KEY, airStore).catch(() => {}); }catch(e){} }
+  try{ idbDelete('fpa_air_fplib_v1'); airStore.items.forEach(it => idbDelete('fpa_air_fp_' + it.id)); }catch(e){}
   return airStore;
+}
+/** Écoutes importées en v30.311 : plages musicales qui n'ont pas été transcrites
+ *  (une voix d'animateur sur une intro a pu y être perdue) → transcription en un clic. */
+async function airTranscribeSkipped(id){
+  const it = airStore.items.find(x => x.id === id);
+  if(!it || !it.mus || !it.mus.length || !airAudio[id] || airUI.busy) return;
+  airUI.busy = true; airUI.skipBusy = id; renderAirPage();
+  let n = 0;
+  try{
+    const blob = await (await fetch(airAudio[id])).blob();
+    const dec = await airDecode(blob);
+    for(const [a, b] of it.mus.slice()){
+      const segs = airCleanSegments(await airTranscribeChunk(AIR_MODELS[airUI.model].id, await dec.slice(a, b), a, () => {}));
+      it.segments = it.segments.concat(segs.filter(g => !it.segments.some(x => x.s === g.s))).sort((x, y) => x.s - y.s);
+      n += segs.length;
+      it.mus.shift();
+      await airSaveLocal();
+    }
+    delete it.mus;
+    airTextSig = ''; airLearnVer++;
+    await airSaveLocal();
+    airPushDrive(it);
+    showToast('✓ ' + n + ' passage(s) ajoutés à la transcription', 'success');
+  }catch(e){ showToast('Transcription impossible : ' + (e.message || e), 'err'); }
+  airUI.busy = false; airUI.skipBusy = null;
+  renderAirPage();
 }
 async function airSaveLocal(){ try{ await idbSet(AIR_IDB_KEY, airStore); }catch(e){ showToast('⚠ Écoutes antenne : stockage du navigateur indisponible', 'err'); } }
 function airDriveOn(){ return typeof DRIVE_SYNC_URL !== 'undefined' && !!DRIVE_SYNC_URL && typeof driveCall === 'function'; }
@@ -55000,8 +55031,6 @@ async function airDelete(id){
   try{ await airLearnLoad(); airTrain(it.station); }catch(e){}   // fige ses étiquettes avant suppression
   airStore.items = airStore.items.filter(x => x.id !== id);
   if(airUI.open === id) airUI.open = null;
-  // l'empreinte complète de l'écoute est effacée ; les extraits appris (bibliothèque) restent
-  try{ idbDelete(AIR_FP_IDB + id); }catch(e){} delete airFpStreams[id];
   await airSaveLocal();
   if(airDriveOn() && isAdmin()){
     try{ const idx = await airDriveIndex(); idx.deleted = idx.deleted || {}; idx.deleted[id] = new Date().toISOString(); if(idx.items) delete idx.items[id]; await driveCall('save', AIR_DRIVE_INDEX, JSON.stringify(idx)); }catch(e){}
@@ -55292,465 +55321,6 @@ function airCleanSegments(segs){
   return out;
 }
 
-/* ── Analyse du son (v30.311) ─────────────────────────────────────────────
-   Calculé dans le navigateur, sans service extérieur, au moment où l'audio
-   est disponible (import, ou audio rattaché à une écoute existante) :
-   • une EMPREINTE AUDIO (32 bits toutes les 32 ms, méthode Haitsma-Kalker :
-     comparaison des énergies de 33 bandes entre 300 et 2 000 Hz) — un même
-     spot, jingle ou titre diffusé deux fois donne la même suite de valeurs,
-     même si sa transcription diffère ;
-   • 5 indices par seconde pour distinguer musique et parole : creux
-     d'énergie (pauses), modulation syllabique à 4 Hz, notes tenues,
-     irrégularité du spectre, volume. */
-const AIR_SND_SR = 8000, AIR_SND_N = 2048, AIR_SND_HOP = 256, AIR_SND_FPS = AIR_SND_SR / AIR_SND_HOP;   // 31,25 trames / s
-const AIR_SND_K = 5;                     // indices par seconde
-let airFftTab = null;
-function airFftInit(){
-  const N = AIR_SND_N, lg = Math.log2(N);
-  const rev = new Uint32Array(N);
-  for(let i = 0; i < N; i++){ let r = 0; for(let b = 0; b < lg; b++) r |= ((i >> b) & 1) << (lg - 1 - b); rev[i] = r; }
-  const cos = new Float64Array(N / 2), sin = new Float64Array(N / 2);
-  for(let i = 0; i < N / 2; i++){ cos[i] = Math.cos(-2 * Math.PI * i / N); sin[i] = Math.sin(-2 * Math.PI * i / N); }
-  const win = new Float64Array(N);
-  for(let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
-  // 33 bandes logarithmiques 300–2 000 Hz (empreinte)
-  const edges = [];
-  for(let m = 0; m <= 33; m++) edges.push(Math.round(300 * Math.pow(2000 / 300, m / 33) / (AIR_SND_SR / N)));
-  airFftTab = { rev, cos, sin, win, edges, re: new Float64Array(N), im: new Float64Array(N) };
-}
-/** Spectre de puissance d'une trame (N échantillons à partir de off). */
-function airPowerSpec(d, off, P){
-  const T = airFftTab, N = AIR_SND_N, re = T.re, im = T.im;
-  for(let i = 0; i < N; i++){ const j = T.rev[i]; re[j] = d[off + i] * T.win[i]; im[j] = 0; }
-  for(let size = 2; size <= N; size <<= 1){
-    const half = size >> 1, step = N / size;
-    for(let i = 0; i < N; i += size){
-      for(let j = 0, k = 0; j < half; j++, k += step){
-        const a = i + j, b = a + half;
-        const tr = re[b] * T.cos[k] - im[b] * T.sin[k], ti = re[b] * T.sin[k] + im[b] * T.cos[k];
-        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-      }
-    }
-  }
-  for(let k = 0; k <= N / 2; k++) P[k] = re[k] * re[k] + im[k] * im[k];
-}
-function airSndNew(){
-  if(!airFftTab) airFftInit();
-  return { fp: [], e: [], fl: [], ct: [], next: 0, pB: null, pM: null, pk: [], P: new Float64Array(AIR_SND_N / 2 + 1), M: new Float64Array(AIR_SND_N / 2 + 1) };
-}
-/** Ajoute un morceau d'audio (16 kHz mono, commençant à `from` secondes). */
-function airSndFeed(S, pcm, from){
-  const n2 = pcm.length >> 1, d = new Float32Array(n2);
-  for(let k = 0; k < n2; k++) d[k] = (pcm[2 * k] + pcm[2 * k + 1]) * 0.5;   // 16 → 8 kHz
-  const T = airFftTab, P = S.P, M = S.M, E = T.edges;
-  let j = Math.max(S.next, Math.ceil(from * AIR_SND_SR / AIR_SND_HOP));
-  if(j > S.next){ S.pB = null; S.pM = null; S.pk = []; while(S.fp.length < j){ S.fp.push(0); S.e.push(-10); S.fl.push(0); S.ct.push(0); } }
-  for(;; j++){
-    const off = Math.round(j * AIR_SND_HOP - from * AIR_SND_SR);
-    if(off < 0) continue;
-    if(off + AIR_SND_N > n2) break;
-    airPowerSpec(d, off, P);
-    // empreinte
-    const B = new Float64Array(33);
-    for(let m = 0; m < 33; m++){ let s = 0; for(let k = E[m]; k < E[m + 1]; k++) s += P[k]; B[m] = s; }
-    let v = 0;
-    if(S.pB) for(let m = 0; m < 32; m++) if((B[m] - B[m + 1]) - (S.pB[m] - S.pB[m + 1]) > 0) v |= (1 << m);
-    S.pB = B;
-    // énergie, flux spectral, notes tenues
-    let e = 0, sm = 0, fl = 0;
-    for(let k = 13; k <= 1024; k++) e += P[k];
-    for(let k = 13; k <= 512; k++){ M[k] = Math.sqrt(P[k]); sm += M[k]; if(S.pM){ const df = M[k] - S.pM[k]; if(df > 0) fl += df; } }
-    S.pM = Float64Array.from(M);
-    let mean = 0; for(let k = 26; k <= 768; k++) mean += P[k]; mean /= 743;
-    const peaks = [];
-    for(let k = 28; k <= 766; k++){ const p = P[k]; if(p > 8 * mean && p > P[k - 1] && p >= P[k + 1] && p > P[k - 2] && p >= P[k + 2]) peaks.push(k); }
-    peaks.sort((a, b) => P[b] - P[a]); if(peaks.length > 12) peaks.length = 12;
-    let held = 0;
-    if(peaks.length && S.pk.length >= 3){
-      peaks.forEach(k => { if(S.pk.every(pp => pp.some(q => Math.abs(q - k) <= 1))) held++; });
-    }
-    S.pk.unshift(peaks); if(S.pk.length > 3) S.pk.length = 3;
-    S.fp[j] = v >>> 0; S.e[j] = Math.log10(e + 1e-10); S.fl[j] = sm > 0 ? fl / sm : 0; S.ct[j] = peaks.length ? held / peaks.length : 0;
-  }
-  S.next = j;
-}
-/** 5 indices (octets) de la seconde s, d'après les trames déjà analysées (fenêtre de 3 s). */
-function airSndSecond(S, s, out, o){
-  const nF = S.fp.length;
-  const a = Math.max(0, Math.floor((s - 1) * AIR_SND_FPS)), b = Math.min(nF, Math.floor((s + 2) * AIR_SND_FPS));
-  if(b - a < 16) return false;
-  const q = (x, lo, hi) => Math.max(0, Math.min(255, Math.round((x - lo) / (hi - lo) * 255)));
-  let em = 0, ct = 0, fm = 0, fv = 0, mu = 0;
-  const m = b - a;
-  for(let j = a; j < b; j++){ em += Math.pow(10, S.e[j]); ct += S.ct[j]; fm += S.fl[j]; mu += S.e[j]; }
-  em /= m; ct /= m; fm /= m; mu /= m;
-  let low = 0;
-  for(let j = a; j < b; j++){ fv += (S.fl[j] - fm) * (S.fl[j] - fm); if(Math.pow(10, S.e[j]) < 0.5 * em) low++; }
-  // modulation de l'enveloppe (log énergie) : part de 3–6 Hz (syllabes) dans 0,5–12 Hz
-  let p46 = 0, pall = 0;
-  for(let fq = 0.5; fq <= 12; fq += 0.5){
-    let re = 0, im = 0;
-    const w0 = 2 * Math.PI * fq / AIR_SND_FPS;
-    for(let j = a; j < b; j++){ const w = w0 * (j - a), x = S.e[j] - mu; re += x * Math.cos(w); im += x * Math.sin(w); }
-    const pw = re * re + im * im; pall += pw; if(fq >= 3 && fq <= 6) p46 += pw;
-  }
-  out[o] = q(low / m, 0, 0.8); out[o + 1] = q(pall > 0 ? p46 / pall : 0, 0, 0.8); out[o + 2] = q(ct, 0, 1);
-  out[o + 3] = q(fm > 0 ? Math.sqrt(fv / m) / fm : 0, 0, 2.5); out[o + 4] = q(Math.log10(em + 1e-10), -6, 4);
-  return true;
-}
-/** Fin d'analyse : empreinte + 5 indices par seconde (octets). */
-function airSndFinish(S, duration){
-  const n = Math.max(1, Math.ceil(duration || S.fp.length / AIR_SND_FPS));
-  const feat = new Uint8Array(n * AIR_SND_K);
-  for(let s = 0; s < n; s++) airSndSecond(S, s, feat, s * AIR_SND_K);
-  return { fp: Uint32Array.from(S.fp, x => x >>> 0), feat, n };
-}
-/** Indices d'une seconde, remis à l'échelle 0–1. */
-function airSndVec(feat, s){ const o = s * AIR_SND_K; return [feat[o] / 255, feat[o + 1] / 255, feat[o + 2] / 255, feat[o + 3] / 255, feat[o + 4] / 255]; }
-
-/* ── Empreintes : extraits, index et recherche ── */
-function airPop32(x){ x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; }
-const AIR_FP_MAXF = 250, AIR_FP_MINF = 90;      // extrait : 8 s maxi, 2,9 s mini
-/** Extrait d'empreinte d'un passage [s, e] (secondes) — null si trop court ou silencieux. */
-function airFpExcerpt(fp, s, e){
-  let a = Math.ceil(s * AIR_SND_FPS) + 8, b = Math.floor(e * AIR_SND_FPS) - 8;
-  b = Math.min(b, fp.length);
-  if(b - a < AIR_FP_MINF) return null;
-  if(b - a > AIR_FP_MAXF){ const mid = Math.floor((a + b) / 2); a = Math.max(a, Math.min(mid - AIR_FP_MAXF / 2, b - AIR_FP_MAXF)); b = a + AIR_FP_MAXF; }
-  const x = fp.slice(a, b);
-  let zero = 0; for(let i = 0; i < x.length; i++) if(x[i] === 0 || x[i] === 0xFFFFFFFF) zero++;
-  return zero > x.length * 0.3 ? null : { x: Uint32Array.from(x), a };
-}
-/** Taux de bits différents entre un extrait et le flux à la position p. */
-function airFpBer(ex, fp, p){
-  if(p < 0 || p + ex.length > fp.length) return 1;
-  let d = 0; for(let i = 0; i < ex.length; i++) d += airPop32((ex[i] ^ fp[p + i]) >>> 0);
-  return d / (32 * ex.length);
-}
-/** Index des extraits : demi-mots de 16 bits → [n° extrait, position]. */
-function airFpIndex(list){
-  const lo = new Map(), hi = new Map();
-  list.forEach((ex, n) => { for(let i = 0; i < ex.length; i++){
-    const v = ex[i]; if(v === 0 || v === 0xFFFFFFFF) continue;
-    const a = v & 0xFFFF, b = v >>> 16;
-    let x = lo.get(a); if(!x) lo.set(a, x = []); x.push(n, i);
-    let y = hi.get(b); if(!y) hi.set(b, y = []); y.push(n, i);
-  } });
-  return { lo, hi, list };
-}
-/** Recherche de tous les extraits de l'index dans un flux : [{n, pos, ber}]. */
-function airFpSearch(I, fp, maxBer){
-  maxBer = maxBer || 0.3;
-  const votes = new Map();
-  const vote = (arr, j) => { if(!arr) return; for(let k = 0; k < arr.length; k += 2){ const key = arr[k] * 4194304 + (j - arr[k + 1] + 2097152); votes.set(key, (votes.get(key) || 0) + 1); } };
-  for(let j = 0; j < fp.length; j++){ const v = fp[j]; if(v === 0 || v === 0xFFFFFFFF) continue; vote(I.lo.get(v & 0xFFFF), j); vote(I.hi.get(v >>> 16), j); }
-  const cand = [];
-  votes.forEach((c, key) => { if(c >= 4) cand.push([Math.floor(key / 4194304), key % 4194304 - 2097152, c]); });
-  cand.sort((a, b) => b[2] - a[2]);
-  const out = [];
-  for(const [n, p0] of cand){
-    if(out.some(o => o.n === n && Math.abs(o.pos - p0) < I.list[n].length)) continue;
-    let best = 1, bp = p0;
-    for(let p = p0 - 1; p <= p0 + 1; p++){ const b = airFpBer(I.list[n], fp, p); if(b < best){ best = b; bp = p; } }
-    if(best <= maxBer) out.push({ n, pos: bp, ber: best });
-    if(out.length > 5000) break;
-  }
-  return out;
-}
-
-/* ── Musique / parole : probabilité par seconde ──────────────────────────
-   Réglage par défaut, puis appris par radio à partir de vos étiquettes
-   (« Paroles de chanson » = musique ; « Animateur », « Info » = parole). */
-const AIR_SND_DEF = { w: [-12, -1.5, 8, -5, 0], b: 12 * 0.08 - 8 * 0.55 + 5 * 0.25 + 1.5 * 0.4 };
-function airSndModel(st){ const m = airLearn && airSt(st).snd; return m && m.w && m.w.length === AIR_SND_K ? m : null; }
-function airMusicP(st, v, M){
-  if(v[4] < 0.3) return 0.05;                       // quasi-silence
-  M = M || airSndModel(st) || AIR_SND_DEF;
-  let z = M.b; for(let k = 0; k < AIR_SND_K; k++) z += M.w[k] * v[k];
-  return 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
-}
-function airB64(u8){ let s = ''; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
-function airUnB64(b){ const s = atob(b), u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-function airU32B64(x){ return airB64(new Uint8Array(x.buffer, x.byteOffset, x.byteLength)); }
-function airB64U32(b){ const u = airUnB64(b); return new Uint32Array(u.buffer, 0, u.length >> 2); }
-const airSndFeatCache = {};
-function airSndFeat(it){
-  if(!it || !it.snd || !it.snd.f) return null;
-  const c = airSndFeatCache[it.id];
-  if(c && c.src === it.snd.f) return c.u;
-  const u = airUnB64(it.snd.f);
-  airSndFeatCache[it.id] = { src: it.snd.f, u };
-  return u;
-}
-/** Part de musique (0–1) sur [s, e], ou null si le son n'a pas été analysé. */
-function airSegMus(it, s, e){
-  const F = airSndFeat(it); if(!F) return null;
-  const n = F.length / AIR_SND_K, M = airSndModel(it.station) || AIR_SND_DEF;
-  let a = Math.max(0, Math.floor(s)), b = Math.min(n, Math.ceil(e));
-  if(b <= a) b = Math.min(n, a + 1);
-  if(b <= a) return null;
-  let t = 0; for(let x = a; x < b; x++) t += airMusicP(it.station, airSndVec(F, x), M);
-  return t / (b - a);
-}
-/** Entraîne le détecteur musique / parole d'une radio sur les passages étiquetés. */
-let airSndTrainTimer = null;
-function airSndTrainSoon(st){ clearTimeout(airSndTrainTimer); airSndTrainTimer = setTimeout(() => airSndTrain(st), 2500); }
-function airSndTrain(st){
-  st = airStKey(st);
-  const X = [], Y = [];
-  (airStore ? airStore.items : []).filter(it => airStKey(it.station) === st && it.snd).forEach(it => {
-    const F = airSndFeat(it); if(!F) return;
-    const n = F.length / AIR_SND_K;
-    (it.segments || []).forEach(g => {
-      const c = airLearn.labels[airSegKey(it, g)];
-      const y = c === 'song' ? 1 : (c === 'anim' || c === 'info') ? 0 : -1;
-      if(y < 0) return;
-      for(let x = Math.ceil(g.s); x < Math.min(n, Math.floor(g.e)); x++){ const v = airSndVec(F, x); if(v[4] >= 0.3){ X.push(v); Y.push(y); } }
-    });
-  });
-  if(X.length > 6000){ const step = X.length / 6000, X2 = [], Y2 = []; for(let i = 0; i < 6000; i++){ const j = Math.floor(i * step); X2.push(X[j]); Y2.push(Y[j]); } X.length = 0; Y.length = 0; X.push(...X2); Y.push(...Y2); }
-  const n1 = Y.filter(y => y === 1).length, n0 = Y.length - n1;
-  const b = airSt(st);
-  if(n1 < 60 || n0 < 60){ if(b.snd){ delete b.snd; airLearnSave(); } return null; }
-  // régression logistique (classes équilibrées), partant du réglage par défaut
-  const w = AIR_SND_DEF.w.slice(), wt1 = Y.length / (2 * n1), wt0 = Y.length / (2 * n0);
-  let bias = AIR_SND_DEF.b;
-  const lr = 2, lam = 0.002;
-  for(let it = 0; it < 400; it++){
-    const gw = new Array(AIR_SND_K).fill(0); let gb = 0;
-    for(let i = 0; i < X.length; i++){
-      let z = bias; for(let k = 0; k < AIR_SND_K; k++) z += w[k] * X[i][k];
-      const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z)))), d = (p - Y[i]) * (Y[i] ? wt1 : wt0);
-      for(let k = 0; k < AIR_SND_K; k++) gw[k] += d * X[i][k];
-      gb += d;
-    }
-    for(let k = 0; k < AIR_SND_K; k++) w[k] -= lr * (gw[k] / X.length + lam * w[k]);
-    bias -= lr * gb / X.length;
-  }
-  let ok = 0; for(let i = 0; i < X.length; i++){ const p = airMusicP(st, X[i], { w, b: bias }); if((p >= 0.5) === (Y[i] === 1)) ok++; }
-  const prev = b.snd;
-  b.snd = { w: w.map(x => Math.round(x * 1000) / 1000), b: Math.round(bias * 1000) / 1000, n1, n0, acc: Math.round(ok / X.length * 1000) / 1000 };
-  if(!prev || JSON.stringify(prev) !== JSON.stringify(b.snd)) airLearnSave();
-  return b.snd;
-}
-/** Plages de musique sans parole dans [from, to] (secondes), à ne pas transcrire :
- *  ≥ 75 s de musique continue, d'accord avec un titre du conducteur, marges de 20 s. */
-function airMusicRuns(S, from, to, st, cond, t0){
-  const a = Math.ceil(from), b = Math.floor(to), M = airSndModel(st) || AIR_SND_DEF;
-  const tmp = new Uint8Array(AIR_SND_K), p = [];
-  for(let s = a; s < b; s++) p.push(airSndSecond(S, s, tmp, 0) ? airMusicP(st, [tmp[0] / 255, tmp[1] / 255, tmp[2] / 255, tmp[3] / 255, tmp[4] / 255], M) : 0);
-  const sm = p.map((x, i) => { const w = p.slice(Math.max(0, i - 3), i + 4).sort((u, v) => u - v); return w[w.length >> 1]; });
-  const songs = cond && t0 != null ? cond.els.filter(e => e.cat === 'song') : null;
-  const out = [];
-  for(let i = 0; i < sm.length;){
-    if(sm[i] < 0.8){ i++; continue; }
-    let j = i; while(j < sm.length && sm[j] >= 0.8) j++;
-    const s0 = a + i, s1 = a + j, len = s1 - s0;
-    let ok = false;
-    if(songs){
-      let ov = 0; songs.forEach(e => { ov += Math.max(0, Math.min(s1, e.end - t0) - Math.max(s0, e.sec - t0)); });
-      ok = len >= 75 && ov >= len * 0.5;
-    } else ok = len >= 120 && p.slice(i, j).reduce((x, y) => x + y, 0) / len >= 0.92;
-    if(ok && len - 40 >= 30) out.push([s0 + 20, s1 - 20]);
-    i = j;
-  }
-  return out;
-}
-function airSkipMusOn(){ return !airLearn || !airLearn.opts || airLearn.opts.skipMus !== false; }
-function airSetSkipMus(on){ (airLearn.opts = airLearn.opts || {}).skipMus = !!on; airLearnSave(); }
-
-/* ── Bibliothèque d'empreintes (par radio) ───────────────────────────────
-   Chaque passage que vous étiquetez (pub, promo, habillage, info, chanson)
-   laisse un extrait d'empreinte de 8 s maximum ; il est ensuite reconnu
-   automatiquement partout où il repasse, dans toutes les écoutes dont le son
-   a été analysé. Synchronisée avec le Drive (envoi en une fois). */
-const AIR_FPLIB_KEY = 'fpa_air_fplib_v1', AIR_FP_IDB = 'fpa_air_fp_';
-let airFpLib = null, airFpLibVer = 0;
-const airFpStreams = {};                       // id → Uint32Array | null (chargé depuis le stockage local)
-async function airFpLibLoad(){
-  if(airFpLib) return airFpLib;
-  let s = null; try{ s = await idbGet(AIR_FPLIB_KEY); }catch(e){}
-  airFpLib = { EUROPE2: (s && s.EUROPE2) || {}, RFM: (s && s.RFM) || {} };
-  airFpLibVer++;
-  return airFpLib;
-}
-function airFpLibSt(st){ return airFpLib ? (airFpLib[airStKey(st)] = airFpLib[airStKey(st)] || {}) : {}; }
-function airFpLibSave(){
-  airFpLibVer++; airLearnVer++;
-  try{ idbSet(AIR_FPLIB_KEY, airFpLib).catch(() => {}); }catch(e){}
-  try{ if(typeof fpaSyncSchedule === 'function') fpaSyncSchedule('airFp', 8000); }catch(e){}
-}
-const airFpIdxCache = {};
-function airFpIndexFor(st){
-  st = airStKey(st);
-  const c = airFpIdxCache[st];
-  if(c && c.ver === airFpLibVer) return c.I;
-  const lib = airFpLibSt(st), ids = Object.keys(lib), list = ids.map(id => airB64U32(lib[id].x));
-  const I = airFpIndex(list); I.ids = ids;
-  airFpIdxCache[st] = { ver: airFpLibVer, I };
-  return I;
-}
-async function airFpStream(id){
-  if(id in airFpStreams) return airFpStreams[id];
-  let x = null; try{ x = await idbGet(AIR_FP_IDB + id); }catch(e){}
-  airFpStreams[id] = x instanceof Uint32Array ? x : (x && x.length ? Uint32Array.from(x) : null);
-  return airFpStreams[id];
-}
-/** Recherche des empreintes connues dans une écoute → it.fpm (plages reconnues). */
-function airFpMatchItem(it){
-  const fp = airFpStreams[it.id]; if(!fp) return false;
-  const st = airStKey(it.station), lib = airFpLibSt(st), I = airFpIndexFor(st);
-  const m = [];
-  if(I.list.length) airFpSearch(I, fp, 0.3).forEach(r => {
-    const id = I.ids[r.n], e = lib[id]; if(!e) return;
-    const len = I.list[r.n].length / AIR_SND_FPS, t = r.pos / AIR_SND_FPS;
-    m.push([Math.round((t - (e.pre || 0)) * 10) / 10, Math.round((t + len + (e.post || 0)) * 10) / 10, id, Math.round(r.ber * 1000) / 1000]);
-  });
-  m.sort((a, b) => a[0] - b[0]);
-  const prev = JSON.stringify((it.fpm && it.fpm.m) || []);
-  it.fpm = { v: airFpLibVer, m };
-  return prev !== JSON.stringify(m);
-}
-/** Empreinte connue qui recouvre le passage g (la plus fiable). */
-function airFpCover(it, g, strict){
-  if(!it.fpm || !it.fpm.m || !it.fpm.m.length || !airFpLib) return null;
-  const lib = airFpLibSt(it.station), d = Math.max(0.5, g.e - g.s);
-  let best = null;
-  it.fpm.m.forEach(([a, b, id, ber]) => {
-    const e = lib[id]; if(!e) return;
-    const ov = Math.min(g.e, b) - Math.max(g.s, a);
-    if(ov < (strict ? 0.7 * d : Math.min(4, 0.5 * d))) return;
-    if(!best || ber < best.ber) best = { id, e, ber, a, b };
-  });
-  return best;
-}
-let airFpRematchTimer = null;
-function airFpRematchSoon(st){ clearTimeout(airFpRematchTimer); airFpRematchTimer = setTimeout(() => airFpRematchAll(st), 1200); }
-async function airFpRematchAll(st){
-  await airLoad(); await airFpLibLoad();
-  let changed = false;
-  for(const it of airStore.items.filter(x => !st || airStKey(x.station) === airStKey(st))){
-    if(await airFpStream(it.id) && airFpMatchItem(it)) changed = true;
-  }
-  if(changed){ await airSaveLocal(); airLearnVer++; if(typeof analyseSubView !== 'undefined' && analyseSubView === 'air') renderAirPage(); }
-  return changed;
-}
-/** Une étiquette posée / retirée / changée → bibliothèque d'empreintes mise à jour. */
-async function airFpOnLabel(id, s, cat){
-  await airFpLibLoad();
-  const it = airStore && airStore.items.find(x => x.id === id); if(!it) return;
-  const g = it.segments.find(x => x.s === s); if(!g) return;
-  const lib = airFpLibSt(it.station), key = id + '|' + s;
-  const own = Object.keys(lib).find(eid => lib[eid].src === key);
-  const done = () => { airFpLibSave(); airFpRematchSoon(it.station); };
-  // la voix de l'animateur en direct ne se répète pas : pas d'empreinte
-  if(!cat || cat === 'anim'){ if(own){ delete lib[own]; done(); } return; }
-  if(own){ if(lib[own].c !== cat){ lib[own].c = cat; lib[own].at = new Date().toISOString(); done(); } return; }
-  const cov = airFpCover(it, g, true);
-  if(cov){                                       // passage déjà connu : on confirme ou on corrige
-    if(cov.e.c !== cat) cov.e.c = cat; else cov.e.n = (cov.e.n || 1) + 1;
-    cov.e.at = new Date().toISOString();
-    done(); return;
-  }
-  const fp = await airFpStream(id); if(!fp) return;
-  const ex = airFpExcerpt(fp, g.s, g.e); if(!ex) return;
-  let ti = '';
-  if(cat === 'song'){ const c = airClsCache[it.id] && airClsCache[it.id].res[it.segments.indexOf(g)]; if(c && c.f && c.f.ctx === 'song') ti = c.f.ctxLabel || ''; }
-  const t0 = ex.a / AIR_SND_FPS, t1 = (ex.a + ex.x.length) / AIR_SND_FPS;
-  lib['f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = {
-    c: cat, x: airU32B64(ex.x), t: String(g.t || '').slice(0, 90), ti, src: key, n: 1, at: new Date().toISOString(),
-    pre: Math.round((t0 - g.s) * 10) / 10, post: Math.round((g.e - t1) * 10) / 10 };
-  done();
-}
-/** Toutes les étiquettes d'une écoute → empreintes (après analyse du son). */
-async function airFpSeedFromLabels(it){
-  const keys = (it.segments || []).filter(g => airLearn.labels[airSegKey(it, g)]);
-  for(const g of keys) await airFpOnLabel(it.id, g.s, airLearn.labels[airSegKey(it, g)]);
-  return keys.length;
-}
-if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
-  // clé « analyse_… » : envoi en une seule requête (la bibliothèque pèse quelques centaines de Ko)
-  name:'airFp', label:'Empreintes audio Écoutes antenne', driveKey:'analyse_air_fingerprints',
-  ready: () => !!airFpLib,
-  get: () => {
-    const out = {};
-    ['EUROPE2', 'RFM'].forEach(st => Object.entries(airFpLib[st] || {}).forEach(([id, e]) => out[st + '|' + id] = JSON.stringify(e)));
-    return out;
-  },
-  apply: (set, del) => {
-    Object.entries(set).forEach(([k, v]) => { const [st, id] = k.split('|'); try{ (airFpLib[st] = airFpLib[st] || {})[id] = JSON.parse(v); }catch(e){} });
-    del.forEach(k => { const [st, id] = k.split('|'); if(airFpLib[st]) delete airFpLib[st][id]; });
-    airFpLibVer++; airLearnVer++;
-    try{ idbSet(AIR_FPLIB_KEY, airFpLib).catch(() => {}); }catch(e){}
-    airFpRematchSoon(null);
-  }
-});
-airFpLibLoad();
-
-/** Analyse du son d'un fichier décodé (sans transcription), par morceaux de 5 min. */
-async function airSndRun(dec, onProg){
-  const S = airSndNew();
-  const n = Math.ceil(dec.duration / AIR_CHUNK_S);
-  for(let i = 0; i < n; i++){
-    const from = Math.max(0, i * AIR_CHUNK_S - (i ? AIR_OVERLAP_S : 0)), to = Math.min(dec.duration, (i + 1) * AIR_CHUNK_S);
-    airSndFeed(S, await dec.slice(from, to), from);
-    if(onProg) onProg((i + 1) / n);
-    await new Promise(r => setTimeout(r, 0));
-  }
-  return S;
-}
-/** Enregistre le résultat d'analyse dans l'écoute (indices) et sur le poste (empreinte). */
-async function airSndStore(it, S, duration){
-  const R = airSndFinish(S, duration);
-  it.snd = { v: 1, n: R.n, f: airB64(R.feat) };
-  airFpStreams[it.id] = R.fp;
-  try{ await idbSet(AIR_FP_IDB + it.id, R.fp); }catch(e){ console.warn('Écoutes antenne — empreinte non enregistrée', e); }
-  await airFpLibLoad();
-  airFpMatchItem(it);
-}
-/** « Analyser le son » d'une écoute existante (audio rattaché). */
-async function airSndAnalyzeItem(id){
-  const it = airStore.items.find(x => x.id === id);
-  if(!it || !airAudio[id] || airUI.snd) return;
-  airUI.snd = { id, pct: 0 }; renderAirPage();
-  try{
-    const blob = await (await fetch(airAudio[id])).blob();
-    const dec = await airDecode(blob);
-    const S = await airSndRun(dec, p => { airUI.snd.pct = p; const el = document.getElementById('airSndPct'); if(el) el.textContent = Math.round(p * 100) + ' %'; });
-    await airSndStore(it, S, dec.duration);
-    await airLearnLoad();
-    const nLab = await airFpSeedFromLabels(it);
-    airSndTrain(it.station);
-    await airSaveLocal();
-    await airFpRematchAll(it.station);
-    airLearnVer++;
-    showToast('✓ Son analysé' + (nLab ? ' · ' + nLab + ' passage(s) étiqueté(s) ajoutés aux empreintes' : ''), 'success');
-  }catch(e){ showToast('Analyse du son impossible : ' + (e.message || e), 'err'); console.warn(e); }
-  airUI.snd = null;
-  renderAirPage();
-}
-/** Transcrire après coup une plage de musique non transcrite. */
-async function airTranscribeMus(id, k){
-  const it = airStore.items.find(x => x.id === id);
-  if(!it || !it.mus || !it.mus[k] || !airAudio[id] || airUI.busy) return;
-  const [s, e] = it.mus[k];
-  airUI.busy = true; airUI.musBusy = id + '|' + k; renderAirPage();
-  try{
-    const blob = await (await fetch(airAudio[id])).blob();
-    const dec = await airDecode(blob);
-    const audio = await dec.slice(s, e);
-    const segs = airCleanSegments(await airTranscribeChunk(AIR_MODELS[airUI.model].id, audio, s, () => {}));
-    it.segments = it.segments.concat(segs.filter(g => !it.segments.some(x => x.s === g.s))).sort((a, b) => a.s - b.s);
-    it.mus.splice(k, 1);
-    airTextSig = ''; airLearnVer++;
-    await airSaveLocal();
-    airPushDrive(it);
-    showToast(segs.length ? '✓ ' + segs.length + ' passage(s) ajoutés à la transcription' : 'Aucune parole trouvée dans ce passage', segs.length ? 'success' : 'info');
-  }catch(e){ showToast('Transcription impossible : ' + (e.message || e), 'err'); }
-  airUI.busy = false; airUI.musBusy = null;
-  renderAirPage();
-}
-
 /* ── File d'attente d'import ──────────────────────────────────────────── */
 /* v30.307 — Vidéos acceptées (MP4, MOV, M4V, WebM) : le son est extrait
    automatiquement par le navigateur au décodage, la vidéo n'est jamais lue
@@ -55782,42 +55352,24 @@ async function airRunQueue(){
         const dec = await airDecode(q.file);
         const n = Math.ceil(dec.duration / AIR_CHUNK_S);
         let segs = [];
-        // v30.311 — analyse du son (empreinte + musique / parole) pendant la transcription ;
-        // les longues plages de musique d'accord avec le conducteur ne sont pas transcrites.
-        const S = airSndNew(), mus = [];
-        await airLearnLoad();
-        const qst = airStKey(q.station), qcond = q.date && q.start ? airConductor(q.station, q.date) : null, qt0 = airStartSec(q);
-        const skipMus = airSkipMusOn() && qcond && qcond.els.some(e => e.cat === 'song');
         for(let i = 0; i < n; i++){
           const from = Math.max(0, i * AIR_CHUNK_S - (i ? AIR_OVERLAP_S : 0)), to = Math.min(dec.duration, (i + 1) * AIR_CHUNK_S);
           const audio = await dec.slice(from, to);
           const done = i / n;
           const eta = i ? Math.round((Date.now() - t0) / 1000 / i * (n - i)) : null;
           q.progress = done; q.msg = 'Transcription ' + (i + 1) + '/' + n + (eta ? ' · environ ' + airFmtDur(eta) + ' restantes' : ''); renderAirQueue();
-          airSndFeed(S, audio, from);
-          const runs = skipMus ? airMusicRuns(S, from, to, qst, qcond, qt0) : [];
-          runs.forEach(r => mus.push(r));
-          const spans = []; let cur = from;
-          runs.forEach(([a, b]) => { if(a > cur) spans.push([cur, a]); cur = b; });
-          if(to > cur) spans.push([cur, to]);
-          for(const [a, b] of spans){
-            if(b - a < 1.5) continue;
-            const sub = (a === from && b === to) ? audio : audio.subarray(Math.round((a - from) * 16000), Math.round((b - from) * 16000));
-            const chunk = await airTranscribeChunk(AIR_MODELS[airUI.model].id, sub, a, msg => {
-              if(msg.kind === 'dl' && msg.progress != null){ q.msg = 'Téléchargement du modèle (une seule fois) · ' + Math.round(msg.progress) + ' %'; renderAirQueue(); }
-              if(msg.kind === 'ready'){ q.device = msg.device; airPersist(false); setTimeout(airModelRefresh, 500); }
-            });
-            segs = segs.concat(chunk.filter(c => !i || c.s >= from + AIR_OVERLAP_S / 2));
-          }
+          const chunk = await airTranscribeChunk(AIR_MODELS[airUI.model].id, audio, from, msg => {
+            if(msg.kind === 'dl' && msg.progress != null){ q.msg = 'Téléchargement du modèle (une seule fois) · ' + Math.round(msg.progress) + ' %'; renderAirQueue(); }
+            if(msg.kind === 'ready'){ q.device = msg.device; airPersist(false); setTimeout(airModelRefresh, 500); }
+          });
+          segs = segs.concat(chunk.filter(c => !i || c.s >= from + AIR_OVERLAP_S / 2));
         }
         const item = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: q.name, station: q.station, date: q.date, start: q.start,
           duration: Math.round(dec.duration), model: airUI.model, device: q.device || '', createdAt: new Date().toISOString(), segments: airCleanSegments(segs) };
-        if(mus.length) item.mus = mus;
-        await airSndStore(item, S, dec.duration);
         airStore.items.unshift(item);
         await airSaveLocal();
         airAudio[item.id] = URL.createObjectURL(q.file);
-        q.status = 'done'; q.progress = 1; q.msg = 'Terminé en ' + airFmtDur((Date.now() - t0) / 1000) + ' · ' + item.segments.length + ' interventions' + (mus.length ? ' · ' + airFmtDur(mus.reduce((x, r) => x + r[1] - r[0], 0)) + ' de musique non transcrite' : '') + (item.fpm && item.fpm.m.length ? ' · ' + item.fpm.m.length + ' passage(s) reconnus à l\'empreinte' : '');
+        q.status = 'done'; q.progress = 1; q.msg = 'Terminé en ' + airFmtDur((Date.now() - t0) / 1000) + ' · ' + item.segments.length + ' interventions';
         airUI.open = item.id;
         airPushDrive(item);
         showToast('✓ Transcription terminée : ' + item.name, 'success');
@@ -55839,26 +55391,23 @@ function airRawShare(it){
 function airStats(it){
   const segs = it.segments || [];
   const cls = airClassify(it);
-  const byCat = {}; AIR_CAT_IDS.forEach(c => byCat[c] = 0);
-  let promoN = 0, talk = 0, words = 0, animWords = 0, blocks = 0, pubBreaks = 0, lastE = -1e9, lastCat = null, lastPubE = -1e9;
+  const byCat = { anim: 0, autre: 0 };
+  let talk = 0, animWords = 0, blocks = 0, lastE = -1e9, lastCat = null;
   segs.forEach((g, i) => {
-    const d = Math.min(30, Math.max(0, g.e - g.s)), c = cls[i].cat, w = g.t.split(/\s+/).filter(Boolean).length;
-    talk += d; byCat[c] += d; words += w;
-    if(c === 'anim'){ animWords += w; if(lastCat !== 'anim' || g.s - lastE > 20) blocks++; }
-    if(c === 'pub'){ if(g.s - lastPubE > 45) pubBreaks++; lastPubE = g.e; }
-    if(c === 'promo'){ if(lastCat !== 'promo' || g.s - lastE > 20) promoN++; }
+    const d = Math.min(30, Math.max(0, g.e - g.s)), c = cls[i].cat;
+    talk += d; byCat[c] += d;
+    if(c === 'anim'){ animWords += g.t.split(/\s+/).filter(Boolean).length; if(lastCat !== 'anim' || g.s - lastE > 20) blocks++; }
     lastCat = c; lastE = g.e;
   });
-  const D = it.duration || 0;
-  return { talk, byCat, words, animWords, blocks, pubBreaks, promoN,
-    music: Math.max(0, D - talk + byCat.song),
+  const D = it.duration || 0, nA = cls.filter(c => c.cat === 'anim').length;
+  return { talk, byCat, animWords, blocks, nAnim: nA,
     wpm: byCat.anim ? animWords / (byCat.anim / 60) : 0,
-    share: D ? talk / D * 100 : 0, animShare: D ? byCat.anim / D * 100 : 0,
-    src: { manuel: cls.filter(c => c.src === 'manuel').length, empreinte: cls.filter(c => c.src === 'empreinte').length, 'propagé': cls.filter(c => c.src === 'propagé').length, auto: cls.filter(c => c.src === 'auto').length },
-    conf: cls.length ? cls.filter(c => c.src === 'auto').reduce((s, c) => s + c.p, 0) / Math.max(1, cls.filter(c => c.src === 'auto').length) : 0 };
+    animShare: D ? byCat.anim / D * 100 : 0,
+    src: { manuel: cls.filter(c => c.src === 'manuel').length, 'propagé': cls.filter(c => c.src === 'propagé').length, auto: cls.filter(c => c.src === 'auto').length },
+    unsure: cls.filter(c => c.src === 'auto' && c.p < 0.7).length };
 }
 /** Segments « parlés antenne » : ni paroles de chanson ni publicité. */
-function airSpokenIdx(it){ const cls = airClassify(it); return (it.segments || []).map((g, i) => i).filter(i => cls[i].cat !== 'song' && cls[i].cat !== 'pub' && cls[i].cat !== 'promo'); }
+function airSpokenIdx(it){ const cls = airClassify(it); return (it.segments || []).map((g, i) => i).filter(i => cls[i].cat === 'anim'); }
 let airRefCache = null, airRefAt = 0;
 /** Référentiel FPA d'artistes et de titres (Playlist, programmation quotidienne, attributs). */
 function airReference(st){
@@ -55938,16 +55487,21 @@ function airSearch(q){
       règles ; un passage identique ailleurs reprend votre étiquette ; la file
       « à vérifier » propose d'abord les passages les plus incertains.
    Étiquettes + types des éléments du conducteur : IndexedDB + Drive. */
+/* v30.312 — Écoutes antenne recentrées sur un seul objectif : la parole des
+   animateurs. Deux étiquettes seulement (Animateur / Autre) : tout le reste
+   (musique, pubs, promos, jingles, flashs) est ignoré. Les indices internes
+   (conducteur, signaux pub / info / anglais, répétitions) sont conservés et
+   regroupés en « Autre ». */
 const AIR_CATS = {
-  anim: { label:'Animateur',             short:'Anim',   color:'#0B1D3A', key:'1' },
-  pub:  { label:'Publicité',             short:'Pub',    color:'#E8590C', key:'2' },
-  promo:{ label:'Promo antenne',         short:'Promo',  color:'#DB2777', key:'6' },
-  song: { label:'Paroles de chanson',    short:'Chanson',color:'#8B5CF6', key:'3' },
-  hab:  { label:'Habillage / jingle',    short:'Habill.',color:'#0E9AAD', key:'4' },
-  info: { label:'Info / météo / trafic', short:'Info',   color:'#15803D', key:'5' }
+  anim:  { label:'Animateur',      short:'Animateur', color:'#0B1D3A', key:'1' },
+  autre: { label:'Autre (ignoré)', short:'Ignoré',    color:'#B8C2D1', key:'2' }
 };
 const AIR_CAT_IDS = Object.keys(AIR_CATS);
-const AIR_SLOT_CAT = { pub:'pub', promo:'promo', anim:'anim', hab:'hab', info:'info' };
+/** Étiquette enregistrée → catégorie (anciens types pub, promo, chanson, habillage, info → autre). */
+function airCatOf(c){ return c === 'anim' ? 'anim' : c ? 'autre' : null; }
+/* Types internes, pour les indices seulement (conducteur, mots typiques) */
+const AIR_INT_CATS = ['anim', 'pub', 'promo', 'song', 'hab', 'info'];
+const AIR_SLOT_CAT = { pub:'pub', promo:'promo', anim:'anim', hab:'hab', info:'info', ign:'hab' };
 const AIR_LEARN_KEY = 'fpa_air_learn_v1';
 const AIR_AD_RE = /\b0\s?[1-9](?:[\s.]?\d\d){4}\b|\b(?:3[0-9]{3})\b|www|point fr|point com|\.fr\b|\.com\b|\beuros?\b|€|\boffre|\bpromo|jusqu'?au \d|\bmagasins?\b|conditions|disponible (?:chez|en|sur)|rendez-vous (?:sur|chez|dans)|\bseulement\b|\bprix\b|remise|soldes|gratuit|\bappel(?:ez|er)\b|valable|dans la limite|réserv(?:ez|ation)|\bchez votre\b|concessionnaire|\bmutuelle|assurance|crédit|\bTAEG\b|un crédit vous engage|application|téléchargez|en ce moment|\bm(?:ag|ar)ché\b|\bsupermarch|hypermarch|\brenseignements?\b|\bsite\b|\bboutique|livraison/gi;
 const AIR_INFO_RE = /\bm[ée]t[ée]o\b|degr[ée]s|temp[ée]ratures?|nuageu|ensoleill|averses?|pluie|orages?|\btrafic\b|bouchons?|ralentissements?|\bkilom[eè]tres?\b|périphérique|autoroute|\bA\s?\d{1,2}\b|\bflash\b|\bjournal\b|gouvernement|ministre|président|\bpolice\b|enquête|\bselon\b|\bmorts?\b|bless[ée]s?|\bpour cent\b|élection|\bbourse\b|\bmatch\b|\bscore\b|ligue|\bbutt?\b/gi;
@@ -55968,7 +55522,18 @@ async function airLearnLoad(){
   // dictionnaire de corrections, Marketing antenne) est rangé par radio dans
   // byst ; lst = radio de chaque étiquette (pour les écoutes supprimées).
   airLearn = { labels: (s && s.labels) || {}, samples: (s && s.samples) || {}, edits: (s && s.edits) || {},
-    opts: (s && s.opts) || {}, byst: (s && s.byst) || {}, lst: (s && s.lst) || {}, acc: (s && s.acc) || {} };
+    opts: (s && s.opts) || {}, byst: (s && s.byst) || {}, lst: (s && s.lst) || {}, legacy: (s && s.legacy) || null };
+  // v30.312 — anciennes étiquettes (6 types) → Animateur / Autre ; copie des anciennes gardée sur le poste
+  let mig = false;
+  Object.entries(airLearn.labels).forEach(([k, v]) => {
+    const c = airCatOf(v);
+    if(c !== v){ (airLearn.legacy = airLearn.legacy || {})[k] = v; airLearn.labels[k] = c; mig = true; }
+  });
+  Object.entries(airLearn.samples).forEach(([k, v]) => {
+    const i = v.indexOf('\t'), c = airCatOf(v.slice(0, i));
+    if(i > 0 && c !== v.slice(0, i)){ airLearn.samples[k] = c + v.slice(i); mig = true; }
+  });
+  if(mig){ try{ idbSet(AIR_LEARN_KEY, airLearn).catch(() => {}); }catch(e){} try{ if(typeof fpaSyncSchedule === 'function') setTimeout(() => fpaSyncSchedule('airLearn', 8000), 3000); }catch(e){} }
   const oldSlt = (s && s.slotTypes) || {}, oldFix = (s && s.fixes) || {};
   if(Object.keys(oldSlt).length || Object.keys(oldFix).length){
     // versions précédentes : réglages communs aux deux radios → recopiés dans chacune
@@ -56045,7 +55610,7 @@ function airConductor(st, date){
     e.end = byDur && byNext ? Math.min(byDur + 20, Math.max(byNext, e.sec + 5)) : (byDur || byNext || e.sec + (e.cat === 'song' ? 210 : 90));
     if(e.end <= e.sec) e.end = e.sec + 5;
   });
-  return { els, kind, date: src ? src.date : null, hasDay: !!day, daySlots: hasSlots(day), counts: AIR_CAT_IDS.reduce((o, c) => (o[c] = els.filter(e => e.cat === c).length, o), {}) };
+  return { els, kind, date: src ? src.date : null, hasDay: !!day, daySlots: hasSlots(day), counts: AIR_INT_CATS.reduce((o, c) => (o[c] = els.filter(e => e.cat === c).length, o), {}) };
 }
 function airStartSec(it){
   if(!it.start || !/^\d{1,2}:\d{2}/.test(it.start)) return null;
@@ -56124,8 +55689,7 @@ function airSegInfo(it, i, cond, t0){
   const sameFar = dups.filter(k => { const [id, j] = k.split('|'); return id === it.id && Math.abs(it.segments[+j].s - g.s) > 600; }).length;
   const chorus = dups.filter(k => { const [id, j] = k.split('|'); return id === it.id && Math.abs(it.segments[+j].s - g.s) <= 240; }).length;
   const mkt = airMktMatch(it.station, toks);
-  const mus = airSegMus(it, g.s, g.e);
-  return { mus, dur: g.e - g.s, n, toks, nw, ad, info, anim, stn, en, mkt, ctx: ctx ? ctx.cat : null, ctxLabel: ctx ? ctx.label : '', near, edge, otherItems, sameFar, chorus, dups };
+  return { n, toks, nw, ad, info, anim, stn, en, mkt, ctx: ctx ? ctx.cat : null, ctxLabel: ctx ? ctx.label : '', near, edge, otherItems, sameFar, chorus, dups };
 }
 /** Le passage reprend-il une phrase du Marketing antenne de la radio ? (part de ses mots présents dans une phrase) */
 let airMktCache = null;
@@ -56142,6 +55706,11 @@ function airMktMatch(st, toks){
   return best;
 }
 function airRuleScores(f){
+  const s = airRuleScores6(f);
+  let z = 0; AIR_INT_CATS.forEach(c => { if(c !== 'anim') z += Math.exp(s[c]); });
+  return { anim: s.anim + 0.8, autre: Math.log(z) };
+}
+function airRuleScores6(f){
   const s = { anim: 0.5, pub: 0, promo: -0.4, song: -0.2, hab: -0.4, info: -0.6 };
   if(f.ctx){
     if(f.ctx === 'song'){ if(f.edge) s.anim += 1.4; else s.song += 2; }
@@ -56159,12 +55728,6 @@ function airRuleScores(f){
   if(f.otherItems){ s.pub += 0.9; s.promo += 0.9; s.hab += 0.9; s.song += 0.3; s.anim -= 1; s.info -= 0.5; }
   if(f.sameFar){ s.pub += 0.5; s.promo += 0.5; s.hab += 0.6; }
   if(f.nw <= 5 && (f.otherItems || f.sameFar)) s.hab += 0.8;
-  // v30.311 — ce que dit le son (musique sans parole / voix sur musique / voix seule)
-  if(f.mus != null){
-    if(f.mus >= 0.75 && f.dur >= 5){ s.song += 1.4; s.anim -= 0.6; s.info -= 0.6; }
-    else if(f.mus < 0.35){ s.song -= 1.2; s.anim += 0.5; s.info += 0.2; }
-    else { s.pub += 0.3; s.promo += 0.3; s.hab += 0.3; }
-  }
   return s;
 }
 function airFeatList(f){
@@ -56184,7 +55747,6 @@ function airFeatList(f){
   if(f.otherItems) flags.push('repete');
   if(f.sameFar) flags.push('repete_jour');
   flags.push('len:' + (f.nw <= 4 ? 'court' : f.nw <= 15 ? 'moyen' : 'long'));
-  if(f.mus != null) flags.push('son:' + (f.mus >= 0.75 ? 'musique' : f.mus < 0.35 ? 'parole' : 'mixte'));
   flags.forEach(x => { out.push('f:' + x); out.push('f:' + x); out.push('f:' + x); });   // poids ×3
   return out;
 }
@@ -56201,7 +55763,8 @@ function airTrain(st){
   const ctxCache = {};
   let snapAdded = false;
   airLearn.lst = airLearn.lst || {};
-  Object.entries(airLearn.labels).forEach(([k, c]) => {
+  Object.entries(airLearn.labels).forEach(([k, c0]) => {
+    const c = airCatOf(c0);
     if(!AIR_CATS[c]) return;
     const cut = k.lastIndexOf('|'), id = k.slice(0, cut), s = +k.slice(cut + 1);
     const it = byId[id];
@@ -56256,7 +55819,7 @@ function airCombine(rule, nb, n){
   const best = AIR_CAT_IDS.slice().sort((a, b) => p[b] - p[a]);
   return { cat: best[0], p: p[best[0]], second: best[1], probs: p };
 }
-/** Classement de tous les segments d'une écoute : [{cat, p, src:'manuel'|'empreinte'|'propagé'|'auto', f}] */
+/** Classement de tous les segments d'une écoute : [{cat, p, src:'manuel'|'propagé'|'auto', f}] */
 function airClassify(it){
   const key = it.id + '#' + airLearnVer + '#' + (airStore ? airStore.items.length : 0) + '#' + (typeof dailyProgStore !== 'undefined' && dailyProgStore && dailyProgStore[it.station] ? Object.keys(dailyProgStore[it.station]).length : 0);
   if(airClsCache[it.id] && airClsCache[it.id].key === key) return airClsCache[it.id].res;
@@ -56265,10 +55828,8 @@ function airClassify(it){
   const res = (it.segments || []).map((g, i) => {
     const f = airSegInfo(it, i, cond, t0);
     const man = airLearn.labels[airSegKey(it, g)];
-    if(man) return { cat: man, p: 1, src: 'manuel', f };
-    const fm = airFpCover(it, g);
-    if(fm) return { cat: fm.e.c, p: 0.97, src: 'empreinte', f, ti: fm.e.ti || '', ber: fm.ber };
-    const lab = f.dups.map(k => { const [id, j] = k.split('|'); const o = airStore.items.find(x => x.id === id); return o && o.segments[+j] ? airLearn.labels[airSegKey(o, o.segments[+j])] : null; }).filter(Boolean);
+    if(man) return { cat: airCatOf(man), p: 1, src: 'manuel', f };
+    const lab = f.dups.map(k => { const [id, j] = k.split('|'); const o = airStore.items.find(x => x.id === id); return o && o.segments[+j] ? airCatOf(airLearn.labels[airSegKey(o, o.segments[+j])]) : null; }).filter(Boolean);
     if(lab.length){
       const tally = {}; lab.forEach(c => tally[c] = (tally[c] || 0) + 1);
       const c = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
@@ -56301,14 +55862,6 @@ function airLearnAccuracy(st){
 }
 function airSetLabel(id, s, cat){
   const k = id + '|' + s;
-  // v30.311 — suivi des progrès : la proposition était-elle juste quand vous avez vérifié ?
-  try{
-    const it1 = airStore && airStore.items.find(x => x.id === id);
-    if(cat && AIR_CATS[cat] && it1 && !airLearn.labels[k]){
-      const i1 = it1.segments.findIndex(g => g.s === s), c1 = i1 >= 0 ? airClassify(it1)[i1] : null;
-      if(c1){ const a = (airLearn.acc = airLearn.acc || {})[id] || [0, 0]; a[1]++; if(c1.cat === cat) a[0]++; airLearn.acc[id] = a; }
-    }
-  }catch(e){}
   if(cat && AIR_CATS[cat]){
     airLearn.labels[k] = cat;
     const it0 = airStore && airStore.items.find(x => x.id === id);
@@ -56317,9 +55870,6 @@ function airSetLabel(id, s, cat){
     if(sn) airLearn.samples[k] = cat + sn.slice(sn.indexOf('\t'));
   } else { delete airLearn.labels[k]; delete airLearn.samples[k]; delete (airLearn.lst || {})[k]; }
   airLearnSave();
-  try{ airFpOnLabel(id, s, cat && AIR_CATS[cat] ? cat : null); }catch(e){ console.warn(e); }
-  const it2 = airStore && airStore.items.find(x => x.id === id);
-  if(it2 && it2.snd) airSndTrainSoon(it2.station);
 }
 function airSetSlotType(st, labelNorm, type, el){
   const b = airSt(st);
@@ -56414,9 +55964,6 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
     });
     Object.entries(airLearn.edits || {}).forEach(([k, v]) => out['edt|' + k] = v);
     if(airLearn.opts && airLearn.opts.autoFix === false) out['opt|autoFix'] = '0';
-    if(airLearn.opts && airLearn.opts.skipMus === false) out['opt|skipMus'] = '0';
-    Object.entries(airLearn.acc || {}).forEach(([k, v]) => out['acc|' + k] = v.join(','));
-    Object.entries(airLearn.byst || {}).forEach(([st, b]) => { if(b.snd) out['snd|' + st + '|m'] = JSON.stringify(b.snd); });
     return out;
   },
   apply: (set, del) => {
@@ -56424,14 +55971,11 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
     const split = k => { const t = k.slice(0, 3), rest = k.slice(4), m = rest.match(/^(EUROPE2|RFM)\|(.*)$/); return { t, st: m ? m[1] : null, key: m ? m[2] : rest }; };
     Object.entries(set).forEach(([k, v]) => {
       const x = split(k);
-      if(x.t === 'lab') airLearn.labels[k.slice(4)] = v;
+      if(x.t === 'lab') airLearn.labels[k.slice(4)] = airCatOf(v);
       else if(x.t === 'smp') airLearn.samples[k.slice(4)] = v;
       else if(x.t === 'lst') (airLearn.lst = airLearn.lst || {})[k.slice(4)] = v;
       else if(x.t === 'edt') (airLearn.edits = airLearn.edits || {})[k.slice(4)] = v;
       else if(k === 'opt|autoFix') (airLearn.opts = airLearn.opts || {}).autoFix = v !== '0';
-      else if(k === 'opt|skipMus') (airLearn.opts = airLearn.opts || {}).skipMus = v !== '0';
-      else if(x.t === 'acc') (airLearn.acc = airLearn.acc || {})[x.key] = String(v).split(',').map(Number);
-      else if(x.t === 'snd' && x.st){ try{ airSt(x.st).snd = JSON.parse(v); }catch(e){} }
       else if(x.t === 'slt' || x.t === 'fix' || x.t === 'mkt'){
         (x.st ? [x.st] : ['EUROPE2', 'RFM']).forEach(st => {
           const bk = airSt(st);
@@ -56448,9 +55992,6 @@ if(typeof fpaSyncRegister === 'function') fpaSyncRegister({
       else if(x.t === 'lst') delete (airLearn.lst || {})[k.slice(4)];
       else if(x.t === 'edt') delete (airLearn.edits || {})[k.slice(4)];
       else if(k === 'opt|autoFix') (airLearn.opts = airLearn.opts || {}).autoFix = true;
-      else if(k === 'opt|skipMus') (airLearn.opts = airLearn.opts || {}).skipMus = true;
-      else if(x.t === 'acc') delete (airLearn.acc || {})[x.key];
-      else if(x.t === 'snd' && x.st) delete airSt(x.st).snd;
       else if(x.st && (x.t === 'slt' || x.t === 'fix' || x.t === 'mkt')){
         const bk = airSt(x.st);
         delete (x.t === 'slt' ? bk.slotTypes : x.t === 'fix' ? bk.fixes : bk.mkt)[x.key];
@@ -56466,114 +56007,6 @@ airLearnLoad();
 
 
 
-/* ── Revoir les étiquettes déjà posées (v30.300) ───────────────────────── */
-const airRev = { cat: '', q: '', sel: new Set(), sort: 'promo', n: 100, st: 'EUROPE2' };
-/** Texte d'un passage étiqueté : l'écoute si elle existe, sinon la copie figée. */
-function airLabelText(k){
-  const cut = k.lastIndexOf('|'), id = k.slice(0, cut), s = +k.slice(cut + 1);
-  const it = airStore && airStore.items.find(x => x.id === id);
-  const g = it && it.segments.find(x => x.s === s);
-  if(g) return { it, g, text: g.t };
-  const sn = airLearn.samples[k] || '';
-  const parts = sn.split('\t');
-  if(parts[2]) return { it: null, g: null, text: parts[2] };
-  // anciennes copies : texte reconstitué (sans accents ni ponctuation) depuis les paires de mots
-  const fl = (parts[1] || '').split(' ');
-  const bi = fl.filter(x => x.startsWith('b:')).map(x => x.slice(2).split('_'));
-  const text = bi.length ? [bi[0][0]].concat(bi.map(b => b[1])).join(' ') : fl.filter(x => x.startsWith('w:')).map(x => x.slice(2)).join(' ');
-  return { it: null, g: null, text, approx: true };
-}
-function airRevRows(){
-  const M = airTrain(airRev.st);
-  const fmap = {}; M.samples.forEach(sm => fmap[sm.k] = sm);
-  return Object.entries(airLearn.labels).filter(([k, c]) => AIR_CATS[c] && fmap[k]).map(([k, c]) => {
-    const t = airLabelText(k), sm = fmap[k];
-    let pPromo = 0, pPub = 0;
-    if(sm && sm.f){ const r = airCombine(airRuleScores(sm.f), null, 0); pPromo = r.probs.promo; pPub = r.probs.pub; }
-    else if(sm){ pPromo = sm.fl.includes('f:station') ? 0.6 : 0; }
-    return { k, c, t, pPromo, pPub };
-  });
-}
-function airRevOpen(cat, st){
-  airRev.st = airStKey(st || ACTIVE_STATION);
-  airRev.cat = cat != null ? cat : 'pub'; airRev.q = ''; airRev.sel = new Set(); airRev.n = 100;
-  const old = document.getElementById('airRevModal'); if(old) old.remove();
-  const ov = document.createElement('div');
-  ov.id = 'airRevModal';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:20px';
-  ov.addEventListener('click', e => { if(e.target === ov) airRevClose(); });
-  ov.innerHTML = '<div id="airRevBox" style="background:var(--white);border-radius:16px;width:100%;max-width:880px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(11,29,58,.3)"></div>';
-  document.body.appendChild(ov);
-  airRevRender();
-}
-function airRevClose(){ const o = document.getElementById('airRevModal'); if(o) o.remove(); renderAirPage(); }
-function airRevSet(field, v){ airRev[field] = v; if(field === 'cat'){ airRev.sel = new Set(); airRev.n = 100; } airRevRender(field === 'q'); }
-function airRevToggle(k, on){ if(on) airRev.sel.add(k); else airRev.sel.delete(k); airRevRender(); }
-function airRevSelectAll(on){ airRev.sel = on ? new Set(airRevShown().map(r => r.k)) : new Set(); airRevRender(); }
-function airRevShown(){
-  let rows = airRevRows();
-  if(airRev.cat) rows = rows.filter(r => r.c === airRev.cat);
-  if(airRev.q){ const q = norm(airRev.q); rows = rows.filter(r => norm(r.t.text).includes(q)); }
-  if(airRev.sort === 'promo') rows.sort((a, b) => b.pPromo - a.pPromo);
-  else rows.sort((a, b) => a.k.localeCompare(b.k));
-  return rows;
-}
-function airRevApply(cat, keys){
-  keys = keys || [...airRev.sel];
-  if(!keys.length) return;
-  keys.forEach(k => {
-    if(cat === '__del'){ delete airLearn.labels[k]; delete airLearn.samples[k]; return; }
-    airLearn.labels[k] = cat;
-    const sn = airLearn.samples[k];
-    if(sn) airLearn.samples[k] = cat + sn.slice(sn.indexOf('\t'));
-  });
-  airLearnSave();
-  airRev.sel = new Set();
-  showToast('✓ ' + keys.length + ' étiquette' + (keys.length > 1 ? 's' : '') + (cat === '__del' ? ' retirée' + (keys.length > 1 ? 's' : '') : ' → ' + AIR_CATS[cat].label), 'success');
-  airRevRender();
-}
-function airRevRender(keepFocus){
-  const box = document.getElementById('airRevBox'); if(!box) return;
-  const all = airRevRows();
-  const counts = {}; all.forEach(r => counts[r.c] = (counts[r.c] || 0) + 1);
-  const rows = airRevShown();
-  const shown = rows.slice(0, airRev.n);
-  const opt = (sel) => AIR_CAT_IDS.map(c => `<option value="${c}" ${c === sel ? 'selected' : ''}>${escHtml(AIR_CATS[c].label)}</option>`).join('');
-  const nSel = airRev.sel.size;
-  const caret = keepFocus && document.activeElement && document.activeElement.id === 'airRevQ' ? document.activeElement.selectionStart : null;
-  box.innerHTML = `<div style="padding:20px 22px 10px">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-        <div><div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">🎓 Revoir mes étiquettes · ${escHtml(STATION_LABELS[airRev.st] || airRev.st)}</div>
-          <div style="font-size:12px;color:var(--text2);margin-top:4px">${all.length} passage(s) étiqueté(s) pour ${escHtml(STATION_LABELS[airRev.st] || airRev.st)}, toutes écoutes confondues (y compris supprimées). Changer une étiquette réentraîne l'apprentissage.</div></div>
-        <button class="btn-ghost" onclick="airRevClose()" style="font-size:12px;padding:6px 12px">Fermer</button>
-      </div>
-      <div class="air-filt" style="margin-top:12px">${['', ...AIR_CAT_IDS].map(c => `<button class="${airRev.cat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airRevSet('cat','${c}')">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + (counts[c] || 0) + '</span>' : 'Toutes <span>' + all.length + '</span>'}</button>`).join('')}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input id="airRevQ" value="${escHtml(airRev.q)}" oninput="airRevSet('q', this.value)" placeholder="Filtrer par mot (ex. le nom de la station)…" style="flex:1;min-width:200px;font-size:12px;padding:6px 9px;border-radius:7px;border:1.5px solid var(--border)">
-        <select onchange="airRevSet('sort', this.value)" style="font-size:11.5px;padding:5px 7px;border-radius:7px">
-          <option value="promo" ${airRev.sort === 'promo' ? 'selected' : ''}>Promo probable d'abord</option>
-          <option value="ecoute" ${airRev.sort === 'ecoute' ? 'selected' : ''}>Par écoute</option></select>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:8px 10px;border-radius:9px;background:${nSel ? '#FDF2F8' : 'var(--bg)'}">
-        <label style="font-size:11.5px;cursor:pointer;display:flex;gap:5px;align-items:center"><input type="checkbox" ${nSel && nSel >= rows.length ? 'checked' : ''} onchange="airRevSelectAll(this.checked)"> tout sélectionner (${rows.length})</label>
-        <span style="font-size:11.5px;color:var(--text2);margin-left:auto">${nSel} sélectionné(s) →</span>
-        ${['promo', 'pub'].map(c => `<button class="btn-ghost" ${nSel ? '' : 'disabled'} onclick="airRevApply('${c}')" style="font-size:11px;padding:4px 10px;color:${AIR_CATS[c].color};font-weight:800">${escHtml(AIR_CATS[c].label)}</button>`).join('')}
-        <select ${nSel ? '' : 'disabled'} onchange="if(this.value){ airRevApply(this.value); }" style="font-size:11px;padding:4px 6px;border-radius:7px"><option value="">Autre type…</option>${opt('')}<option value="__del">Retirer l'étiquette</option></select>
-      </div>
-    </div>
-    <div style="overflow:auto;padding:0 22px 18px;flex:1">
-      ${shown.map(r => {
-        const where = r.t.it ? escHtml((r.t.it.date ? formatDateFr(r.t.it.date).slice(0, 5) + ' ' : '') + airClock(r.t.it, r.t.g.s)) + ' · ' + escHtml(r.t.it.name) : '<i>écoute supprimée</i>';
-        return `<div style="display:grid;grid-template-columns:20px minmax(0,1fr) 150px;gap:8px;align-items:start;padding:7px 2px;border-top:1px solid var(--border)">
-          <input type="checkbox" ${airRev.sel.has(r.k) ? 'checked' : ''} onchange="airRevToggle('${jsAttrEscape(r.k)}', this.checked)" style="margin-top:3px">
-          <div style="min-width:0"><div style="font-size:12.5px;line-height:1.45;color:var(--text)">${escHtml(r.t.text)}${r.t.approx ? ' <span style="color:var(--muted);font-size:10px" title="Texte reconstitué depuis l\'apprentissage (écoute supprimée)">≈</span>' : ''}</div>
-            <div style="font-size:10.5px;color:var(--muted);margin-top:2px">${where}${r.pPromo >= 0.3 && r.c !== 'promo' ? ' · <b style="color:' + AIR_CATS.promo.color + '">promo probable</b>' : ''}</div></div>
-          <select onchange="airRevApply(this.value, ['${jsAttrEscape(r.k)}'])" style="font-size:11px;padding:3px 5px;border-radius:7px;color:${AIR_CATS[r.c].color};font-weight:800">${opt(r.c)}<option value="__del">Retirer</option></select>
-        </div>`; }).join('') || '<div style="font-size:12px;color:var(--muted);padding:14px 0">Aucune étiquette ici.</div>'}
-      ${rows.length > shown.length ? `<div style="text-align:center;padding:10px"><button class="btn-ghost" onclick="airRevSet('n', ${airRev.n + 100})" style="font-size:11px;padding:4px 12px">Afficher 100 de plus (${rows.length - shown.length} restants)</button></div>` : ''}
-    </div>`;
-  if(caret != null){ const i = document.getElementById('airRevQ'); if(i){ i.focus(); i.setSelectionRange(caret, caret); } }
-}
 /* ── Marketing antenne des Écoutes (v30.303) ─────────────────────────────
    Liste propre à chaque radio (sans lien avec la page Marketing antenne de
    FPA) : mots-clés, expressions et phrases à repérer à l'antenne, avec un
@@ -56627,7 +56060,7 @@ function airMktDetect(it){
   const key = it.id + '#' + airLearnVer + '#' + ents.map(e => e.id + e.t).join('§');
   if(airMktDetCache[it.id] && airMktDetCache[it.id].key === key) return airMktDetCache[it.id].res;
   const cls = airClassify(it);
-  const idx = (it.segments || []).map((g, i) => i).filter(i => cls[i].cat !== 'song' && cls[i].cat !== 'pub');
+  const idx = (it.segments || []).map((g, i) => i).filter(i => cls[i].cat === 'anim');
   const res = ents.map(e => {
     const kind = airMktKind(e.t), hits = [];
     if(kind === 'mot'){
@@ -56705,7 +56138,7 @@ function renderAirMkt(st, open){
       <textarea id="airMktIn" rows="1" oninput="airUI.mktDraft=this.value" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); airMktAdd('${st}'); }" placeholder="Mot-clé, expression ou phrase (Entrée pour ajouter · plusieurs : une par ligne ou séparées par ;)" style="flex:1;min-width:0;font-size:12px;padding:6px 9px;border-radius:7px;border:1.5px solid var(--border);font-family:inherit;resize:vertical">${escHtml(airUI.mktDraft || '')}</textarea>
       <button class="btn-primary" onclick="airMktAdd('${st}')" style="font-size:11.5px;padding:6px 12px">Ajouter</button>
     </div>
-    <div style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Mot-clé ou expression (jusqu'à 3 mots) : chaque occurrence est comptée. Phrase : comptée quand l'essentiel de ses mots est prononcé. Hors paroles de chansons et publicités annonceurs. Cliquez une ligne pour ${open ? 'écouter les passages' : 'voir les écoutes concernées'}.</div>
+    <div style="font-size:10.5px;color:var(--muted);margin-bottom:4px">Mot-clé ou expression (jusqu'à 3 mots) : chaque occurrence est comptée. Phrase : comptée quand l'essentiel de ses mots est prononcé. Comptés dans la parole des animateurs. Cliquez une ligne pour ${open ? 'écouter les passages' : 'voir les écoutes concernées'}.</div>
     <div id="airMktList" data-keep-scroll style="max-height:420px;overflow:auto">${list || '<div style="font-size:12px;color:var(--muted);padding:6px 0">Aucun mot-clé ni phrase pour ' + escHtml(stLab) + '. Ajoutez vos claims, liners, noms d\'opérations, slogans…</div>'}</div>
   </div>`;
 }
@@ -56713,16 +56146,16 @@ function renderAirMkt(st, open){
 /* ── Apprentissage : interface ────────────────────────────────────────── */
 function airReasons(f){
   const r = [];
-  if(f.ctx) r.push('conducteur : ' + (f.ctx === 'song' ? (f.edge ? 'début / fin de titre' : 'pendant un titre') : AIR_CATS[f.ctx].label.toLowerCase()) + (f.ctxLabel && f.ctx !== 'song' ? ' (« ' + f.ctxLabel + ' »)' : ''));
+  if(f.ctx) r.push('conducteur : ' + (f.ctx === 'song' ? (f.edge ? 'début / fin de titre (lancement ?)' : 'pendant un titre') : f.ctx === 'anim' ? 'intervention prévue' : 'élément non animateur') + (f.ctxLabel && f.ctx !== 'song' ? ' (« ' + f.ctxLabel + ' »)' : ''));
   if(f.otherItems) r.push('entendu dans ' + f.otherItems + ' autre(s) écoute(s)');
   if(f.sameFar) r.push('répété plus tard dans l\'écoute');
   if(f.chorus) r.push('répétition rapprochée (refrain ?)');
+  if(f.anim) r.push('tournures d\'animateur (bonjour, vous écoutez, juste après…)');
   if(f.ad) r.push('indices publicitaires (prix, site, offre…)');
   if(f.info) r.push('indices info / météo / trafic');
   if(f.stn) r.push('nom de la station');
   if(f.mkt >= 0.4) r.push('reprend une phrase du Marketing antenne (' + Math.round(f.mkt * 100) + ' %)');
   if(f.en > 0.35) r.push('surtout en anglais');
-  if(f.mus != null) r.push('son : ' + (f.mus >= 0.75 ? 'musique' : f.mus < 0.35 ? 'voix seule' : 'voix sur musique') + ' (' + Math.round(f.mus * 100) + ' % musique)');
   return r;
 }
 function airCatChip(c, extra){ const k = AIR_CATS[c]; return `<span class="air-chip" style="--c:${k.color}">${escHtml(k.short)}${extra || ''}</span>`; }
@@ -56743,8 +56176,8 @@ function airLearnToggle(){
 function airSegSelect(it, i, c){
   const g = it.segments[i];
   const cur = c.cat;
-  const tag = c.src === 'manuel' ? ' ✓' : c.src === 'empreinte' ? ' ◉' : c.src === 'propagé' ? ' ≈' : (c.p < 0.6 ? ' ?' : '');
-  return `<select class="air-cs" style="--c:${AIR_CATS[cur].color}" title="${escHtml(c.src === 'manuel' ? 'Étiqueté par vous' : c.src === 'empreinte' ? 'Reconnu à l\'empreinte audio : même son qu\'un passage déjà étiqueté' + (c.ti ? ' (' + c.ti + ')' : '') : c.src === 'propagé' ? 'Repris d\'un passage identique que vous avez étiqueté' : 'Proposition automatique · confiance ' + Math.round(c.p * 100) + ' %')}" onclick="event.stopPropagation()" onchange="airSetLabel('${it.id}',${g.s},this.value);renderAirPage()">
+  const tag = c.src === 'manuel' ? ' ✓' : c.src === 'propagé' ? ' ≈' : (c.p < 0.7 ? ' ?' : '');
+  return `<select class="air-cs" style="--c:${AIR_CATS[cur].color}" title="${escHtml(c.src === 'manuel' ? 'Étiqueté par vous' : c.src === 'propagé' ? 'Repris d\'un passage identique que vous avez étiqueté' : 'Proposition automatique · confiance ' + Math.round(c.p * 100) + ' %')}" onclick="event.stopPropagation()" onchange="airSetLabel('${it.id}',${g.s},this.value);renderAirPage()">
     ${AIR_CAT_IDS.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(AIR_CATS[k].short + (k === cur ? tag : ''))}</option>`).join('')}
     ${c.src === 'manuel' ? '<option value="">↺ Automatique</option>' : ''}
   </select>`;
@@ -56761,7 +56194,7 @@ function renderAirLearn(open){
   const condLine = !open.date || !open.start
     ? `<span style="color:#B45309">Renseignez la date et l'heure de début de l'écoute pour utiliser le conducteur.</span>`
     : cond.els.length
-      ? `Conducteur : ${cond.kind === 'jour' ? 'journée du ' + escHtml(formatDateFr(open.date)) : '<b>grille type</b> du ' + escHtml(formatDateFr(cond.date)) + ' (créneaux de ce jour non disponibles)'} · ${AIR_CAT_IDS.filter(c => cond.counts[c]).map(c => cond.counts[c] + ' ' + AIR_CATS[c].short.toLowerCase()).join(' · ')}`
+      ? `Conducteur : ${cond.kind === 'jour' ? 'journée du ' + escHtml(formatDateFr(open.date)) : '<b>grille type</b> du ' + escHtml(formatDateFr(cond.date)) + ' (créneaux de ce jour non disponibles)'} · ${cond.counts.song} titre(s) · ${cond.counts.anim} intervention(s) prévue(s) · ${cond.els.length - cond.counts.song - cond.counts.anim} autre(s) élément(s)`
       : `<span style="color:#B45309">Aucun créneau de conducteur pour ce jour.</span>`;
   const needRefresh = open.date && cond.hasDay && !cond.daySlots;
   let card;
@@ -56771,85 +56204,46 @@ function renderAirLearn(open){
     card = `<div class="air-lq">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap">
         <button class="btn-ghost" onclick="airPlay('${open.id}',${g.s})" style="font-size:12px;padding:3px 10px;font-weight:800;color:var(--cyan)">▶ ${airClock(open, g.s)}</button>
-        <span style="font-size:11.5px;color:var(--text2)">Proposition : ${airCatChip(x.c.cat)} <b>${Math.round(x.c.p * 100)} %</b>${x.c.second ? ' · sinon ' + escHtml(AIR_CATS[x.c.second].short) : ''}</span>
+        <span style="font-size:11.5px;color:var(--text2)">Proposition : ${airCatChip(x.c.cat)} <b>${Math.round(x.c.p * 100)} %</b></span>
       </div>
       ${prev ? `<div class="air-lctx">${escHtml(prev.t)}</div>` : ''}
       <div class="air-ltext">${escHtml(g.t)}</div>
       ${next ? `<div class="air-lctx">${escHtml(next.t)}</div>` : ''}
       ${reasons.length ? `<div style="font-size:11px;color:var(--muted);margin-top:6px">Indices : ${escHtml(reasons.join(' · '))}</div>` : ''}
-      <div class="air-lbtns">${AIR_CAT_IDS.map(c => `<button onclick="airLearnAnswer('${c}')" style="--c:${AIR_CATS[c].color}" class="${c === x.c.cat ? 'sug' : ''}"><kbd>${AIR_CATS[c].key}</kbd> ${escHtml(AIR_CATS[c].label)}</button>`).join('')}
+      <div style="font-size:12.5px;font-weight:800;color:var(--navy);margin-top:10px">Est-ce un animateur qui parle ?</div>
+      <div class="air-lbtns">${AIR_CAT_IDS.map(c => `<button onclick="airLearnAnswer('${c}')" style="--c:${c === 'anim' ? AIR_CATS.anim.color : '#64748B'}" class="${c === x.c.cat ? 'sug' : ''}"><kbd>${AIR_CATS[c].key}</kbd> ${c === 'anim' ? 'Oui, animateur' : 'Non (musique, pub, promo, jingle, flash…)'}</button>`).join('')}
         <button onclick="airLearnSkip()" class="skip"><kbd>→</kbd> Passer</button></div>
     </div>`;
   } else {
     card = `<div class="air-lq" style="text-align:center;color:var(--muted);font-size:12.5px">Plus aucun passage incertain sur cette écoute. Vous pouvez corriger n'importe quel passage directement dans la transcription.</div>`;
   }
   const labels = airSlotLabels(open.station);
-  const types = Object.assign({}, typeof DAILY_SLOT_TYPES !== 'undefined' ? DAILY_SLOT_TYPES : {});
+  const types = { anim: 'Animateur', ign: 'Pas un animateur', autre: 'Non reconnu' };
   const slt = airSt(open.station).slotTypes;
-  const nAutre = labels.filter(l => (slt[l.k] || l.type) === 'autre').length;
-  const slotEditor = labels.length ? `<details style="margin-top:10px" ${airUI.slotOpen ? 'open' : ''} ontoggle="airUI.slotOpen=this.open; if(!this.open && airUI.slotDirty) airSlotApplyNow()"><summary style="font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">Types des éléments du conducteur ${escHtml(STATION_LABELS[open.station] || '')} (${labels.length} libellés${nAutre ? ' · ' + nAutre + ' non reconnu' + (nAutre > 1 ? 's' : '') : ''})</summary>
-      <div style="font-size:11px;color:var(--muted);margin:6px 0">Type deviné d'après le libellé ; corrigez-le si besoin (pris en compte pour toutes les écoutes). La liste reste ouverte : le classement est mis à jour quand vous la refermez.</div>
+  const t2 = t => t === 'anim' ? 'anim' : t === 'autre' || !t ? 'autre' : 'ign';
+  labels.forEach(l => l.type = t2(l.type));
+  const nAutre = labels.filter(l => t2(slt[l.k] || l.type) === 'autre').length;
+  const slotEditor = labels.length ? `<details style="margin-top:10px" ${airUI.slotOpen ? 'open' : ''} ontoggle="airUI.slotOpen=this.open; if(!this.open && airUI.slotDirty) airSlotApplyNow()"><summary style="font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">Éléments du conducteur ${escHtml(STATION_LABELS[open.station] || '')} (${labels.length} libellés${nAutre ? ' · ' + nAutre + ' non reconnu' + (nAutre > 1 ? 's' : '') : ''})</summary>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0">Indiquez quels éléments du conducteur sont des interventions d'animateur (deviné d'après le libellé, pris en compte pour toutes les écoutes). La liste reste ouverte : le classement est mis à jour quand vous la refermez.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
-        <select onchange="airUI.slotFilter=this.value;airSlotFilter()" style="font-size:11px;padding:3px 6px;border-radius:7px"><option value="">Tous les types</option>${Object.entries(types).map(([k, v]) => `<option value="${k}" ${airUI.slotFilter === k ? 'selected' : ''}>${escHtml(k === 'autre' ? 'Non reconnus (Autre)' : v)}</option>`).join('')}</select>
+        <select onchange="airUI.slotFilter=this.value;airSlotFilter()" style="font-size:11px;padding:3px 6px;border-radius:7px"><option value="">Tous</option>${Object.entries(types).map(([k, v]) => `<option value="${k}" ${airUI.slotFilter === k ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select>
         <input value="${escHtml(airUI.slotQ || '')}" oninput="airUI.slotQ=this.value;airSlotFilter()" placeholder="Chercher un libellé…" style="flex:1;min-width:140px;font-size:11px;padding:4px 7px;border-radius:7px;border:1.5px solid var(--border)">
         <span id="airSlotCount" style="font-size:10.5px;color:var(--muted)"></span>
         <button id="airSlotApply" class="btn-ghost" onclick="airSlotApplyNow()" style="font-size:11px;padding:3px 9px;${airUI.slotDirty ? '' : 'display:none'}">Appliquer maintenant</button>
       </div>
-      <div id="airSlotList" style="max-height:320px;overflow:auto" onscroll="airUI.slotScroll=this.scrollTop">${labels.map(l => { const cur = slt[l.k] || l.type; return `<div data-slot="${escHtml(l.k)}" data-type="${cur}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 4px;border-top:1px solid var(--border);font-size:11.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span>${slt[l.k] ? ' <span style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>' : ''}</span>
+      <div id="airSlotList" style="max-height:320px;overflow:auto" onscroll="airUI.slotScroll=this.scrollTop">${labels.map(l => { const cur = t2(slt[l.k] || l.type); return `<div data-slot="${escHtml(l.k)}" data-type="${cur}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 4px;border-top:1px solid var(--border);font-size:11.5px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.label)} <span style="color:var(--muted)">· ${l.n}×</span>${slt[l.k] ? ' <span style="color:var(--cyan);font-size:10px" title="Type choisi par vous">✓</span>' : ''}</span>
         <select onchange="airSetSlotType('${open.station}','${jsAttrEscape(l.k)}',this.value,this)" style="font-size:11px;padding:2px 4px">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}</select></div>`; }).join('')}</div></details>` : '';
   return `<div class="air-card" id="airLearnCard" style="border-color:var(--cyan-mid)">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
       <div><div class="air-h" style="margin-bottom:2px">🎓 Apprentissage ${escHtml(stLab)} — ${queue.length ? queue.length + (queue.length >= 40 ? '+' : '') + ' passage(s) à vérifier' : 'écoute vérifiée'}</div>
-        <div style="font-size:11px;color:var(--muted)">Touches <kbd>1</kbd>–<kbd>6</kbd> pour choisir · <kbd>Entrée</kbd> valide la proposition · <kbd>→</kbd> passe · <kbd>P</kbd> réécoute. Un passage identique ailleurs reprend votre choix.</div></div>
+        <div style="font-size:11px;color:var(--muted)"><kbd>1</kbd> animateur · <kbd>2</kbd> pas un animateur · <kbd>Entrée</kbd> valide la proposition · <kbd>→</kbd> passe · <kbd>P</kbd> réécoute. Un passage identique ailleurs reprend votre choix.</div></div>
       <div style="text-align:right;font-size:11.5px;color:var(--text2)">${nLab} étiquette(s) ${escHtml(stLab)}${acc ? `<br>précision estimée <b style="color:var(--navy)">${Math.round(acc.acc * 100)} %</b> <span style="color:var(--muted)">(règles seules ${Math.round(acc.accRules * 100)} %)</span>` : '<br><span style="color:var(--muted)">précision estimée à partir de 5 étiquettes</span>'}
-        <br><label style="cursor:pointer;font-size:11px"><input type="checkbox" ${airUI.autoPlay ? 'checked' : ''} onchange="airUI.autoPlay=this.checked"> lecture auto du passage</label>
-        ${nLab ? `<br><button class="btn-ghost" onclick="airRevOpen('pub','${open.station}')" style="font-size:11px;padding:3px 9px;margin-top:4px">Revoir mes étiquettes…</button>` : ''}</div>
+        <br><label style="cursor:pointer;font-size:11px"><input type="checkbox" ${airUI.autoPlay ? 'checked' : ''} onchange="airUI.autoPlay=this.checked"> lecture auto du passage</label></div>
     </div>
-    <div style="font-size:11.5px;color:var(--text2);margin:8px 0">${condLine}${needRefresh ? ` <button class="btn-ghost" onclick="airRefreshSlots('${open.station}',['${open.date}'])" style="font-size:11px;padding:2px 8px">↻ Récupérer les écrans pub / interventions de ce conducteur</button>` : ''}</div>
+    <div style="font-size:11.5px;color:var(--text2);margin:8px 0">${condLine}${needRefresh ? ` <button class="btn-ghost" onclick="airRefreshSlots('${open.station}',['${open.date}'])" style="font-size:11px;padding:2px 8px">↻ Récupérer les interventions de ce conducteur</button>` : ''}</div>
     ${card}
     ${slotEditor}
-    ${renderAirProgress(open.station)}
   </div>`;
-}
-/** v30.311 — Progrès de l'apprentissage, empreintes connues, détecteur musique / parole. */
-function renderAirProgress(st){
-  st = airStKey(st);
-  const its = airStore.items.filter(it => airStKey(it.station) === st).sort((a, b) => ((a.date || '') + (a.start || '') + a.createdAt).localeCompare((b.date || '') + (b.start || '') + b.createdAt));
-  const rows = its.map(it => {
-    const cls = airClassify(it), n = cls.length || 1;
-    const sure = cls.filter(c => c.src === 'empreinte' || c.src === 'propagé' || (c.src === 'auto' && c.p >= 0.8)).length;
-    const man = cls.filter(c => c.src === 'manuel').length;
-    const a = (airLearn.acc || {})[it.id];
-    return { it, sure: sure / n, man, n: cls.length, acc: a && a[1] >= 5 ? a[0] / a[1] : null, na: a ? a[1] : 0 };
-  }).slice(-10);
-  const lib = airFpLibSt(st), le = Object.values(lib);
-  const byC = {}; le.forEach(e => byC[e.c] = (byC[e.c] || 0) + 1);
-  const M = airSndModel(st);
-  const pct = x => x == null ? '—' : Math.round(x * 100) + ' %';
-  return `<details style="margin-top:10px" ${airUI.progOpen ? 'open' : ''} ontoggle="airUI.progOpen=this.open"><summary style="font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">📈 Progrès de l'apprentissage ${escHtml(STATION_LABELS[st] || st)} · ${le.length} empreinte(s) connue(s)</summary>
-    <div style="font-size:11px;color:var(--muted);margin:6px 0">« Classés sans vous » : passages reconnus à l'empreinte, repris d'un passage identique ou proposés avec au moins 80 % de confiance. « Propositions justes » : quand vous avez vérifié un passage, la proposition était-elle la bonne ? (à partir de 5 vérifications)</div>
-    ${rows.length ? `<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr style="color:var(--muted);text-align:left"><th style="padding:3px 4px">Écoute</th><th>Passages</th><th>Classés sans vous</th><th>Étiquetés par vous</th><th>Propositions justes</th></tr>
-      ${rows.map(r => `<tr style="border-top:1px solid var(--border)"><td style="padding:3px 4px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.it.name)}${r.it.snd ? ' <span title="Son analysé">🔊</span>' : ''}</td><td>${r.n}</td><td><b style="color:var(--navy)">${pct(r.sure)}</b></td><td>${r.man}</td><td>${pct(r.acc)}${r.na && r.acc == null ? ' <span style="color:var(--muted)">(' + r.na + ')</span>' : ''}</td></tr>`).join('')}</table>` : ''}
-    <div style="font-size:11.5px;color:var(--text2);margin-top:8px">🔁 <b>Empreintes audio :</b> ${le.length ? AIR_CAT_IDS.filter(c => byC[c]).map(c => byC[c] + ' ' + AIR_CATS[c].short.toLowerCase()).join(' · ') + ' — chaque passage étiqueté dans une écoute dont le son est analysé est reconnu automatiquement partout où il repasse.' : 'aucune pour l\'instant. Elles se créent quand vous étiquetez des passages d\'une écoute dont le son a été analysé (pubs, promos, habillages, chansons).'}</div>
-    <div style="font-size:11.5px;color:var(--text2);margin-top:4px">🎚️ <b>Détecteur musique / parole :</b> ${M ? 'appris sur vos étiquettes (' + airFmtDur(M.n1) + ' de chansons, ' + airFmtDur(M.n0) + ' de parole) · ' + Math.round(M.acc * 100) + ' % de secondes bien classées' : 'réglage par défaut — il s\'adapte à la radio dès 1 min de chansons et 1 min de parole étiquetées dans des écoutes dont le son est analysé.'}</div>
-  </details>`;
-}
-
-/** Transcription : lignes des passages + plages de musique non transcrites, dans l'ordre. */
-function airMergeMusRows(it, segHtml, cls){
-  if(!it.mus || !it.mus.length || (airUI.tcat && airUI.tcat !== 'song')) return segHtml.join('');
-  const cond = airClsCache[it.id] && airClsCache[it.id].cond, t0 = airStartSec(it);
-  const rows = it.segments.map((g, i) => ({ s: g.s, h: segHtml[i] }));
-  it.mus.forEach(([a, b], k) => {
-    let ti = '';
-    if(cond && t0 != null){ let best = 0; cond.els.forEach(e => { if(e.cat !== 'song') return; const ov = Math.min(b, e.end - t0) - Math.max(a, e.sec - t0); if(ov > best){ best = ov; ti = e.label; } }); }
-    const busy = airUI.musBusy === it.id + '|' + k;
-    rows.push({ s: a, h: `<div class="air-seg" style="border-left:3px solid ${AIR_CATS.song.color};background:color-mix(in srgb, ${AIR_CATS.song.color} 6%, white)" onclick="airPlay('${it.id}',${a})"><span class="air-t">${airClock(it, a)}</span>
-      <span style="color:var(--text2)">♪ <i>Musique non transcrite</i> · ${airFmtDur(b - a)}${ti ? ' · <b>' + escHtml(titleCaseDisplay(ti)) + '</b> <span style="color:var(--muted)">(conducteur)</span>' : ''}</span>
-      <span>${busy ? '<span style="font-size:11px;color:var(--muted)">Transcription…</span>' : airAudio[it.id] && !airUI.busy ? `<button class="btn-ghost" onclick="event.stopPropagation();airTranscribeMus('${it.id}',${k})" style="font-size:10.5px;padding:2px 8px" title="Transcrire quand même ce passage (s'il contient de la parole)">📝 Transcrire</button>` : ''}</span></div>` });
-  });
-  rows.sort((x, y) => x.s - y.s);
-  return rows.map(r => r.h).join('');
 }
 function airSlotRestore(){
   const box = document.getElementById('airSlotList'); if(!box) return;
@@ -57193,12 +56587,14 @@ function airAttach(id, input){
 }
 function airExport(id, fmt){
   const it = airStore.items.find(x => x.id === id); if(!it) return;
+  // v30.312 — export limité à la parole des animateurs
+  const cls = airClassify(it), segs = it.segments.filter((g, i) => cls[i].cat === 'anim');
   let txt;
   if(fmt === 'srt'){
     const ts = s => { const ms = Math.round(s * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), sec = Math.floor(ms % 60000 / 1000); return [h, m, sec].map(x => String(x).padStart(2,'0')).join(':') + ',' + String(ms % 1000).padStart(3,'0'); };
-    txt = it.segments.map((g, i) => (i + 1) + '\n' + ts(g.s) + ' --> ' + ts(g.e) + '\n' + g.t + '\n').join('\n');
+    txt = segs.map((g, i) => (i + 1) + '\n' + ts(g.s) + ' --> ' + ts(g.e) + '\n' + g.t + '\n').join('\n');
   } else {
-    txt = it.name + ' — ' + (STATION_LABELS[it.station] || it.station) + (it.date ? ' — ' + it.date : '') + (it.start ? ' à ' + it.start : '') + '\n\n' + it.segments.map(g => '[' + airClock(it, g.s) + '] ' + g.t).join('\n');
+    txt = it.name + ' — ' + (STATION_LABELS[it.station] || it.station) + (it.date ? ' — ' + it.date : '') + (it.start ? ' à ' + it.start : '') + ' — interventions des animateurs\n\n' + segs.map(g => '[' + airClock(it, g.s) + '] ' + g.t).join('\n');
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([txt], { type:'text/plain;charset=utf-8' }));
@@ -57261,8 +56657,6 @@ async function renderAirPage(){
   try{ if(typeof dailyProgLoad === 'function') await dailyProgLoad(); }catch(e){}
   try{ if(airRefreshTexts()) airSaveLocal(); }catch(e){ console.warn('Écoutes antenne — corrections', e); }
   airEnsureProgDay(items.find(x => x.id === airUI.open));
-  await airFpLibLoad();
-  if(airUI.open && !(airUI.open in airFpStreams)){ await airFpStream(airUI.open); const o = items.find(x => x.id === airUI.open); if(o && airFpStreams[o.id] && (!o.fpm || o.fpm.v !== airFpLibVer) && airFpMatchItem(o)){ airLearnVer++; airSaveLocal(); } }
   let results = q ? airSearch(q).map(r => Object.assign(r, { cat: airClassify(r.it)[r.i].cat })) : [];
   const resCounts = {}; results.forEach(r => resCounts[r.cat] = (resCounts[r.cat] || 0) + 1);
   if(airUI.qcat) results = results.filter(r => r.cat === airUI.qcat);
@@ -57286,12 +56680,11 @@ async function renderAirPage(){
     const s = airStats(open), mentions = airMentions(open), planned = airPlannedCheck(open, mentions), top = airTopWords(open, 30);
     const D = Math.max(1, open.duration);
     const cls = airClassify(open);
-    const timeline = `<div class="air-tl" title="Couleur = type de passage · gris : sans parole · repères fuchsia : titres ou artistes cités">
+    const timeline = `<div class="air-tl" title="Bleu foncé : animateur · gris clair : autre parole transcrite (ignorée) · fond : musique ou silence · repères fuchsia : titres ou artistes cités">
       ${open.segments.map((g, i) => `<span class="air-sp" style="background:${AIR_CATS[cls[i].cat].color};left:${(g.s / D * 100).toFixed(2)}%;width:${Math.max(0.15, (Math.min(g.e, g.s + 30) - g.s) / D * 100).toFixed(2)}%" title="${escHtml(airClock(open, g.s) + ' · ' + AIR_CATS[cls[i].cat].label)}" onclick="airPlay('${open.id}',${g.s})"></span>`).join('')}
-      ${(open.mus || []).map(r => `<span class="air-sp" style="background:${AIR_CATS.song.color};opacity:.55;left:${(r[0] / D * 100).toFixed(2)}%;width:${Math.max(0.15, (r[1] - r[0]) / D * 100).toFixed(2)}%" title="${escHtml(airClock(open, r[0]) + ' · musique non transcrite')}" onclick="airPlay('${open.id}',${r[0]})"></span>`).join('')}
       ${mentions.map(m => `<span class="air-mk" style="left:${(m.s / D * 100).toFixed(2)}%" title="${escHtml(airClock(open, m.s) + ' · ' + m.name)}" onclick="airPlay('${open.id}',${m.s})"></span>`).join('')}
     </div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px"><span>${airClock(open, 0)}</span><span>${airClock(open, D / 2)}</span><span>${airClock(open, D)}</span></div>
-    <div class="air-legend">${AIR_CAT_IDS.map(c => `<span><i style="background:${AIR_CATS[c].color}"></i>${escHtml(AIR_CATS[c].label)} <b>${airFmtDur(s.byCat[c])}</b></span>`).join('')}</div>`;
+    <div class="air-legend"><span><i style="background:${AIR_CATS.anim.color}"></i>Animateur <b>${airFmtDur(s.byCat.anim)}</b></span><span><i style="background:${AIR_CATS.autre.color}"></i>Autre parole, ignorée <b>${airFmtDur(s.byCat.autre)}</b></span><span><i style="background:#EEF2F7;border:1px solid var(--border)"></i>Musique / sans parole</span></div>`;
     const tile = (v, l) => `<div class="air-tile"><b>${v}</b><span>${l}</span></div>`;
     main = `<div class="air-card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
@@ -57300,22 +56693,20 @@ async function renderAirPage(){
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="${airUI.learn ? 'btn-primary' : 'btn-ghost'}" onclick="airLearnToggle()" style="font-size:11px;padding:5px 10px">🎓 ${airUI.learn ? 'Fermer l\'apprentissage' : 'Apprentissage'}</button>
           <label class="btn-ghost" style="font-size:11px;padding:5px 10px;cursor:pointer">🔗 Rattacher l'audio / la vidéo<input type="file" accept="audio/*,video/*,.mp3,.mpeg,.m4a,.wav,.mp4,.m4v,.mov,.webm" style="display:none" onchange="airAttach('${open.id}',this)"></label>
-          ${airUI.snd && airUI.snd.id === open.id ? `<span class="btn-ghost" style="font-size:11px;padding:5px 10px">🔊 Analyse du son… <b id="airSndPct">${Math.round(airUI.snd.pct * 100)} %</b></span>`
-            : airAudio[open.id] && !airUI.snd && (!open.snd || airFpStreams[open.id] === null) ? `<button class="btn-primary" onclick="airSndAnalyzeItem('${open.id}')" style="font-size:11px;padding:5px 10px" title="Détection musique / parole et empreinte audio (2 à 3 secondes par minute d'audio)">🔊 Analyser le son</button>` : ''}
           <button class="btn-ghost" onclick="airExport('${open.id}','txt')" style="font-size:11px;padding:5px 10px">⬇ Texte</button>
           <button class="btn-ghost" onclick="airExport('${open.id}','srt')" style="font-size:11px;padding:5px 10px">⬇ SRT</button>
           <button class="btn-ghost" onclick="airDelete('${open.id}')" style="font-size:11px;padding:5px 10px">🗑</button>
         </div>
       </div>
-      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(s.blocks, 'interventions animateur')}${tile(airFmtDur(s.byCat.pub) + (s.pubBreaks ? ' <small>' + s.pubBreaks + ' écran' + (s.pubBreaks > 1 ? 's' : '') + '</small>' : ''), 'publicité')}${tile(airFmtDur(s.byCat.promo) + (s.promoN ? ' <small>' + s.promoN + '</small>' : ''), 'promo antenne')}${tile(Math.round(s.wpm), 'mots / min (animateur)')}${tile(mentions.length, 'titres / artistes cités')}</div>
+      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(s.blocks, 'interventions')}${tile(Math.round(s.wpm), 'mots / min')}${tile(mentions.length, 'titres / artistes cités')}</div>
       ${timeline}
-      <div style="font-size:10.5px;color:var(--muted);margin-top:6px">Classement des ${open.segments.length} passages : ${s.src.manuel} étiqueté(s) par vous · ${s.src.empreinte} reconnu(s) à l'empreinte audio · ${s.src['propagé']} repris de passages identiques · ${s.src.auto} automatique(s)${s.src.auto ? ' (confiance moyenne ' + Math.round(s.conf * 100) + ' %)' : ''}</div>
-      <div style="font-size:10.5px;color:var(--muted);margin-top:2px">${open.snd ? '🔊 Son analysé (musique / parole' + (airFpStreams[open.id] ? ', empreinte' : airFpStreams[open.id] === null ? ' ; empreinte absente sur ce poste — rattachez l\'audio et analysez le son pour la reconnaissance des passages répétés' : '') + ')' + (open.mus && open.mus.length ? ' · ' + open.mus.length + ' plage(s) de musique non transcrite(s), ' + airFmtDur(open.mus.reduce((x, r) => x + r[1] - r[0], 0)) : '')
-        : '<span style="color:#B45309">🔇 Son non analysé : rattachez l\'audio puis « Analyser le son » — détection musique / parole et reconnaissance des passages déjà étiquetés.</span>'}</div>
+      ${open.mus && open.mus.length ? `<div style="font-size:11.5px;color:#B45309;margin-top:8px;padding:7px 10px;background:#FFF7ED;border-radius:8px">⚠ ${open.mus.length} plage(s) de musique (${airFmtDur(open.mus.reduce((x, r) => x + r[1] - r[0], 0))}) n'ont pas été transcrites à l'import (v30.311) : une intervention sur une intro a pu y être perdue.
+        ${airUI.skipBusy === open.id ? ' <b>Transcription en cours…</b>' : airAudio[open.id] ? ` <button class="btn-primary" onclick="airTranscribeSkipped('${open.id}')" style="font-size:11px;padding:3px 9px">Les transcrire</button>` : ' Rattachez l\'audio pour les transcrire.'}</div>` : ''}
+      <div style="font-size:11px;color:var(--text2);margin-top:6px"><b>${s.nAnim}</b> passage(s) d'animateur sur ${open.segments.length} transcrits${s.unsure ? ' · <b style="color:#B45309">' + s.unsure + ' incertain(s)</b> — <a href="#" onclick="event.preventDefault();if(!airUI.learn)airLearnToggle()">les vérifier</a>' : ' · classement sûr'}</div>
     </div>
     ${airUI.learn ? renderAirLearn(open) : ''}
     <div class="air-grid">
-      <div class="air-card"><div class="air-h">🎵 Titres et artistes cités <span style="font-weight:600;color:var(--muted);font-size:10.5px">· hors paroles de chansons, pubs et promos</span></div>
+      <div class="air-card"><div class="air-h">🎵 Titres et artistes cités <span style="font-weight:600;color:var(--muted);font-size:10.5px">· par les animateurs</span></div>
         ${mentions.length ? mentions.map(m => `<div class="air-seg" onclick="airPlay('${open.id}',${m.s})"><span class="air-t">${airClock(open, m.s)}</span>
           <span style="min-width:0"><b style="color:var(--navy)">${escHtml(titleCaseDisplay(m.name))}</b>${m.kind === 'title' && m.artist ? ' <span style="color:var(--muted)">· ' + escHtml(titleCaseDisplay(m.artist)) + '</span>' : ''} <span class="air-k">${m.kind === 'title' ? 'titre' : 'artiste'}</span><div style="font-size:11px;color:var(--text2)">${airHighlight(m.seg.t, m.name)}</div></span></div>`).join('')
           : '<div style="font-size:12px;color:var(--muted)">Aucun titre ni artiste du référentiel FPA (Playlist, programmation, attributs) reconnu dans la transcription.</div>'}
@@ -57325,17 +56716,15 @@ async function renderAirPage(){
           : planned.length ? `<div style="font-size:11.5px;color:var(--text2);margin-bottom:6px"><b>${planned.filter(p => p.said).length} / ${planned.length}</b> titres programmés annoncés ou désannoncés à l'antenne</div>` + planned.map(p => `<div class="air-seg" ${p.at != null ? `onclick="airPlay('${open.id}',${p.at})"` : ''}><span class="air-t">${escHtml(p.time || '')}</span><span style="min-width:0"><b>${escHtml(titleCaseDisplay(p.title))}</b> <span style="color:var(--muted)">· ${escHtml(titleCaseDisplay(p.artist))}</span></span><span style="font-size:11px;font-weight:800;color:${p.said ? '#16a34a' : 'var(--muted)'};white-space:nowrap">${p.said ? '✓ cité' + (p.at != null ? ' ' + airClock(open, p.at).slice(0,5) : '') : 'non cité'}</span></div>`).join('')
           : '<div style="font-size:12px;color:var(--muted)">Aucun titre programmé dans cette plage horaire.</div>'}
       </div>
-      <div class="air-card"><div class="air-h">🔤 Mots les plus fréquents <span style="font-weight:600;color:var(--muted);font-size:10.5px">· parole animateur</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px">${top.map(([w, n]) => `<button class="btn-ghost" onclick="airUI.q='${jsAttrEscape(w)}';renderAirPage()" style="font-size:${Math.min(15, 10.5 + n / (top[0] ? top[0][1] : 1) * 4.5).toFixed(1)}px;padding:3px 8px">${escHtml(w)} <span style="color:var(--muted);font-size:10px">${n}</span></button>`).join('') || '<span style="font-size:12px;color:var(--muted)">—</span>'}</div>
-      </div>
+
     </div>
     ${renderAirMkt(open.station, open)}
     ${renderAirFixes(open.station)}
-    <div class="air-card"><div class="air-h">📝 Transcription <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? ' · barre d\'espace : lecture / pause' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige le type du passage</span></div>
-      <div class="air-filt">${['', ...AIR_CAT_IDS].map(c => `<button class="${airUI.tcat === c ? 'on' : ''}" ${c ? `style="--c:${AIR_CATS[c].color}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${c ? escHtml(AIR_CATS[c].label) + ' <span>' + cls.filter(x => x.cat === c).length + '</span>' : 'Tout <span>' + cls.length + '</span>'}</button>`).join('')}</div>
-      <div id="airTransList-${open.id}" data-keep-scroll style="max-height:520px;overflow:auto">${airMergeMusRows(open, open.segments.map((g, i) => (airUI.tcat && cls[i].cat !== airUI.tcat) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.6 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
+    <div class="air-card"><div class="air-h">📝 Interventions des animateurs <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? ' · barre d\'espace : lecture / pause' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige si un passage est mal classé</span></div>
+      <div class="air-filt">${[['anim', 'Animateurs', cls.filter(x => x.cat === 'anim').length], ['autre', 'Ignorés', cls.filter(x => x.cat === 'autre').length], ['*', 'Tout', cls.length]].map(([c, l, n]) => `<button class="${(airUI.tcat || 'anim') === c ? 'on' : ''}" ${c !== '*' ? `style="--c:${c === 'anim' ? AIR_CATS.anim.color : '#64748B'}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${l} <span>${n}</span></button>`).join('')}</div>
+      <div id="airTransList-${open.id}" data-keep-scroll style="max-height:520px;overflow:auto">${open.segments.map((g, i) => ((airUI.tcat || 'anim') !== '*' && cls[i].cat !== (airUI.tcat || 'anim')) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.7 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}${cls[i].cat === 'autre' ? ';color:var(--muted)' : ''}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
         ? `<span onclick="event.stopPropagation()" style="display:flex;gap:5px"><input id="airEditInput" value="${escHtml(g.t)}" onkeydown="if(event.key==='Enter') airEditSave('${open.id}',${g.s},this.value); else if(event.key==='Escape') airEditCancel()" style="flex:1;min-width:0;font-size:12.5px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cyan)"><button class="btn-primary" onclick="airEditSave('${open.id}',${g.s},document.getElementById('airEditInput').value)" style="font-size:11px;padding:3px 9px">OK</button></span>`
-        : `<span ${g.o !== undefined && g.o !== g.t ? `title="${escHtml('Transcription d\'origine : ' + g.o)}"` : ''}>${escHtml(g.t)}${g.man ? ' <span style="color:var(--cyan);font-size:10px;font-weight:800">✎ corrigé</span>' : g.fx ? ' <span style="color:var(--muted);font-size:10px" title="' + escHtml(g.fx.map(f => f[0] + ' → ' + f[1]).join(' · ')) + '">✓ noms</span>' : ''}</span>`}<span style="display:flex;gap:3px;align-items:center">${airSegSelect(open, i, cls[i])}<button class="air-ed" onclick="event.stopPropagation();airEditSeg('${open.id}',${g.s})" title="Corriger le texte de ce passage">✎</button></span></div>`), cls) || '<div style="font-size:12px;color:var(--muted)">Aucune parole détectée.</div>'}</div>
+        : `<span ${g.o !== undefined && g.o !== g.t ? `title="${escHtml('Transcription d\'origine : ' + g.o)}"` : ''}>${escHtml(g.t)}${g.man ? ' <span style="color:var(--cyan);font-size:10px;font-weight:800">✎ corrigé</span>' : g.fx ? ' <span style="color:var(--muted);font-size:10px" title="' + escHtml(g.fx.map(f => f[0] + ' → ' + f[1]).join(' · ')) + '">✓ noms</span>' : ''}</span>`}<span style="display:flex;gap:3px;align-items:center">${airSegSelect(open, i, cls[i])}<button class="air-ed" onclick="event.stopPropagation();airEditSeg('${open.id}',${g.s})" title="Corriger le texte de ce passage">✎</button></span></div>`).join('') || '<div style="font-size:12px;color:var(--muted)">' + (open.segments.length ? 'Aucun passage dans ce filtre.' : 'Aucune parole détectée.') + '</div>'}</div>
     </div>`;
   } else {
     airUI.cur = null;
@@ -57426,8 +56815,6 @@ async function renderAirPage(){
         ${Object.entries(AIR_MODELS).map(([k, m]) => `<label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="airModel" ${airUI.model === k ? 'checked' : ''} onchange="airUI.model='${k}'"> ${escHtml(m.label)}</label>`).join('')}
         <span style="color:var(--muted)">· comptez environ la durée de l'audio en mode Rapide, 2 à 3 fois plus en mode Précis</span>
       </div>
-      <div style="margin-top:6px;font-size:11.5px;color:var(--text2)"><label style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${airSkipMusOn() ? 'checked' : ''} onchange="airSetSkipMus(this.checked)"> <b>Ne pas transcrire les chansons</b></label>
-        <span style="color:var(--muted)">· plages de musique détectées par le son et confirmées par le conducteur (marges de 20 s pour les lancements) : transcription plus rapide, passages à vérifier moins nombreux. Une plage peut toujours être transcrite après coup.</span></div>
       ${renderAirModels()}
       <div id="airQueue"></div>
     </div>
