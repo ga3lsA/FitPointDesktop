@@ -2365,7 +2365,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       <div style="display:flex;align-items:flex-start;gap:14px">
         <div style="width:4px;height:40px;background:linear-gradient(180deg,var(--navy) 0%,rgba(11,29,58,.2) 100%);border-radius:4px;flex-shrink:0"></div>
         <div>
-          <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Suivi réglementaire · données Yacast</div>
+          <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Suivi réglementaire</div>
           <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1">Quotas Francophones</h2>
         </div>
       </div>
@@ -2424,7 +2424,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       <div style="display:flex;align-items:flex-start;gap:14px">
         <div style="width:4px;height:40px;background:linear-gradient(180deg,var(--navy) 0%,rgba(11,29,58,.2) 100%);border-radius:4px;flex-shrink:0"></div>
         <div>
-          <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Programmation exhaustive · Yacast/Muzicast</div>
+          <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Programmation exhaustive</div>
           <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;display:flex;align-items:center;gap:10px">Analyse — <span id="analyseStationLabel">Europe 2</span><span class="station-logo-slot"></span></h2>
         </div>
       </div>
@@ -3384,6 +3384,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
             <span id="tevLifecycleBadge"></span>
           </div>
           <div id="tevExportDate" style="display:none;font-size:11px;color:var(--muted);margin-top:4px"></div>
+          <div id="tevMembership" data-html2canvas-ignore="true" style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap"></div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative">
@@ -3901,7 +3902,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 
       <!-- Import du fichier Live -->
       <div style="padding:16px 18px;background:var(--white);border:1.5px solid var(--border);border-radius:12px;margin-bottom:18px">
-        <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px">Classement Live (Yacast/Muzicast)</div>
+        <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:4px">Classement Live</div>
         <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:12px">
           Importez le fichier Live en cours de semaine, dans le type qui vous intéresse (le type est détecté automatiquement).
         </div>
@@ -4778,8 +4779,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.314';
-const FPA_BUILD_ISO = '2026-12-06T11:17:29Z';
+const FPA_VERSION   = 'v30.318';
+const FPA_BUILD_ISO = '2026-12-07T08:06:22Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -14064,7 +14065,7 @@ function analyseMergeHistoryObjects(a, b){
       const cur = byLabel[e.weekLabel];
       if(!cur || new Date(e.savedAt || 0) >= new Date(cur.savedAt || 0)) byLabel[e.weekLabel] = e;
     }));
-    out[st] = Object.values(byLabel).sort((x, y) => x.weekLabel.localeCompare(y.weekLabel, undefined, {numeric:true}));
+    out[st] = Object.values(byLabel).sort(analyseWeekCmp);
   });
   return out;
 }
@@ -14705,7 +14706,7 @@ async function analyseLoadHistoryFromDrive(){
         const cur = byLabel[e.weekLabel];
         if(!cur || new Date(e.savedAt) > new Date(cur.savedAt)) byLabel[e.weekLabel] = e;
       });
-      merged[stKey] = Object.values(byLabel).sort((a,b) => a.weekLabel.localeCompare(b.weekLabel, undefined, {numeric:true}));
+      merged[stKey] = Object.values(byLabel).sort(analyseWeekCmp);
     });
     analyseSaveHistory(merged);
     analyseDriveLoaded = true;
@@ -21117,6 +21118,8 @@ function corrYacastWeekOf(iso){
 }
 
 function corrExtractWeekNumber(label){
+  const w = analyseParseWeekLabel(label);
+  if(w) return w.week;
   const m = String(label||'').match(/(\d{1,2})(?!.*\d)/);
   if(!m) return null;
   const n = parseInt(m[1], 10);
@@ -21172,7 +21175,7 @@ function corrBuildMatches(stKey){
       // d'où deux semaines d'audience appariées à la même programmation.
       const yac = corrYacastWeekOf(weekStart);
       if(yac){
-        const candidates = progHistory.filter(e => !e.weekStart && corrExtractWeekNumber(e.weekLabel) === yac.week);
+        const candidates = progHistory.filter(e => !e.weekStart && corrExtractWeekNumber(e.weekLabel) === yac.week && (analyseParseWeekLabel(e.weekLabel) || { year: ANALYSE_LEGACY_WEEK_YEAR }).year === yac.year);
         if(candidates.length === 1){
           progEntry = candidates[0]; matchType = 'auto';
         } else if(candidates.length > 1){
@@ -23143,13 +23146,14 @@ async function analyseBulkArchive(preview, silent){
 
   const history = analyseLoadHistory();
   if(!history[preview.stKey]) history[preview.stKey] = [];
+  preview.label = analyseUniqueWeekLabel(history[preview.stKey], preview.label, preview.weekStart);
   const entry = {
     weekLabel: preview.label, weekStart: preview.weekStart, weekEnd: preview.weekEnd,
     savedAt: new Date().toISOString(), fileName: preview.file.name, stats: preview.stats
   };
   const idx = history[preview.stKey].findIndex(e => e.weekLabel === preview.label);
   if(idx >= 0) history[preview.stKey][idx] = entry; else history[preview.stKey].push(entry);
-  history[preview.stKey].sort((a,b) => a.weekLabel.localeCompare(b.weekLabel, undefined, {numeric:true}));
+  history[preview.stKey].sort(analyseWeekCmp);
   analyseSaveHistory(history);
   analyseScheduleDriveSync(); // part même si l'import en masse est abandonné en cours de route
 
@@ -23190,7 +23194,7 @@ function analyseGuessWeekLabel(fileName){
   const d = new Date();
   const onejan = new Date(d.getFullYear(), 0, 1);
   const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
-  return 'S' + week;
+  return analyseWeekLabelFor(week, d.getFullYear());
 }
 
 /** Numéro de semaine ISO 8601 (lun→dim) d'une date donnée — utilisé pour
@@ -23212,7 +23216,49 @@ function analyseIsoWeekNumberOf(dateISO){
  *  absente/invalide. */
 function analyseGuessWeekLabelFromDate(dateISO, fileName){
   const wk = analyseIsoWeekNumberOf(dateISO);
-  return wk ? 'S' + wk : analyseGuessWeekLabel(fileName);
+  return wk ? analyseWeekLabelFor(wk, analyseIsoWeekYearOf(dateISO)) : analyseGuessWeekLabel(fileName);
+}
+/* v30.316 — Changement d'année. Les semaines archivées jusqu'ici s'appellent
+ * « S23 », sans année : elles restent telles quelles (= 2026). À partir de
+ * 2027 (et pour toute autre année), le libellé porte l'année — « S1 2027 » —
+ * pour ne jamais écraser la semaine de même numéro de 2026. Le classement des
+ * semaines se fait sur les dates, plus sur le libellé. */
+const ANALYSE_LEGACY_WEEK_YEAR = 2026;
+function analyseIsoWeekYearOf(dateISO){
+  const d = new Date(dateISO + 'T00:00:00');
+  if(isNaN(d)) return null;
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));   // jeudi de la semaine ISO
+  return d.getFullYear();
+}
+function analyseWeekLabelFor(wk, year){ return 'S' + wk + (year && year !== ANALYSE_LEGACY_WEEK_YEAR ? ' ' + year : ''); }
+/** {week, year} d'un libellé « S23 » (= 2026) ou « S1 2027 ». */
+function analyseParseWeekLabel(label){
+  const m = String(label || '').match(/S\s*(\d{1,2})(?:\D+(20\d{2}))?/i);
+  if(!m) return null;
+  return { week: parseInt(m[1], 10), year: m[2] ? parseInt(m[2], 10) : ANALYSE_LEGACY_WEEK_YEAR };
+}
+/** Clé de tri chronologique d'une semaine archivée (date de début, sinon déduite du libellé). */
+function analyseWeekSortKey(e){
+  if(e && e.weekStart) return e.weekStart;
+  const w = analyseParseWeekLabel(e && e.weekLabel);
+  return w ? analyseIsoWeekBoundsFor(w.year, w.week).weekStart : '9999';
+}
+function analyseWeekCmp(a, b){
+  const x = analyseWeekSortKey(a), y = analyseWeekSortKey(b);
+  return x < y ? -1 : x > y ? 1 : String(a.weekLabel).localeCompare(String(b.weekLabel), undefined, {numeric:true});
+}
+/** Protection : un libellé déjà pris par une semaine d'une AUTRE année
+ *  (ex. « S1 » saisi à la main en janvier 2027) reçoit l'année, au lieu
+ *  d'écraser la semaine de 2026. */
+function analyseUniqueWeekLabel(list, label, weekStart){
+  if(!weekStart || !label) return label;
+  const y = analyseIsoWeekYearOf(weekStart);
+  const prev = (list || []).find(e => e.weekLabel === label);
+  if(!prev) return label;
+  const py = prev.weekStart ? analyseIsoWeekYearOf(prev.weekStart) : (analyseParseWeekLabel(label) || {}).year;
+  if(!y || !py || py === y) return label;
+  const w = analyseParseWeekLabel(label);
+  return w ? analyseWeekLabelFor(w.week, y) || label : label + ' ' + y;
 }
 
 /** Bornes (lundi→dimanche) de la semaine ISO `week` de l'année `year`. */
@@ -23309,8 +23355,11 @@ function analyseDetectWeekInfo(period, fileName){
     }
     if(period.weekLabel){
       const wk = parseInt(period.weekLabel.replace(/\D/g,''), 10);
-      const bounds = analyseIsoWeekBoundsFor(new Date().getFullYear(), wk);
-      return { weekStart: bounds.weekStart, weekEnd: bounds.weekEnd, weekLabel: period.weekLabel, detected: true, source: 'n° de semaine imprimé dans le fichier (année supposée : à vérifier)' };
+      // année : celle qui place la semaine dans le passé le plus proche (en janvier, une S52 est celle de l'an dernier)
+      const today = new Date().toISOString().slice(0, 10), cy = new Date().getFullYear();
+      const yr = [cy, cy - 1].find(y => analyseIsoWeekBoundsFor(y, wk).weekStart <= today) || cy;
+      const bounds = analyseIsoWeekBoundsFor(yr, wk);
+      return { weekStart: bounds.weekStart, weekEnd: bounds.weekEnd, weekLabel: analyseWeekLabelFor(wk, yr), detected: true, source: 'n° de semaine imprimé dans le fichier (année ' + yr + ' supposée : à vérifier)' };
     }
   }
   const fnDates = analyseGuessWeekDates(fileName);
@@ -23652,7 +23701,7 @@ async function analyseSaveWeekToHistory(){
   const labelInput = document.getElementById('analyseWeekLabelInput');
   const startInput = document.getElementById('analyseWeekStartInput');
   const endInput = document.getElementById('analyseWeekEndInput');
-  const label = ((labelInput ? labelInput.value : '') || (analyseWeekMeta && analyseWeekMeta.weekLabel) || '').trim();
+  let label = ((labelInput ? labelInput.value : '') || (analyseWeekMeta && analyseWeekMeta.weekLabel) || '').trim();
   if(!label){ showToast('Renseignez un libellé de semaine avant de sauvegarder.', 'err'); return; }
   if(!analyseConfirmWithoutSearchHistory()) return;
   const weekStart = (startInput ? startInput.value : '') || (analyseWeekMeta && analyseWeekMeta.weekStart) || '';
@@ -23680,10 +23729,11 @@ async function analyseSaveWeekToHistory(){
   const history = analyseLoadHistory();
   if(!history[stKey]) history[stKey] = [];
   const stats = analyseComputeStats(analyseRows);
+  { const l2 = analyseUniqueWeekLabel(history[stKey], label, weekStart); if(l2 !== label){ label = l2; if(analyseWeekMeta) analyseWeekMeta.weekLabel = label; const inp = document.getElementById('analyseWeekLabelInput'); if(inp) inp.value = label; } }
   const entry = { weekLabel: label, weekStart, weekEnd, savedAt: new Date().toISOString(), fileName: analyseWeekMeta ? analyseWeekMeta.fileName : '', stats };
   const idx = history[stKey].findIndex(e => e.weekLabel === label);
   if(idx >= 0) history[stKey][idx] = entry; else history[stKey].push(entry);
-  history[stKey].sort((a,b) => a.weekLabel.localeCompare(b.weekLabel, undefined, {numeric:true}));
+  history[stKey].sort(analyseWeekCmp);
   analyseSaveHistory(history);
 
   // 2) Détail complet (tous les titres) — LOCAL UNIQUEMENT, volontairement.
@@ -25103,6 +25153,46 @@ async function openTitleEvolutionModal(btn){
   await openTevByInfo(info);
 }
 
+/* v30.317 — Boutons Playlist / Comité d'Écoute / Marketing antenne dans la fiche
+ * Song Metrics (station active) : un clic ajoute, un second retire. Masqués à l'export. */
+let tevMemCur = null;
+function tevRenderMembership(title, artist){
+  const el = document.getElementById('tevMembership');
+  if(!el) return;
+  if(title !== undefined) tevMemCur = { title: title || '', artist: artist || '' };
+  if(!tevMemCur || !tevMemCur.title){ el.innerHTML = ''; return; }
+  const t = tevMemCur.title, a = tevMemCur.artist, st = STATION_LABELS[ACTIVE_STATION] || '';
+  const items = [
+    ['playlist', '🎵', 'Playlist', '#0DA76B', isInPlaylist(t, a)],
+    ['comite', '⭐', 'Comité d\'Écoute', 'var(--navy)', isInComite(t, a)],
+    ['mkt', '📣', 'Marketing antenne', '#E6007E', typeof isInMarketing === 'function' && isInMarketing(t, a)]
+  ];
+  el.innerHTML = items.map(([k, ic, lab, col, on]) => `<button type="button" onclick="tevToggleMembership('${k}')" title="${on ? 'Retirer de' : 'Ajouter à'} : ${lab} ${escHtml(st)}"
+    style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:5px 11px;border-radius:20px;cursor:pointer;border:1.5px solid ${col};background:${on ? col : 'var(--white)'};color:${on ? '#fff' : col}">${on ? '✓' : '+'} ${ic} ${lab}</button>`).join('')
+    + `<span style="font-size:10.5px;color:var(--muted);align-self:center">${escHtml(st)}</span>`;
+}
+function tevToggleMembership(k){
+  if(!tevMemCur) return;
+  const t = tevMemCur.title, a = tevMemCur.artist;
+  const was = k === 'playlist' ? isInPlaylist(t, a) : k === 'comite' ? isInComite(t, a) : isInMarketing(t, a);
+  const lab = k === 'playlist' ? 'la Playlist' : k === 'comite' ? 'le Comité d\'Écoute' : 'le Marketing antenne';
+  if(was && k !== 'mkt'){
+    // présent sous une orthographe voisine : on ne retire pas (et surtout on n'ajoute pas un doublon)
+    const key = comiteKey(t, a);
+    const exact = k === 'playlist' ? playlistTitles.some(x => x.key === key && x.station === ACTIVE_STATION) : comiteTitles.some(x => x.key === key && comiteEntryStation(x) === ACTIVE_STATION);
+    if(!exact){ showToast('« ' + titleCaseDisplay(t) + ' » est dans ' + lab + ' sous une orthographe voisine — retirez-le depuis ' + lab, 'err'); return; }
+  }
+  try{
+    if(k === 'playlist') togglePlaylistTitle(t, a);
+    else if(k === 'comite') toggleComiteTitle(t, a);
+    else toggleMarketingTitle(t, a);
+  }catch(e){ showToast('Action impossible : ' + (e.message || e), 'err'); return; }
+  const now = k === 'playlist' ? isInPlaylist(t, a) : k === 'comite' ? isInComite(t, a) : isInMarketing(t, a);
+  if(was === now) showToast('« ' + titleCaseDisplay(t) + ' » est déjà présent sous une autre orthographe — retirez-le depuis ' + lab, 'err');
+  try{ refreshAllMembershipButtons(); }catch(e){}
+  tevRenderMembership();
+}
+
 /** Navigue vers le titre précédent/suivant de tevNavList (wraparound) sans
  *  fermer la fiche — appelé par les boutons ‹ › du header. */
 function tevNavStep(delta){
@@ -25187,6 +25277,7 @@ async function openTevByInfo(info){
   const modal = document.getElementById('modalTitleEvolution');
   document.getElementById('tevTitle').textContent  = titleCaseDisplay(title) || '';
   document.getElementById('tevArtist').textContent = titleCaseDisplay(artist) || '';
+  tevRenderMembership(title, artist);
   tevUpdateEditButtonsVisibility(title, artist);
   const tevCatBadgeEl = document.getElementById('tevCategoryBadge');
   if(tevCatBadgeEl) tevCatBadgeEl.innerHTML = playlistCategoryBadgeHtml(title, artist);
@@ -45214,18 +45305,39 @@ function updateYacastAnchorFromPeriod(period, bucketDate){
   const parsed = parseYacastPeriod(period);
   if(!parsed) return;
   localStorage.setItem(YACAST_ANCHOR_KEY, JSON.stringify({ date: bucketDate, weekNum: parsed.weekNum }));
+  // v30.316 — une ancre par année : la numérotation repart à 1 en janvier
+  try{ const all = yacastAnchorsAll(); all[yacastYearOf(bucketDate)] = { date: bucketDate, weekNum: parsed.weekNum }; localStorage.setItem(YACAST_ANCHORS_KEY, JSON.stringify(all)); }catch(e){}
 }
+const YACAST_ANCHORS_KEY = 'fpa_yacast_anchors_by_year_v1';
+function yacastAnchorsAll(){
+  let all = {}; try{ all = JSON.parse(localStorage.getItem(YACAST_ANCHORS_KEY) || '{}') || {}; }catch(e){}
+  const a = getYacastAnchor();
+  if(a && a.date && !all[yacastYearOf(a.date)]) all[yacastYearOf(a.date)] = a;
+  return all;
+}
+/** Année Yacast d'une semaine vendredi→jeudi : celle de son jeudi. */
+function yacastYearOf(fridayStr){ const d = new Date(fridayStr + 'T12:00:00'); d.setDate(d.getDate() + 6); return d.getFullYear(); }
+function yacastIsoWeekOfThursday(fridayStr){ const d = new Date(fridayStr + 'T12:00:00'); d.setDate(d.getDate() + 6); return analyseIsoWeekNumberOf(d.toISOString().slice(0, 10)); }
 
 /** Numéro de semaine Yacast pour un panier donné (clé = vendredi, YYYY-MM-DD).
  *  Déduit de l'ancre par arithmétique exacte. Retourne null si aucune ancre
  *  n'est encore connue (aucun fichier Muzicast n'a jamais été chargé). */
 function yacastWeekNumberFor(bucketDateStr){
-  const anchor = getYacastAnchor();
-  if(!anchor) return null;
-  const d1 = new Date(bucketDateStr + 'T12:00:00');
-  const d0 = new Date(anchor.date + 'T12:00:00');
-  const diffWeeks = Math.round((d1 - d0) / (7*24*3600*1000));
-  return anchor.weekNum + diffWeeks;
+  const all = yacastAnchorsAll(), years = Object.keys(all);
+  if(!years.length) return null;
+  const y = yacastYearOf(bucketDateStr);
+  const anchor = all[y];
+  if(anchor){
+    // même année : arithmétique exacte depuis le numéro lu dans un fichier
+    const diffWeeks = Math.round((new Date(bucketDateStr + 'T12:00:00') - new Date(anchor.date + 'T12:00:00')) / (7*24*3600*1000));
+    const n = anchor.weekNum + diffWeeks;
+    if(n >= 1 && n <= 53) return n;
+  }
+  // autre année (ex. janvier 2027 avant le premier fichier de l'année) : semaine ISO du
+  // jeudi, corrigée de l'écart Yacast / ISO observé sur l'ancre la plus proche
+  const near = years.map(k => all[k]).sort((a, b) => Math.abs(new Date(a.date) - new Date(bucketDateStr)) - Math.abs(new Date(b.date) - new Date(bucketDateStr)))[0];
+  const off = Math.max(-1, Math.min(1, near.weekNum - yacastIsoWeekOfThursday(near.date)));
+  return Math.max(1, Math.min(53, yacastIsoWeekOfThursday(bucketDateStr) + off));
 }
 
 /** Plage de dates courte pour une semaine vendredi-jeudi, ex. "26 juin – 2
@@ -56638,18 +56750,112 @@ function airAttach(id, input){
 function airExport(id, fmt){
   const it = airStore.items.find(x => x.id === id); if(!it) return;
   // v30.312 — export limité à la parole des animateurs
-  const cls = airClassify(it), segs = it.segments.filter((g, i) => cls[i].cat === 'anim');
+  // v30.318 — une entrée par intervention
+  const L = airInterventions(it);
   let txt;
   if(fmt === 'srt'){
     const ts = s => { const ms = Math.round(s * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), sec = Math.floor(ms % 60000 / 1000); return [h, m, sec].map(x => String(x).padStart(2,'0')).join(':') + ',' + String(ms % 1000).padStart(3,'0'); };
-    txt = segs.map((g, i) => (i + 1) + '\n' + ts(g.s) + ' --> ' + ts(g.e) + '\n' + g.t + '\n').join('\n');
+    txt = L.map((b, i) => (i + 1) + '\n' + ts(b.s) + ' --> ' + ts(b.e) + '\n' + b.text + '\n').join('\n');
   } else {
-    txt = it.name + ' — ' + (STATION_LABELS[it.station] || it.station) + (it.date ? ' — ' + it.date : '') + (it.start ? ' à ' + it.start : '') + ' — interventions des animateurs\n\n' + segs.map(g => '[' + airClock(it, g.s) + '] ' + g.t).join('\n');
+    txt = it.name + ' — ' + (STATION_LABELS[it.station] || it.station) + (it.date ? ' — ' + it.date : '') + (it.start ? ' à ' + it.start : '') + ' — interventions des animateurs\n\n' + L.map(b => 'Intervention ' + b.n + ' — ' + airClock(it, b.s) + ' → ' + airClock(it, b.e) + ' (' + airFmtDur(b.e - b.s) + ')\n' + b.text).join('\n\n');
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([txt], { type:'text/plain;charset=utf-8' }));
   a.download = it.name.replace(/[^\w\- ]+/g, '_') + (fmt === 'srt' ? '.srt' : '.txt');
   a.click();
+}
+
+
+/* ── Interventions (v30.318) ─────────────────────────────────────────────
+   Les passages d'animateur qui se suivent (moins de 20 s d'écart, sans autre
+   élément entre eux) forment une intervention : un horaire, un texte complet,
+   corrigeable d'un bloc. */
+const AIR_INTER_GAP = 20;
+function airInterventions(it, cls){
+  cls = cls || airClassify(it);
+  const out = []; let cur = null;
+  (it.segments || []).forEach((g, i) => {
+    if(cls[i].cat !== 'anim'){ cur = null; return; }
+    if(cur && g.s - cur.e <= AIR_INTER_GAP){ cur.idx.push(i); cur.e = Math.max(cur.e, g.e); }
+    else { cur = { s: g.s, e: g.e, idx: [i] }; out.push(cur); }
+  });
+  out.forEach((b, k) => { b.n = k + 1; b.text = b.idx.map(i => it.segments[i].t.trim()).filter(Boolean).join(' '); });
+  return out;
+}
+/** Correction d'une intervention entière : le nouveau texte est réparti sur ses
+ *  passages (alignement mot à mot), pour garder horaires et apprentissage. */
+function airInterEdit(id, s){
+  airUI.editing = 'I|' + id + '|' + s;
+  renderAirPage().then(() => { const el = document.getElementById('airInterInput'); if(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; el.focus({ preventScroll: true }); } });
+}
+function airInterSave(id, s, value){
+  const it = airStore.items.find(x => x.id === id); if(!it) return;
+  const b = airInterventions(it).find(x => x.s === s);
+  airUI.editing = null;
+  if(!b){ renderAirPage(); return; }
+  value = String(value || '').replace(/\s+/g, ' ').trim();
+  if(value === b.text){ renderAirPage(); return; }
+  // mots d'origine, avec le passage auquel chacun appartient
+  const A = [], own = [];
+  b.idx.forEach(i => (it.segments[i].t.match(/\S+/g) || []).forEach(w => { A.push(w); own.push(i); }));
+  const B = value.match(/\S+/g) || [];
+  const An = A.map(norm), Bn = B.map(norm), n = A.length, m = B.length;
+  const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for(let x = n - 1; x >= 0; x--) for(let y = m - 1; y >= 0; y--) L[x][y] = An[x] === Bn[y] ? L[x + 1][y + 1] + 1 : Math.max(L[x + 1][y], L[x][y + 1]);
+  // chaque nouveau mot prend le passage du mot d'origine aligné (ou du précédent)
+  const bOwn = new Array(m).fill(null);
+  let x = 0, y = 0, last = b.idx[0];
+  while(y < m){
+    if(x < n && An[x] === Bn[y]){ bOwn[y] = last = own[x]; x++; y++; }
+    else if(x < n && L[x + 1][y] >= L[x][y + 1]){ last = own[x]; x++; }
+    else { bOwn[y] = x < n && x > 0 && own[x] !== own[x - 1] && y === 0 ? own[x] : last; y++; }
+  }
+  const texts = {}; b.idx.forEach(i => texts[i] = []);
+  B.forEach((w, k) => texts[bOwn[k] != null ? bOwn[k] : b.idx[0]].push(w));
+  airLearn.edits = airLearn.edits || {};
+  const fx = airSt(it.station).fixes, cand = [];
+  b.idx.forEach(i => {
+    const g = it.segments[i], before = g.t.trim(), t = texts[i].join(' ');
+    if(t === before) return;
+    const k = id + '|' + g.s;
+    if(t === g.o) delete airLearn.edits[k]; else airLearn.edits[k] = t || ' ';   // ' ' : passage vidé
+    airDiffFixes(before, t).filter(([f]) => !fx[f] && !cand.some(c => c[0] === f)).forEach(c => cand.push(c));
+  });
+  if(cand.length && confirm('Retenir pour toutes les écoutes ' + (STATION_LABELS[it.station] || '') + ' (actuelles et futures) :\n\n' + cand.map(([f, t]) => '« ' + f + ' » → « ' + t + ' »').join('\n') + '\n\nOK : retenir · Annuler : corriger seulement cette intervention')){
+    cand.forEach(([f, t]) => fx[f] = t);
+  }
+  airLearnSave();
+  airRefreshTexts(true);
+  airSaveLocal();
+  renderAirPage();
+}
+/** « Pas un animateur » pour toute une intervention. */
+function airInterNotAnim(id, s){
+  const it = airStore.items.find(x => x.id === id); if(!it) return;
+  const b = airInterventions(it).find(x => x.s === s); if(!b) return;
+  b.idx.forEach(i => airSetLabel(id, it.segments[i].s, 'autre'));
+  renderAirPage();
+}
+function airInterHtml(open, cls){
+  const L = airInterventions(open, cls);
+  if(!L.length) return '';
+  return L.map(b => {
+    const ed = airUI.editing === 'I|' + open.id + '|' + b.s;
+    const unsure = b.idx.some(i => cls[i].src === 'auto' && cls[i].p < 0.7);
+    const corr = b.idx.some(i => open.segments[i].man);
+    return `<div class="air-inter${unsure ? ' unsure' : ''}">
+      <div class="air-inter-h">
+        <b>Intervention ${b.n}</b>
+        <button class="air-inter-t" onclick="airPlay('${open.id}',${b.s})" title="Écouter">▶ ${airClock(open, b.s)} → ${airClock(open, b.e)}</button>
+        <span style="color:var(--muted)">${airFmtDur(b.e - b.s)}${corr ? ' · <span style="color:var(--cyan);font-weight:800">✎ corrigée</span>' : ''}${unsure ? ' · <span style="color:#B45309" title="Classement incertain : vérifiez qu\'il s\'agit bien de l\'animateur">à vérifier</span>' : ''}</span>
+        <span style="margin-left:auto;display:flex;gap:4px">${ed ? '' : `<button class="btn-ghost" onclick="airInterEdit('${open.id}',${b.s})" style="font-size:10.5px;padding:2px 9px">✎ Corriger</button>`}
+          <button class="btn-ghost" onclick="airInterNotAnim('${open.id}',${b.s})" title="Ce n'est pas un animateur (pub, promo, chanson…) : l'intervention est retirée et l'apprentissage en tient compte" style="font-size:10.5px;padding:2px 9px">✕ Pas un animateur</button></span>
+      </div>
+      ${ed ? `<div onclick="event.stopPropagation()"><textarea id="airInterInput" oninput="this.style.height='auto';this.style.height=(this.scrollHeight+4)+'px'" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)) airInterSave('${open.id}',${b.s},this.value); else if(event.key==='Escape') airEditCancel()" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.55;padding:8px 10px;border-radius:8px;border:1.5px solid var(--cyan);resize:vertical">${escHtml(b.text)}</textarea>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><button class="btn-primary" onclick="airInterSave('${open.id}',${b.s},document.getElementById('airInterInput').value)" style="font-size:11px;padding:4px 12px">Enregistrer</button><button class="btn-ghost" onclick="airEditCancel()" style="font-size:11px;padding:4px 10px">Annuler</button><span style="font-size:10.5px;color:var(--muted)">Ctrl + Entrée pour enregistrer · Échap pour annuler</span></div></div>`
+        : `<div class="air-inter-x">${escHtml(b.text) || '<i style="color:var(--muted)">(texte vide)</i>'}</div>`}
+    </div>`;
+  }).join('');
 }
 
 /* ── Rendu ────────────────────────────────────────────────────────────── */
@@ -56748,7 +56954,7 @@ async function renderAirPage(){
           <button class="btn-ghost" onclick="airDelete('${open.id}')" style="font-size:11px;padding:5px 10px">🗑</button>
         </div>
       </div>
-      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(s.blocks, 'interventions')}${tile(Math.round(s.wpm), 'mots / min')}${tile(mentions.length, 'titres / artistes cités')}</div>
+      <div class="air-tiles">${tile(airFmtDur(open.duration), 'durée')}${tile(airFmtDur(s.byCat.anim) + ' <small>' + Math.round(s.animShare) + ' %</small>', 'parole animateur')}${tile(airInterventions(open, cls).length, 'interventions')}${tile(Math.round(s.wpm), 'mots / min')}${tile(mentions.length, 'titres / artistes cités')}</div>
       ${timeline}
       ${open.mus && open.mus.length ? `<div style="font-size:11.5px;color:#B45309;margin-top:8px;padding:7px 10px;background:#FFF7ED;border-radius:8px">⚠ ${open.mus.length} plage(s) de musique (${airFmtDur(open.mus.reduce((x, r) => x + r[1] - r[0], 0))}) n'ont pas été transcrites à l'import (v30.311) : une intervention sur une intro a pu y être perdue.
         ${airUI.skipBusy === open.id ? ' <b>Transcription en cours…</b>' : airAudio[open.id] ? ` <button class="btn-primary" onclick="airTranscribeSkipped('${open.id}')" style="font-size:11px;padding:3px 9px">Les transcrire</button>` : ' Rattachez l\'audio pour les transcrire.'}</div>` : ''}
@@ -56770,9 +56976,9 @@ async function renderAirPage(){
     </div>
     ${renderAirMkt(open.station, open)}
     ${renderAirFixes(open.station)}
-    <div class="air-card"><div class="air-h">📝 Interventions des animateurs <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? ' · barre d\'espace : lecture / pause' : ' (après avoir rattaché l\'audio)'} · le menu à droite corrige si un passage est mal classé</span></div>
-      <div class="air-filt">${[['anim', 'Animateurs', cls.filter(x => x.cat === 'anim').length], ['autre', 'Ignorés', cls.filter(x => x.cat === 'autre').length], ['*', 'Tout', cls.length]].map(([c, l, n]) => `<button class="${(airUI.tcat || 'anim') === c ? 'on' : ''}" ${c !== '*' ? `style="--c:${c === 'anim' ? AIR_CATS.anim.color : '#64748B'}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${l} <span>${n}</span></button>`).join('')}</div>
-      <div id="airTransList-${open.id}" data-keep-scroll style="max-height:520px;overflow:auto">${open.segments.map((g, i) => ((airUI.tcat || 'anim') !== '*' && cls[i].cat !== (airUI.tcat || 'anim')) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.7 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}${cls[i].cat === 'autre' ? ';color:var(--muted)' : ''}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
+    <div class="air-card"><div class="air-h">📝 Interventions des animateurs <span style="font-weight:600;color:var(--muted);font-size:11px">· cliquez sur un horaire pour écouter${airAudio[open.id] ? ' · barre d\'espace : lecture / pause' : ' (après avoir rattaché l\'audio)'} · ✎ Corriger pour modifier le texte d'une intervention · « Tout » pour voir chaque passage et son classement</span></div>
+      <div class="air-filt">${[['anim', 'Interventions', airInterventions(open, cls).length], ['autre', 'Ignorés', cls.filter(x => x.cat === 'autre').length], ['*', 'Tout', cls.length]].map(([c, l, n]) => `<button class="${(airUI.tcat || 'anim') === c ? 'on' : ''}" ${c !== '*' ? `style="--c:${c === 'anim' ? AIR_CATS.anim.color : '#64748B'}"` : ''} onclick="airUI.tcat='${c}';renderAirPage()">${l} <span>${n}</span></button>`).join('')}</div>
+      <div id="airTransList-${open.id}" data-keep-scroll style="max-height:640px;overflow:auto">${(airUI.tcat || 'anim') === 'anim' ? (airInterHtml(open, cls) || '<div style="font-size:12px;color:var(--muted)">' + (open.segments.length ? 'Aucune intervention d\'animateur repérée.' : 'Aucune parole détectée.') + '</div>') : open.segments.map((g, i) => ((airUI.tcat || 'anim') !== '*' && cls[i].cat !== (airUI.tcat || 'anim')) ? '' : `<div class="air-seg${cls[i].src === 'auto' && cls[i].p < 0.7 ? ' unsure' : ''}" style="border-left:3px solid ${AIR_CATS[cls[i].cat].color}${cls[i].cat === 'autre' ? ';color:var(--muted)' : ''}" onclick="airPlay('${open.id}',${g.s})"><span class="air-t">${airClock(open, g.s)}</span>${airUI.editing === open.id + '|' + g.s
         ? `<span onclick="event.stopPropagation()" style="display:flex;gap:5px"><input id="airEditInput" value="${escHtml(g.t)}" onkeydown="if(event.key==='Enter') airEditSave('${open.id}',${g.s},this.value); else if(event.key==='Escape') airEditCancel()" style="flex:1;min-width:0;font-size:12.5px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cyan)"><button class="btn-primary" onclick="airEditSave('${open.id}',${g.s},document.getElementById('airEditInput').value)" style="font-size:11px;padding:3px 9px">OK</button></span>`
         : `<span ${g.o !== undefined && g.o !== g.t ? `title="${escHtml('Transcription d\'origine : ' + g.o)}"` : ''}>${escHtml(g.t)}${g.man ? ' <span style="color:var(--cyan);font-size:10px;font-weight:800">✎ corrigé</span>' : g.fx ? ' <span style="color:var(--muted);font-size:10px" title="' + escHtml(g.fx.map(f => f[0] + ' → ' + f[1]).join(' · ')) + '">✓ noms</span>' : ''}</span>`}<span style="display:flex;gap:3px;align-items:center">${airSegSelect(open, i, cls[i])}<button class="air-ed" onclick="event.stopPropagation();airEditSeg('${open.id}',${g.s})" title="Corriger le texte de ce passage">✎</button></span></div>`).join('') || '<div style="font-size:12px;color:var(--muted)">' + (open.segments.length ? 'Aucun passage dans ce filtre.' : 'Aucune parole détectée.') + '</div>'}</div>
     </div>`;
@@ -56824,6 +57030,12 @@ async function renderAirPage(){
       #analyseAirContainer .air-cs{font-size:10.5px;font-weight:800;padding:1px 3px;border-radius:9px;color:var(--c);background:color-mix(in srgb, var(--c) 10%, white);border:1px solid color-mix(in srgb, var(--c) 35%, white);cursor:pointer;max-width:96px}
       #analyseAirContainer .air-seg.unsure .air-cs{border-style:dashed}
       #analyseAirContainer .air-seg{border-left:3px solid transparent}
+      #analyseAirContainer .air-inter{border:1.5px solid var(--border);border-left:4px solid var(--navy);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:var(--white)}
+      #analyseAirContainer .air-inter.unsure{border-left-color:#F59E0B}
+      #analyseAirContainer .air-inter-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--navy);margin-bottom:5px}
+      #analyseAirContainer .air-inter-t{font-size:11px;font-weight:700;padding:2px 9px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--navy);cursor:pointer;font-variant-numeric:tabular-nums}
+      #analyseAirContainer .air-inter-t:hover{border-color:var(--cyan);color:var(--cyan)}
+      #analyseAirContainer .air-inter-x{font-size:13px;line-height:1.6;color:var(--text);white-space:pre-wrap}
       #analyseAirContainer .air-ed{border:none;background:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0 3px;opacity:.5}
       #analyseAirContainer .air-seg:hover .air-ed{opacity:1}
       #analyseAirContainer .air-ed:hover{color:var(--cyan)}
