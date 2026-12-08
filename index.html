@@ -4779,8 +4779,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.319';
-const FPA_BUILD_ISO = '2026-12-07T09:13:18Z';
+const FPA_VERSION   = 'v30.320';
+const FPA_BUILD_ISO = '2026-12-08T14:29:29Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -50519,13 +50519,16 @@ function renderMarketingPage(){
     const mst = mktModStatus(d, m);
     return `<div class="mkt-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;${on ? '' : 'opacity:.62'}">
       <div id="mkth-${m.id}" class="mkt-mh${mst ? ' mod' : ''}">
-        ${fam ? `<span class="mkt-mh-pre" title="Début de titre commun à la famille">${escHtml(fam.name)}</span>` : ''}
-        <input data-mname="${m.id}" value="${escHtml(fam ? (m.suffix || '') : (m.name || ''))}" placeholder="${fam ? 'Suite du titre' : 'Titre du module'}" onchange="mktRename('${m.id}', this.value)" onkeydown="if(event.key==='Enter') this.blur()" title="${fam ? 'Suite du titre (le début est celui de la famille)' : 'Titre du module'}">
-        <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}" title="${escHtml(mktAirChange(d, m) || '')}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
-        <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
-        ${fam ? `<button class="mkt-mh-b" onclick="mktLeaveFamily('${m.id}')" title="Sortir ce module de la famille">⤴</button>`
-              : `<button class="mkt-mh-b" onclick="mktFamOpen({ref:'${m.id}'})" title="Créer une famille à partir de ce module">👪</button>`}
-        <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
+        <div class="mkt-mh-r1">
+          <div class="mkt-mh-tt">${fam ? `<span class="mkt-mh-pre" title="Début de titre commun à la famille">${escHtml(fam.name)} …</span>` : ''}<textarea rows="1" data-mname="${m.id}" placeholder="${fam ? 'Suite du titre' : 'Titre du module'}" onchange="mktRename('${m.id}', this.value.replace(/\s+/g, ' ').trim())" oninput="mktGrow(this)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); }" title="${fam ? 'Suite du titre (le début est celui de la famille)' : 'Titre du module'}">${escHtml(fam ? (m.suffix || '') : (m.name || ''))}</textarea></div>
+          ${fam ? `<button class="mkt-mh-b" onclick="mktLeaveFamily('${m.id}')" title="Sortir ce module de la famille">⤴</button>`
+                : `<button class="mkt-mh-b" onclick="mktFamOpen({ref:'${m.id}'})" title="Créer une famille à partir de ce module">👪</button>`}
+          <button class="mkt-mh-b" onclick="mktDeleteMontage('${m.id}')" title="Supprimer ce module">🗑</button>
+        </div>
+        <div class="mkt-mh-r2">
+          <span class="mkt-mh-n">${escHtml(mktTypeLabel(m))}</span>
+          <span class="mkt-mh-badge" style="${mst ? '' : 'display:none'}" title="${escHtml(mktAirChange(d, m) || '')}">${mst ? MKT_STATUS_LABEL[mst] : ''}</span>
+        </div>
       </div>
       <div style="padding:6px 12px 12px;display:flex;flex-direction:column;flex:1">
       ${songs.length ? `<div class="mkt-row" style="grid-template-columns:${slotCols};${MKT_H};padding:2px 4px 3px;border-top:none"><div></div><div></div><div>Chansons</div><div style="text-align:right">Fit</div><div style="text-align:right">Pot</div><div style="text-align:right">Fam</div><div></div></div>${rows}` : ''}
@@ -50612,23 +50615,26 @@ function renderMarketingPage(){
       ${poolHtml}
     </div>
     <style>
-      #marketingView .mkt-mh{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#0B1D3A;transition:background .25s}
-      #marketingView .mkt-mh input{flex:1;min-width:0;font-family:var(--font-display);font-size:15px;font-weight:800;color:#fff;border:1.5px solid transparent;border-radius:7px;padding:4px 6px;background:transparent}
-      #marketingView .mkt-mh input:focus{outline:none;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.1)}
+      #marketingView .mkt-mh{padding:8px 10px 7px;background:#0B1D3A;transition:background .25s}
+      #marketingView .mkt-mh-r1{display:flex;align-items:flex-start;gap:6px}
+      #marketingView .mkt-mh-r2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;padding-left:6px}
+      #marketingView .mkt-mh-tt{flex:1;min-width:0;display:flex;flex-direction:column}
+      #marketingView .mkt-mh textarea{width:100%;box-sizing:border-box;min-width:0;display:block;resize:none;overflow:hidden;field-sizing:content;font-family:var(--font-display);font-size:15px;font-weight:800;line-height:1.3;color:#fff;border:1.5px solid transparent;border-radius:7px;padding:3px 6px;background:transparent;white-space:pre-wrap;word-break:break-word}
+      #marketingView .mkt-mh textarea:focus{outline:none;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.1)}
       #marketingView .mkt-mh-n{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:rgba(255,255,255,.14);color:rgba(255,255,255,.85);white-space:nowrap}
       #marketingView .mkt-mh-b{width:24px;min-width:24px;max-width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:none;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:11px;flex-shrink:0}
       #marketingView .mkt-mh-b:hover{background:rgba(255,255,255,.24)}
       #marketingView .mkt-mh-b:disabled{opacity:.3;cursor:default}
       #marketingView .mkt-mh-badge{font-size:10px;font-weight:800;padding:3px 9px;border-radius:20px;background:#1E6FD9;color:#fff;white-space:nowrap;text-transform:uppercase;letter-spacing:.03em}
       #marketingView .mkt-mh.mod{background:#CFE6FF}
-      #marketingView .mkt-mh.mod input{color:#0B1D3A}
-      #marketingView .mkt-mh.mod input:focus{border-color:#1E6FD9;background:#fff}
+      #marketingView .mkt-mh.mod textarea{color:#0B1D3A}
+      #marketingView .mkt-mh.mod textarea:focus{border-color:#1E6FD9;background:#fff}
       #marketingView .mkt-mh.mod .mkt-mh-n{background:rgba(11,29,58,.08);color:#0B1D3A}
       #marketingView .mkt-mh.mod .mkt-mh-b{background:rgba(11,29,58,.08);color:#0B1D3A}
       #marketingView .mkt-mh.mod .mkt-mh-b:hover{background:rgba(11,29,58,.16)}
-      #marketingView .mkt-mh-pre{font-family:var(--font-display);font-size:15px;font-weight:800;color:rgba(255,255,255,.6);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;padding-left:6px}
+      #marketingView .mkt-mh-pre{font-family:var(--font-display);font-size:12px;font-weight:800;line-height:1.3;color:rgba(255,255,255,.6);padding:3px 0 0 7px;overflow-wrap:anywhere}
       #marketingView .mkt-mh.mod .mkt-mh-pre{color:rgba(11,29,58,.55)}
-      #marketingView .mkt-mh-pre + input{padding-left:2px}
+      #marketingView .mkt-mh-pre + textarea{padding-top:1px}
       #marketingView .mkt-sugg{border:1.5px dashed var(--border);border-radius:10px;padding:8px 10px;margin-bottom:10px;background:var(--bg)}
       #marketingView .mkt-sugg .mkt-row{background:transparent}
       #marketingView .mkt-fam{background:#F3F5F9;border:1.5px solid var(--border);border-left:4px solid #E6007E;border-radius:12px}
@@ -50655,6 +50661,13 @@ function renderMarketingPage(){
     ${units.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;align-items:start">${cards}</div>`
       : `<div class="mkt-card" style="padding:26px;text-align:center;color:var(--muted);font-size:12.5px">${d.montages.length ? 'Aucun module à l\'antenne — affichez les off air pour les retrouver.' : 'Aucun module pour ' + escHtml(stLabel) + '.'} <button class="btn-primary" onclick="mktAddMontage()" style="margin-left:8px;font-size:12px;padding:8px 14px">+ Nouveau module</button></div>`}`;
   mktRefreshPendingCount();
+  view.querySelectorAll('.mkt-mh textarea').forEach(mktGrow);
+}
+/** v30.320 — Titre de module sur plusieurs lignes : hauteur ajustée au texte
+ *  (navigateurs sans « field-sizing »). */
+function mktGrow(el){
+  if(!el || (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) return;
+  el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px';
 }
 
 /* ── Export PDF : « Mise à jour du marketing antenne » ─────────────── */
@@ -50694,7 +50707,10 @@ async function exportMarketingPDF(snapshot){
   header();
   // v30.288 : modules de hauteur variable (0 à N chansons + texte), deux par ligne
   const textLines = m => { if(!m || !m.text || !m.text.trim()) return []; doc.setFont('helvetica','italic'); doc.setFontSize(8.5); return doc.splitTextToSize(m.text.trim(), BW - 8).slice(0, 14); };
-  const blockH = m => !m ? 0 : 9 + mktSlotsOf(m) * 8 + (textLines(m).length ? textLines(m).length * 3.8 + 4 : 0) + 3;
+  // v30.320 : titre en entier, sur plusieurs lignes si besoin ; pastilles et date sur la ligne suivante
+  const nameLines = m => { doc.setFont('helvetica','bold'); doc.setFontSize(10.5); return doc.splitTextToSize(m.name || 'Sans nom', BW - 8).slice(0, 4); };
+  const headH = m => 3 + nameLines(m).length * 4.6 + 6.6;
+  const blockH = m => !m ? 0 : headH(m) + mktSlotsOf(m) * 8 + (textLines(m).length ? textLines(m).length * 3.8 + 4 : 0) + 3;
   // v30.292 : tous les modules (à l'antenne et off air), avec leur pastille
   const mods = mktSorted(d.montages.filter(Boolean));
   for(let i = 0; i < mods.length; i += 2){
@@ -50704,36 +50720,33 @@ async function exportMarketingPDF(snapshot){
       if(!m) return;
       const x = ML + c * (BW + GAP);
       const BHm = blockH(m);
+      const HH = headH(m), NL = nameLines(m);
       doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.roundedRect(x, y, BW, BHm, 2, 2, 'S');
-      doc.setFillColor(...NAVY); doc.roundedRect(x, y, BW, 9, 2, 2, 'F'); doc.rect(x, y + 5, BW, 4, 'F');
+      doc.setFillColor(...NAVY); doc.roundedRect(x, y, BW, HH, 2, 2, 'F'); doc.rect(x, y + HH - 4, BW, 4, 'F');
       doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255,255,255);
+      NL.forEach((ln, k) => doc.text(ln, x + 4, y + 6.1 + k * 4.6));
+      const yb = y + 3 + NL.length * 4.6;                 // ligne des pastilles
       const cdate = mktCreatedDate(m);
       const cTxt = cdate ? 'créé le ' + formatDateFr(cdate) : '';
-      doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
-      const cW = cTxt ? doc.getTextWidth(cTxt) : 0;
-      if(cTxt) doc.text(cTxt, x + BW - 4, y + 6, { align:'right' });
-      // Pastilles à droite du titre : statut depuis la dernière sauvegarde
-      // (export de l'état actuel seulement), puis On air / Off air (v30.292)
-      let bW = 0;
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(255,255,255);
+      if(cTxt) doc.text(cTxt, x + BW - 4, yb + 3.3, { align:'right' });
+      // Pastilles : statut depuis la dernière sauvegarde (export de l'état actuel seulement), puis On air / Off air
+      let bx = x + 4;
       const pill = (lbl, fill, fg) => {
         doc.setFont('helvetica','bold'); doc.setFontSize(6.5);
         const w = doc.getTextWidth(lbl) + 4;
-        const bx = x + BW - 4 - cW - (cTxt ? 2.5 : 0) - bW - w;
-        doc.setFillColor(...fill); doc.roundedRect(bx, y + 2.3, w, 4.6, 1.2, 1.2, 'F');
-        doc.setTextColor(...fg); doc.text(lbl, bx + 2, y + 5.55);
-        bW += w + 1.8;
+        doc.setFillColor(...fill); doc.roundedRect(bx, yb - 0.1, w, 4.6, 1.2, 1.2, 'F');
+        doc.setTextColor(...fg); doc.text(lbl, bx + 2, yb + 3.15);
+        bx += w + 1.8;
       };
       const mst = snapshot ? null : mktModStatus(d, m);
       if(mst) pill(MKT_STATUS_LABEL[mst].toUpperCase(), mst === 'new' ? PINK : [30,111,217], [255,255,255]);
       if(m.onAir !== false) pill('ON AIR', [22,163,74], [255,255,255]);
       else pill('OFF AIR', [205,212,224], [60,72,92]);
-      if(bW) bW += 1.2;
-      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(255,255,255);
-      doc.text(truncateForPdf(doc, m.name || 'Sans nom', BW - 10 - cW - bW), x + 4, y + 6.1);
       const songs = mktSongsOf(m), NSm = songs.length;
       for(let k = 0; k < NSm; k++){
         const s = songs[k];
-        const ly = y + 9 + k * 8 + 5.6;
+        const ly = y + HH + k * 8 + 5.6;
         doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...PINK);
         doc.text(String(k + 1), x + 4, ly);
         doc.setTextColor(...TEXT);
@@ -50747,11 +50760,11 @@ async function exportMarketingPDF(snapshot){
         doc.setFont('helvetica','normal');
         const tx = x + 9 + doc.getTextWidth(art) + (art ? 2.5 : 0);
         doc.text(truncateForPdf(doc, (art ? '— ' : '') + titleCaseDisplay(s.title || ''), x + BW - 3 - tx), tx, ly);
-        if(k < NSm - 1){ doc.setDrawColor(...LINE); doc.line(x + 3, y + 9 + (k + 1) * 8 + 1.5, x + BW - 3, y + 9 + (k + 1) * 8 + 1.5); }
+        if(k < NSm - 1){ doc.setDrawColor(...LINE); doc.line(x + 3, y + HH + (k + 1) * 8 + 1.5, x + BW - 3, y + HH + (k + 1) * 8 + 1.5); }
       }
       const tl = textLines(m);
       if(tl.length){
-        const ty = y + 9 + NSm * 8 + (NSm ? 2 : 1);
+        const ty = y + HH + NSm * 8 + (NSm ? 2 : 1);
         if(NSm){ doc.setDrawColor(...LINE); doc.line(x + 3, ty, x + BW - 3, ty); }
         doc.setFont('helvetica','italic'); doc.setFontSize(8.5); doc.setTextColor(...TEXT);
         tl.forEach((ln, k) => doc.text(ln, x + 4, ty + 4.2 + k * 3.8));
@@ -50847,14 +50860,18 @@ async function mktReportGenerate(refDate){
       const n = mktSlotsOf(m);
       doc.setFont('helvetica','italic'); doc.setFontSize(8.5);
       const tl = (m.text || '').trim() ? doc.splitTextToSize(m.text.trim(), CW - 14).slice(0, 6) : [];
-      const hBlock = 7 + n * 5.6 + tl.length * 3.8 + (tl.length ? 2 : 0) + 3;
+      const meta = mktTypeLabel(m) + (m.onAir === false ? ' · off air' : '') + (mktCreatedDate(m) ? ' · créé le ' + formatDateFr(mktCreatedDate(m)) : '') + (opts && opts.changed && opts.changed.has(m.id) ? ' · modifié depuis la sauvegarde' : '');
+      doc.setFont('helvetica','normal'); doc.setFontSize(8);
+      const metaW = doc.getTextWidth(meta);
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+      const nl = doc.splitTextToSize(m.name || 'Sans nom', Math.max(CW * 0.45, CW - metaW - 8)).slice(0, 4);
+      const hBlock = 2.5 + nl.length * 4.6 + n * 5.6 + tl.length * 3.8 + (tl.length ? 2 : 0) + 3;
       ensure(hBlock);
       doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...NAVY);
-      doc.text(truncateForPdf(doc, m.name || 'Sans nom', CW * 0.6), ML + 2, y + 4.5);
+      nl.forEach((ln, k) => doc.text(ln, ML + 2, y + 4.5 + k * 4.6));
       doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...PINK);
-      const meta = mktTypeLabel(m) + (m.onAir === false ? ' · off air' : '') + (mktCreatedDate(m) ? ' · créé le ' + formatDateFr(mktCreatedDate(m)) : '') + (opts && opts.changed && opts.changed.has(m.id) ? ' · modifié depuis la sauvegarde' : '');
       doc.text(meta, PW - MR, y + 4.5, { align:'right' });
-      y += 7;
+      y += 2.5 + nl.length * 4.6;
       const songsM = mktSongsOf(m);
       for(let k = 0; k < n; k++){
         const s = songsM[k];
