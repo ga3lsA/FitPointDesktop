@@ -4406,6 +4406,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       <option value="airplay_nrj"    id="sortOpt_nrj"    style="display:none">Tri : NRJ passages ↓</option>
       <option value="airplay_fun"    id="sortOpt_fun"    style="display:none">Tri : FUN passages ↓</option>
       <option value="airplay_rtl2"   id="sortOpt_rtl2"   style="display:none">Tri : RTL2 passages ↓</option>
+      <option value="airplay_sky"    id="sortOpt_sky"    style="display:none">Tri : SKY passages ↓</option>
+      <option value="airplay_ici"    id="sortOpt_ici"    style="display:none">Tri : ICI passages ↓</option>
       <option value="airplay_indes"  id="sortOpt_indes"  style="display:none">Tri : Indés classement ↑</option>
       <option value="airplay_rg"     id="sortOpt_rg"     style="display:none">Tri : Général classement ↑</option>
       <option value="diff"           id="sortOpt_diff"   style="display:none">Tri : Diffusions ↓</option>
@@ -4779,8 +4781,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.322';
-const FPA_BUILD_ISO = '2026-12-09T09:05:46Z';
+const FPA_VERSION   = 'v30.323';
+const FPA_BUILD_ISO = '2026-12-09T11:37:49Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9308,6 +9310,9 @@ const AIRPLAY_RADIOS = [
   {key:'fun',   label:'FUN',    col:'Fun Radio',                  own:false},
   {key:'nost',  label:'NOST',   col:'Nostalgie',                  own:false},
   {key:'rtl2',  label:'RTL2',   col:'RTL2',                       own:false},
+  // v30.323 — nouvelles radios du modèle Muzicast (déc. 2026), suivi complet
+  {key:'sky',   label:'SKY',    col:'Skyrock',                    own:false},
+  {key:'ici',   label:'ICI',    col:'ICI',                        own:false},
   {key:'indes', label:'Indés',  col:'Classement Les Indés Radios',own:false},
   {key:'rg',    label:'Général', col:'Rg',                        own:false}, // Classement toutes radios confondues (Muzicast) — rang direct, pas un volume
 ];
@@ -36045,7 +36050,7 @@ const SPU_WEIGHTS = [
 ];
 
 // Clés des radios concurrentes dans r.airplay
-const SPU_COMPETITOR_KEYS = ['nrj','rtl2','fun','cherie','indes'];
+const SPU_COMPETITOR_KEYS = ['nrj','rtl2','fun','cherie','sky','ici','indes'];
 
 function computeSPU(rows){
   if(!rows.length) return [];
@@ -36411,7 +36416,7 @@ function renderSpuPage(){
   diffusé ailleurs n'est pas pénalisé, c'est une opportunité).
 */
 
-const COMP_KEYS = ['nrj','rtl2','fun','cherie','nost','indes']; // concurrents (hors own)
+const COMP_KEYS = ['nrj','rtl2','fun','cherie','nost','sky','ici','indes']; // concurrents (hors own)
 
 /* ── Pondération du classement « Les Indés » ──────────────────────────────
    Les Indés Radios ne publient qu'un CLASSEMENT (rang), pas un volume de
@@ -36434,7 +36439,7 @@ const COMP_KEYS = ['nrj','rtl2','fun','cherie','nost','indes']; // concurrents (
    qui désynchronise le calibrage et produit une pondération figée, identique
    pour tous les titres — exactement le bug observé. */
 function computeIndesWeightStats(rows){
-  const REAL_KEYS = ['e2','rfm','nrj','rtl2','fun','cherie','nost'];
+  const REAL_KEYS = ['e2','rfm','nrj','rtl2','fun','cherie','nost','sky','ici'];
   let maxRank = 0, maxRealPax = 0;
   (rows||[]).forEach(r => {
     const e = r.airplay;
