@@ -4779,8 +4779,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.320';
-const FPA_BUILD_ISO = '2026-12-08T14:29:29Z';
+const FPA_VERSION   = 'v30.322';
+const FPA_BUILD_ISO = '2026-12-09T09:05:46Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9416,14 +9416,26 @@ function parseAirplayFileCore(arrayBuffer){
   const artistIdx = headers.findIndex(h => h.toUpperCase() === 'ARTISTE');
   const titleIdx  = headers.findIndex(h => h.toUpperCase() === 'TITRE');
   const nbdiffIdx = headers.findIndex(h => h.toUpperCase().startsWith('NB.DIFF') || h.toUpperCase() === 'NB DIFF');
+  // v30.321 — nouveau modèle Muzicast (déc. 2026) : colonnes Code ISRC, Genre, Label, Audience
+  const isrcIdx = headers.findIndex(h => /\bISRC\b/i.test(h));
+  const genreIdx = headers.findIndex(h => h.toUpperCase() === 'GENRE');
+  const labelIdx = headers.findIndex(h => h.toUpperCase() === 'LABEL');
+  const audIdx = headers.findIndex(h => h.toUpperCase() === 'AUDIENCE');
 
   const map = {};
   for(let i=hr+1; i<raw.length; i++){
     const row = raw[i]; if(!row) continue;
-    const artist = row[artistIdx]; const title = row[titleIdx];
+    const artist = row[artistIdx];
+    // un titre peut être un nombre (« 4 », « 12 » de Mauvais Djo) : Excel le stocke alors comme valeur numérique
+    const title = typeof row[titleIdx] === 'number' ? String(row[titleIdx]) : row[titleIdx];
     if(!artist || !title || typeof title !== 'string') continue;
     const key = norm(artist) + '|||' + norm(title);
     const entry = {nbdiff: nbdiffIdx>=0?row[nbdiffIdx]:null, title: title, artist: artist};
+    const isrc = isrcIdx >= 0 ? airplayCleanIsrc(row[isrcIdx]) : '';
+    if(isrc) entry.isrc = isrc;
+    if(genreIdx >= 0 && row[genreIdx]) entry.genre = String(row[genreIdx]).trim();
+    if(labelIdx >= 0 && row[labelIdx]) entry.label = String(row[labelIdx]).trim();
+    if(audIdx >= 0 && row[audIdx] != null && row[audIdx] !== '') entry.audience = row[audIdx];
     AIRPLAY_RADIOS_CHART.forEach(r => {
       entry[r.key] = colIdx[r.key] !== undefined ? row[colIdx[r.key]] : null;
     });
@@ -9432,7 +9444,82 @@ function parseAirplayFileCore(arrayBuffer){
     if(!map[keyT]) map[keyT] = entry;
   }
   if(!Object.keys(map).length) return null;
-  return { data: map, period, type: detectAirplayType(raw) };
+  const isrcInfo = airplayApplyIsrc(map);
+  return { data: map, period, type: detectAirplayType(raw), isrcInfo };
+}
+/** ISRC normalisé (12 caractères : 2 lettres pays, 3 alphanumériques, 7 chiffres). */
+function airplayCleanIsrc(v){
+  const x = String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(x) ? x : '';
+}
+/** v30.321 — Les ISRC fournis par Yacast vont dans le champ ISRC de chaque
+ *  titre (Song Attributs, fiche Song Metrics). Source de référence : ils
+ *  remplacent un ISRC trouvé automatiquement (MusicBrainz), jamais un ISRC
+ *  saisi à la main. Appliqué dès le chargement des attributs s'il n'est pas fini. */
+/* v30.322 — Rapprochement ISRC tolérant : le même titre peut être écrit
+ * différemment selon la source (« Justice feat. Tame Impala, SZA » chez Yacast,
+ * « Justice, Tame Impala, SZA » ailleurs). On compare le titre (sans les
+ * mentions entre parenthèses) et au moins un artiste en commun. */
+function isrcTitleKey(t){ return norm(String(t || '').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\s+-\s+.*$/, '')); }
+function isrcArtistSet(a){
+  return String(a || '').toLowerCase().split(/\s*(?:,|&|\+|\/|;|\bfeat\.?|\bft\.?|\bfeaturing\b|\bvs\.?|\bx\b|\bet\b|\band\b|\bwith\b|\bavec\b)\s*/).map(norm).filter(x => x.length > 1);
+}
+function isrcArtistMatch(a, b){
+  const A = isrcArtistSet(a), B = isrcArtistSet(b);
+  if(!A.length || !B.length) return false;
+  return A.some(x => B.some(y => x === y || (x.length > 4 && y.length > 4 && (x.includes(y) || y.includes(x)))));
+}
+/** Index titre → [{artist, isrc}] des ISRC Yacast connus (attributs enregistrés + airplay chargé). */
+function isrcYacastIndex(){
+  const idx = new Map();
+  const add = (title, artist, isrc) => { if(!isrc || !title) return; const k = isrcTitleKey(title); let l = idx.get(k); if(!l) idx.set(k, l = []); if(!l.some(x => x.isrc === isrc && x.artist === artist)) l.push({ artist, isrc }); };
+  Object.entries(songAttributes || {}).forEach(([k, a]) => { if(a && a.isrc && a.isrcSrc === 'yacast'){ const [ar, ti] = k.split('|||'); add(ti, ar, a.isrc); } });
+  const stores = [airplayData].concat(Object.values(typeof airplayStore !== 'undefined' ? airplayStore : {}).map(x => x && x.data), Object.values(typeof liveAirplayStore !== 'undefined' ? liveAirplayStore : {}).map(x => x && x.data));
+  stores.forEach(d => { if(d) Object.entries(d).forEach(([k, e]) => { if(k.includes('|||') && e && e.isrc) add(e.title, e.artist, e.isrc); }); });
+  return idx;
+}
+function isrcFindYacast(title, artist, idx){
+  const l = (idx || isrcYacastIndex()).get(isrcTitleKey(title));
+  if(!l || !l.length) return '';
+  const m = l.find(x => isrcArtistMatch(x.artist, artist));
+  return m ? m.isrc : '';
+}
+/** Fiche Song Metrics : complète l'ISRC d'après Yacast s'il manque (ou s'il vient de MusicBrainz). */
+function isrcFillFromYacast(title, artist, attrs){
+  attrs = attrs || getSongAttributes(title, artist);
+  if(attrs.isrcSrc === 'manual' || attrs.isrcSrc === 'yacast') return attrs.isrc;
+  const f = isrcFindYacast(title, artist);
+  if(f && f !== attrs.isrc){ attrs.isrc = f; attrs.isrcSrc = 'yacast'; songAttributesSaveToStorage(); }
+  return attrs.isrc;
+}
+function airplayApplyIsrc(map){
+  const list = [];
+  Object.keys(map).forEach(k => { if(k.includes('|||') && map[k].isrc) list.push(map[k]); });
+  if(!list.length) return null;
+  const run = () => {
+    let added = 0, updated = 0, kept = 0;
+    // titres déjà connus de FPA sous une autre écriture de l'artiste
+    const byTitle = new Map();
+    Object.keys(songAttributes || {}).forEach(k => { const [ar, ti] = k.split('|||'); const t = isrcTitleKey(ti); let l = byTitle.get(t); if(!l) byTitle.set(t, l = []); l.push([k, ar]); });
+    const setOne = (a, isrc) => {
+      if(a.isrc === isrc){ if(a.isrcSrc !== 'manual') a.isrcSrc = 'yacast'; return; }
+      if(!a.isrc){ a.isrc = isrc; a.isrcSrc = 'yacast'; added++; }
+      else if(a.isrcSrc === 'manual'){ kept++; }
+      else { a.isrc = isrc; a.isrcSrc = 'yacast'; updated++; }
+    };
+    list.forEach(e => {
+      const own = comiteKey(e.title, e.artist);
+      setOne(getSongAttributes(e.title, e.artist), e.isrc);
+      (byTitle.get(isrcTitleKey(e.title)) || []).forEach(([k, ar]) => { if(k !== own && songAttributes[k] && isrcArtistMatch(ar, e.artist)) setOne(songAttributes[k], e.isrc); });
+    });
+    if(added || updated) songAttributesSaveToStorage();
+    return { total: list.length, added, updated, kept };
+  };
+  if(typeof songAttributesLoaded !== 'undefined' && !songAttributesLoaded){
+    setTimeout(function wait(){ if(songAttributesLoaded) run(); else setTimeout(wait, 500); }, 500);
+    return { total: list.length, deferred: true };
+  }
+  return run();
 }
 
 function parseAirplayFile(arrayBuffer){
@@ -9605,10 +9692,10 @@ function handleAirplayImportTyped(file, expectedType){
     const typeLabel = (AIRPLAY_TYPES.find(t => t.key === type) || {}).label || type;
     if(type === airplayReferenceType){
       setAirplayReferenceType(type, true);
-      showToast('✓ Airplay ' + typeLabel + ' chargé — ' + n + ' titres', 'success');
+      showToast('✓ Airplay ' + typeLabel + ' chargé — ' + n + ' titres' + (res.isrcInfo && (res.isrcInfo.added || res.isrcInfo.updated) ? ' · ' + (res.isrcInfo.added + res.isrcInfo.updated) + ' ISRC renseignés' : ''), 'success');
     } else {
       renderAirplayImportZones();
-      showToast('✓ Airplay ' + typeLabel + ' chargé (' + n + ' titres) — pas la référence active actuellement', 'success');
+      showToast('✓ Airplay ' + typeLabel + ' chargé (' + n + ' titres) — pas la référence active actuellement' + (res.isrcInfo && (res.isrcInfo.added || res.isrcInfo.updated) ? ' · ' + (res.isrcInfo.added + res.isrcInfo.updated) + ' ISRC renseignés' : ''), 'success');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -9746,10 +9833,10 @@ function handleLiveImportTyped(file, expectedType){
       syncLiveViewFromStore();
       renderHomeLiveCard();
       renderLivePage();
-      showToast('✓ Live ' + typeLabel + ' chargé — ' + n + ' titres' + (persisted ? '' : ' (volumineux : ne survivra pas à un rechargement)'), 'success');
+      showToast('✓ Live ' + typeLabel + ' chargé — ' + n + ' titres' + (persisted ? '' : ' (volumineux : ne survivra pas à un rechargement)') + (res.isrcInfo && (res.isrcInfo.added || res.isrcInfo.updated) ? ' · ' + (res.isrcInfo.added + res.isrcInfo.updated) + ' ISRC renseignés' : ''), 'success');
     } else {
       renderLiveImportZone();
-      showToast('✓ Live ' + typeLabel + ' chargé (' + n + ' titres) — pas la référence active actuellement', 'success');
+      showToast('✓ Live ' + typeLabel + ' chargé (' + n + ' titres) — pas la référence active actuellement' + (res.isrcInfo && (res.isrcInfo.added || res.isrcInfo.updated) ? ' · ' + (res.isrcInfo.added + res.isrcInfo.updated) + ' ISRC renseignés' : ''), 'success');
     }
   };
   reader.readAsArrayBuffer(file);
@@ -25458,6 +25545,7 @@ async function openTevByInfo(info){
   // exhaustive et les graphiques d'évolution (même store songAttributes) :
   // une correction ici se répercute directement sur les deux.
   const songAttrs = getSongAttributes(title, artist);
+  try{ isrcFillFromYacast(title, artist, songAttrs); }catch(e){}
   sections.push(`<div style="display:flex;align-items:center;gap:12px;margin:26px 0 14px">
     <div style="flex:1;height:3px;background:linear-gradient(90deg,var(--border) 0%,var(--cyan) 50%,var(--border) 100%);border-radius:2px"></div>
     <span style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap">🏷️ Song Attributs</span>
@@ -25563,7 +25651,7 @@ async function openTevByInfo(info){
     <label style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">ISRC
       <div style="display:flex;gap:6px;margin-top:5px">
         <input id="tevIsrcInput" type="text" placeholder="rempli automatiquement (MusicBrainz)" value="${escHtml(songAttrs.isrc || '')}"
-          onchange="updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','isrc',this.value)"
+          onchange="updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','isrc',this.value.trim().toUpperCase());getSongAttributes('${jsAttrEscape(title)}','${jsAttrEscape(artist)}').isrcSrc=this.value.trim()?'manual':''"
           style="flex:1;padding:7px 9px;border-radius:7px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;color:var(--navy);background:var(--bg)">
         <button onclick="tevFetchMusicBrainz('${jsAttrEscape(title)}','${jsAttrEscape(artist)}')" title="Rechercher l'ISRC et la date de sortie MusicBrainz maintenant (normalement automatique en tâche de fond après import) — la date de sortie officielle ci-dessus est alors remplacée par celle de MusicBrainz, plus fiable qu'iTunes"
           style="flex-shrink:0;padding:0 11px;border-radius:7px;border:1.5px solid var(--border);background:var(--white);color:var(--muted);cursor:pointer;font-size:13px">🔍</button>
