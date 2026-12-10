@@ -3384,7 +3384,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
             <span id="tevLifecycleBadge"></span>
           </div>
           <div id="tevExportDate" style="display:none;font-size:11px;color:var(--muted);margin-top:4px"></div>
-          <div id="tevMembership" data-html2canvas-ignore="true" style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap"></div>
+          <div id="tevMembership" data-html2canvas-ignore="true" style="display:inline-block;margin-top:8px;--navy:#0B1D3A;--bg:#F0F3F9;--white:#FFFFFF;--border:#DDE3EE;--muted:#8A94A6"></div>
+          <style>#tevMembership .membership-menu, #tevMembership .membership-menu label{color:#0B1D3A!important;text-align:left}</style>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative">
@@ -4343,6 +4344,10 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 
 <!-- PAGE RESULTS -->
 <div id="pageResults" style="display:none">
+  <style>
+    /* v30.324 — page Fit Score : ni Airplay ni import Spotify (chargé ailleurs) */
+    #pageResults #airplayPeriodStatus, #pageResults #airplaySep, #pageResults #spotifyImportZone{display:none!important}
+  </style>
 
   <!-- Baromètre santé (remplace le récapitulatif Fit Point et les compteurs de quadrants) -->
   <div id="fitHealthBox" style="margin-bottom:12px"></div>
@@ -4463,9 +4468,9 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   <div id="driveSyncPanel" style="display:none"></div>
 
   <!-- Table header -->
-  <div id="tableHeader" style="gap:4px;padding:8px 12px;font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--text2);background:var(--white);border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--cyan);margin-bottom:4px;display:grid;position:sticky;top:68px;z-index:10;box-shadow:0 3px 10px rgba(11,29,58,.08)">
+  <div id="tableHeader" style="gap:10px;padding:10px 16px;font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--text2);background:var(--white);border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--cyan);margin-bottom:4px;display:grid;position:sticky;top:68px;z-index:10;box-shadow:0 3px 10px rgba(11,29,58,.08)">
   </div>
-  <div id="tableBody" style="display:flex;flex-direction:column;gap:3px"></div>
+  <div id="tableBody" style="display:flex;flex-direction:column;gap:7px"></div>
 
   <!-- Légende -->
   <div class="card" style="margin-top:28px">
@@ -4781,8 +4786,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.323';
-const FPA_BUILD_ISO = '2026-12-09T11:37:49Z';
+const FPA_VERSION   = 'v30.324';
+const FPA_BUILD_ISO = '2026-12-10T09:15:44Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -10679,6 +10684,8 @@ function renderTable(){
   const fq=document.getElementById('filterQ').value;
   const fs=document.getElementById('filterSound').value;
   const fl=document.getElementById('filterLang').value;
+  // v30.324 — plus d'Airplay sur cette page : un ancien tri Airplay retombe sur le tri par quadrant
+  { const ss = document.getElementById('sortBy'); if(ss && ss.value.startsWith('airplay_')){ ss.value = 'quadrant'; airplaySortKey = null; } }
   const sort=document.getElementById('sortBy').value;
   let data=analysisResult;
   if(fq!=='ALL')data=data.filter(r=>r.q===fq);
@@ -10726,21 +10733,27 @@ function renderTable(){
   // Shazam et Spotify retirés du tableau principal (déjà disponibles en pages
   // complètes dédiées, voir Classements) et remplacés par une colonne
   // Diffusions cumulées, triable comme les colonnes airplay.
-  const BASE_COLS = '44px 26px minmax(0,1fr) 132px 82px 50px';
-  const MAIN_TABLE_RADIOS = AIRPLAY_RADIOS.filter(r => r.key !== 'nost');
-  const apColsStr = airplayLoaded ? MAIN_TABLE_RADIOS.map(r => r.own ? '36px' : '32px').join(' ') : '';
+  // v30.324 — page Fit Score allégée : plus de colonnes Airplay (consultables dans
+  // Classements et les fiches Song Metrics) ; lignes plus aérées.
+  const BASE_COLS = '52px 30px minmax(0,1fr) 150px 120px 96px';
+  const MAIN_TABLE_RADIOS = [];
+  const apColsStr = '';
   const gridCols  = BASE_COLS + (apColsStr ? ' '+apColsStr : '');
 
   // Injecter la grille via une feuille de style dynamique → UNE source de vérité
   let styleTag = document.getElementById('gridStyle');
   if(!styleTag){ styleTag=document.createElement('style'); styleTag.id='gridStyle'; document.head.appendChild(styleTag); }
-  styleTag.textContent = `.grid-row { display:grid; grid-template-columns:${gridCols}; gap:4px; align-items:center; }`;
+  styleTag.textContent = `.grid-row { display:grid; grid-template-columns:${gridCols}; gap:10px; align-items:center; }
+    #tableBody .grid-row > div:nth-child(3) > div:first-child { font-size:13.5px !important; }
+    #tableBody .grid-row > div:nth-child(3) > div:nth-child(2) { font-size:12px !important; margin-top:3px !important; }
+    #tableBody .grid-row > div:nth-child(5) { padding:6px 8px !important; }
+    #tableBody .grid-row > div:nth-child(5) > span { font-size:15px !important; }`;
 
   // Reconstruire le header avec la même classe
   const hdrEl = document.getElementById('tableHeader');
   hdrEl.className = 'grid-row';
   hdrEl.style.gridTemplateColumns = '';  // effacer l'éventuel style inline résiduel
-  const apHdrCells = airplayLoaded ? MAIN_TABLE_RADIOS.map(r=>{
+  const apHdrCells = (airplayLoaded && MAIN_TABLE_RADIOS.length) ? MAIN_TABLE_RADIOS.map(r=>{
     const isActive = airplaySortKey === r.key;
     const isRankCol = AIRPLAY_RANK_KEYS.includes(r.key);
     const sortTitle = isRankCol ? `Trier par ${r.label} classement ↑` : `Trier par ${r.label} passages ↓`;
@@ -10756,11 +10769,11 @@ function renderTable(){
   const diffSortActive = sort === 'diff';
   const diffArrow = diffSortActive ? `<span style='font-size:8px'>▼</span>` : '';
   hdrEl.innerHTML =
-    '<span>RNK</span><span></span><span>TITRE / ARTISTE</span><span>QUADRANT</span><span>FIT SCORE</span>' +
-    `<span title="Trier par Diffusions cumulées ↓" onclick="sortByDiffusions()"
-       style="cursor:pointer;font-size:9px;font-weight:800;color:${diffSortActive?'var(--cyan)':'var(--text2)'};
+    '<span>RNK</span><span></span><span>TITRE / ARTISTE</span><span>QUADRANT</span><span style="text-align:center">FIT SCORE</span>' +
+    `<span title="Trier par nombre de passages (diffusions cumulées) ↓" onclick="sortByDiffusions()"
+       style="cursor:pointer;font-size:10px;font-weight:800;color:${diffSortActive?'var(--cyan)':'var(--text2)'};
               ${diffSortActive?'text-decoration:underline;text-underline-offset:3px;':''}
-              user-select:none;display:flex;align-items:center;justify-content:center;gap:2px">DIFF.${diffArrow}</span>` +
+              user-select:none;display:flex;align-items:center;justify-content:center;gap:2px">PASSAGES${diffArrow}</span>` +
     apHdrCells;
 
 
@@ -10770,7 +10783,7 @@ function renderTable(){
     const fc=fitScoreColor(fp);
     const fs=fitScoreStyle(fp);
 
-    const apCells = airplayLoaded
+    const apCells = (airplayLoaded && MAIN_TABLE_RADIOS.length)
       ? MAIN_TABLE_RADIOS.map((radio,idx)=>airplayCell(radio, r.airplay, idx)).join('')
       : '';
 
@@ -10778,10 +10791,10 @@ function renderTable(){
     // voir rowDiffValue, colonne dédiée triable au même titre que l'airplay.
     const diffVal = rowDiffValue(r);
     const diffCellHtml = diffVal != null
-      ? `<div style="font-size:10px;font-weight:700;color:var(--text2);text-align:center;font-variant-numeric:tabular-nums" title="Diffusions cumulées ${escHtml(STATION_LABELS[ACTIVE_STATION])}">${diffVal}</div>`
-      : `<div style="font-size:10px;color:var(--border);text-align:center">–</div>`;
+      ? `<div style="font-size:13px;font-weight:800;color:var(--navy);text-align:center;font-variant-numeric:tabular-nums" title="Nombre de passages cumulés sur ${escHtml(STATION_LABELS[ACTIVE_STATION])}">${diffVal}</div>`
+      : `<div style="font-size:12px;color:var(--border);text-align:center">–</div>`;
 
-    return `<div class="grid-row" style="padding:9px 12px;border-radius:8px;background:${c.rowBg};border:1.5px solid ${r.isAnchor?c.rowBorder:'var(--border)'};box-shadow:${r.isAnchor?'var(--shadow)':'none'}">
+    return `<div class="grid-row" style="padding:13px 16px;border-radius:10px;background:${c.rowBg};border:1.5px solid ${r.isAnchor?c.rowBorder:'var(--border)'};box-shadow:${r.isAnchor?'var(--shadow)':'none'}">
       <span style="color:var(--muted);font-size:11px;font-weight:600">${r.isAnchor?'⚓':r.rnk||'–'}</span>
       ${spotifyLink(r.artist, r.title)}
       <div style="min-width:0">
@@ -25253,15 +25266,8 @@ function tevRenderMembership(title, artist){
   if(!el) return;
   if(title !== undefined) tevMemCur = { title: title || '', artist: artist || '' };
   if(!tevMemCur || !tevMemCur.title){ el.innerHTML = ''; return; }
-  const t = tevMemCur.title, a = tevMemCur.artist, st = STATION_LABELS[ACTIVE_STATION] || '';
-  const items = [
-    ['playlist', '🎵', 'Playlist', '#0DA76B', isInPlaylist(t, a)],
-    ['comite', '⭐', 'Comité d\'Écoute', 'var(--navy)', isInComite(t, a)],
-    ['mkt', '📣', 'Marketing antenne', '#E6007E', typeof isInMarketing === 'function' && isInMarketing(t, a)]
-  ];
-  el.innerHTML = items.map(([k, ic, lab, col, on]) => `<button type="button" onclick="tevToggleMembership('${k}')" title="${on ? 'Retirer de' : 'Ajouter à'} : ${lab} ${escHtml(st)}"
-    style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:5px 11px;border-radius:20px;cursor:pointer;border:1.5px solid ${col};background:${on ? col : 'var(--white)'};color:${on ? '#fff' : col}">${on ? '✓' : '+'} ${ic} ${lab}</button>`).join('')
-    + `<span style="font-size:10.5px;color:var(--muted);align-self:center">${escHtml(st)}</span>`;
+  // v30.324 — même bouton « + » discret que dans les classements (menu Comité / Playlist / Marketing)
+  el.innerHTML = comiteCheckbox(tevMemCur.title, tevMemCur.artist);
 }
 function tevToggleMembership(k){
   if(!tevMemCur) return;
@@ -25490,12 +25496,13 @@ async function openTevByInfo(info){
         ${buildEvoCard('Airplay RFM', '📻', chartsSeries.airplay.rfm,       {color:'#8E44AD',       invert:false, unit:'Passages', title, artist})}
         ${buildEvoCard('Airplay NRJ', '📻', chartsSeries.airplay.nrj,       {color:'var(--navy2)',  invert:false, unit:'Passages', title, artist})}
         ${buildEvoCard('Airplay RTL2', '📻', chartsSeries.airplay.rtl2,     {color:'#E85D2C',       invert:false, unit:'Passages', title, artist})}
+        ${buildEvoCard('Airplay ICI', '📻', chartsSeries.airplay.ici,       {color:'#0D9488',       invert:false, unit:'Passages', title, artist})}
         ${buildEvoCard('Airplay Indés', '📻', chartsSeries.airplay.indes,  {color:'var(--purple)', invert:true, unit:'Rang', title, artist})}
       </div>`);
 
       // Radios déjà promues en cartes pleine taille ci-dessus (Général/E2/NRJ/RTL2/Indés) —
       // on ne les répète pas dans la liste compacte par radio, qui garde les autres.
-      const promotedKeys = ['rg', 'e2', 'rfm', 'nrj', 'rtl2', 'indes'];
+      const promotedKeys = ['rg', 'e2', 'rfm', 'nrj', 'rtl2', 'ici', 'indes'];
       const airplayRows = AIRPLAY_RADIOS
         .filter(rad => !promotedKeys.includes(rad.key))
         .filter(rad => chartsSeries.airplay[rad.key] && chartsSeries.airplay[rad.key].length)
