@@ -4786,8 +4786,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.324';
-const FPA_BUILD_ISO = '2026-12-10T09:15:44Z';
+const FPA_VERSION   = 'v30.325';
+const FPA_BUILD_ISO = '2026-12-10T09:58:38Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -25378,9 +25378,11 @@ async function openTevByInfo(info){
   tevRenderMembership(title, artist);
   tevUpdateEditButtonsVisibility(title, artist);
   const tevCatBadgeEl = document.getElementById('tevCategoryBadge');
-  if(tevCatBadgeEl) tevCatBadgeEl.innerHTML = playlistCategoryBadgeHtml(title, artist);
+  // v30.325 — catégorie lisible sur le bandeau sombre (texte foncé sur fond clair)
+  if(tevCatBadgeEl){ const cat = playlistCategoryFor(title, artist); tevCatBadgeEl.innerHTML = cat ? `<span title="Catégorie Playlist" style="background:#EEF2F8;border:1px solid #C9D3E3;border-radius:4px;font-size:10px;font-weight:800;color:#0B1D3A!important;-webkit-text-fill-color:#0B1D3A;padding:1px 6px">${escHtml(cat)}</span>` : ''; }
+  // le cycle de vie est affiché dans la partie Recherche musicale (Call Out), plus dans le titre
   const tevLifecycleBadgeEl = document.getElementById('tevLifecycleBadge');
-  if(tevLifecycleBadgeEl) tevLifecycleBadgeEl.innerHTML = lifecycleFamilyBadgeHtml(title, artist);
+  if(tevLifecycleBadgeEl) tevLifecycleBadgeEl.innerHTML = '';
   document.getElementById('tevBody').innerHTML = '<div style="text-align:center;padding:50px;color:var(--muted);font-size:13px">⏳ Chargement de l\'historique complet…</div>';
   populateTevLogosRow();
   const playBadge = document.getElementById('tevPlayBadge');
@@ -25453,7 +25455,7 @@ async function openTevByInfo(info){
   // donc replier cette section avant d'exporter suffit à l'exclure du
   // PNG/PDF généré, sans logique supplémentaire côté export.
   sections.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;cursor:pointer;user-select:none" onclick="toggleTevCallOutSection()" title="${tevCallOutCollapsed ? 'Déplier' : "Replier (masqué à l'export si replié)"}">
-    <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">📋 Recherche musicale ${escHtml(STATION_LABELS[ACTIVE_STATION])}</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">📋 Recherche musicale ${escHtml(STATION_LABELS[ACTIVE_STATION])}</div>${(() => { try{ const lb = lifecycleFamilyBadgeHtml(title, artist); return lb ? '<span onclick="event.stopPropagation()" title="Cycle de vie">' + lb + '</span>' : ''; }catch(e){ return ''; } })()}</div>
     <svg id="tevCallOutChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted);flex-shrink:0;transition:transform .15s;transform:rotate(${tevCallOutCollapsed ? '-90' : '0'}deg)"><polyline points="6 9 12 15 18 9"/></svg>
   </div>`);
   sections.push(`<div id="tevCallOutSection" style="display:${tevCallOutCollapsed ? 'none' : 'grid'};grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:22px">
