@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.326';
-const FPA_BUILD_ISO = '2026-12-15T08:22:39Z';
+const FPA_VERSION   = 'v30.327';
+const FPA_BUILD_ISO = '2026-12-15T13:05:52Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -25694,6 +25694,7 @@ async function openTevByInfo(info){
     </label>
     <label style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">ISRC
       <div style="display:flex;gap:6px;margin-top:5px">
+        <button onclick="fpaIsrcDupOpenFor('${jsAttrEscape(title)}','${jsAttrEscape(artist)}')" title="Relier ce titre à une autre écriture (même enregistrement) : doublons ISRC ou recherche manuelle" style="flex-shrink:0;order:2;padding:0 10px;border-radius:7px;border:1.5px solid var(--border);background:var(--white);color:var(--muted);cursor:pointer;font-size:12px">🔗</button>
         <input id="tevIsrcInput" type="text" placeholder="fourni par les fichiers Yacast" value="${escHtml(songAttrs.isrc || '')}"
           onchange="updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','isrc',this.value.trim().toUpperCase());getSongAttributes('${jsAttrEscape(title)}','${jsAttrEscape(artist)}').isrcSrc=this.value.trim()?'manual':''"
           style="flex:1;padding:7px 9px;border-radius:7px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;color:var(--navy);background:var(--bg)">
@@ -28124,8 +28125,15 @@ function fpaKnownTitles(){
   try{ (historyCache || []).forEach(v => { const kind = /omt/i.test((v.name || '') + (v.type || '')) ? 'OMT' : 'Call Out'; (v.sheets || []).forEach(sh => (sh.rows || []).forEach(r => add(r.t, r.a, kind))); }); }catch(e){}
   try{ const days = (dailyProgStore && dailyProgStore[ACTIVE_STATION]) || {}; Object.keys(days).sort().slice(-60).forEach(d => (days[d].items || []).forEach(it => add(it.title, it.artist, 'Prog quotidienne'))); }catch(e){}
   try{ Object.entries(spotifyData || {}).forEach(([k, v]) => { if(v && v.title) add(v.title, v.artist, 'Spotify'); }); }catch(e){}
-  // ISRC enregistrés dans les attributs (hors MusicBrainz)
-  out.forEach(e => { const a = songAttributes[e.k]; if(a && a.isrc && (a.isrcSrc === 'yacast' || a.isrcSrc === 'manual') && !e.isrc) e.isrc = a.isrc; });
+  // ISRC enregistrés dans les attributs (hors MusicBrainz) — y compris pour des
+  // écritures Yacast de semaines qui ne sont plus chargées (noms normalisés)
+  Object.entries(songAttributes || {}).forEach(([k, a]) => {
+    if(!a || !a.isrc || (a.isrcSrc !== 'yacast' && a.isrcSrc !== 'manual')) return;
+    const e = out.get(k);
+    if(e){ if(!e.isrc) e.isrc = a.isrc; return; }
+    const [ar, ti] = k.split('|||');
+    if(ar && ti) out.set(k, { k, t: titleCaseDisplay(ti), a: titleCaseDisplay(ar), src: new Set([a.isrcSrc === 'yacast' ? 'Yacast' : 'Attributs']), isrc: a.isrc });
+  });
   return out;
 }
 /** Groupes de titres de même ISRC sous des écritures différentes, pas encore fusionnés. */
@@ -28133,21 +28141,22 @@ function fpaIsrcDuplicateGroups(){
   const U = fpaKnownTitles(), L = fpaLinks();
   const withIsrc = [...U.values()].filter(e => e.isrc);
   if(!withIsrc.length) return [];
-  // index des titres connus par mot du titre (sans parenthèses)
-  const byWord = new Map();
-  U.forEach(e => { isrcTitleKey(e.t).split(' ').filter(w => w.length > 2).forEach(w => { let l = byWord.get(w); if(!l) byWord.set(w, l = []); l.push(e); }); });
+  // index des titres connus par artiste (« Jamie Miller feat. X » → jamie miller, x)
+  const byArt = new Map();
+  U.forEach(e => { isrcArtistSet(e.a).forEach(w => { let l = byArt.get(w); if(!l) byArt.set(w, l = []); l.push(e); }); });
+  const compact = t => isrcTitleKey(t).replace(/\s+/g, '');
   const groups = new Map();      // isrc → Map(k → {e, sure})
   const put = (isrc, e, sure) => { let g = groups.get(isrc); if(!g) groups.set(isrc, g = new Map()); const x = g.get(e.k); if(!x || (sure && !x.sure)) g.set(e.k, { e, sure }); };
   withIsrc.forEach(y => {
     put(y.isrc, y, true);
-    const tk = isrcTitleKey(y.t), cand = new Set();
-    tk.split(' ').filter(w => w.length > 2).forEach(w => (byWord.get(w) || []).forEach(e => cand.add(e)));
-    if(!tk.split(' ').some(w => w.length > 2)) U.forEach(e => { if(isrcTitleKey(e.t) === tk) cand.add(e); });
+    const tc = compact(y.t), cand = new Set();
+    isrcArtistSet(y.a).forEach(w => (byArt.get(w) || []).forEach(e => cand.add(e)));
     cand.forEach(e => {
       if(e.k === y.k) return;
       if(e.isrc){ if(e.isrc === y.isrc) put(y.isrc, e, true); return; }   // ISRC différent : autre version
-      const ts = similarity(tk, isrcTitleKey(e.t));
-      if(ts >= 0.85 && isrcArtistMatch(y.a, e.a)) put(y.isrc, e, false);
+      const ec = compact(e.t);
+      // « Baby doll » = « Babydoll » = « Baby Doll (feat. X) »
+      if(ec === tc || (Math.min(ec.length, tc.length) >= 5 && (ec.includes(tc) || tc.includes(ec))) || similarity(ec, tc) >= 0.85) put(y.isrc, e, false);
     });
   });
   const out = [];
@@ -28169,6 +28178,10 @@ function fpaPreferredMember(members){
 
 /* ── Fenêtre « Titres en double » ── */
 let fpaDupCache = null;
+function fpaIsrcDupOpenFor(title, artist){
+  fpaIsrcDupOpen(fpaRawKey(title, artist));
+  const m = document.getElementById('fpaDupModal'); if(m){ m.dataset.t = title; m.dataset.a = artist; }
+}
 function fpaIsrcDupOpen(onlyKey){
   let m = document.getElementById('fpaDupModal');
   if(!m){
@@ -28178,6 +28191,7 @@ function fpaIsrcDupOpen(onlyKey){
     document.body.appendChild(m);
   }
   m.style.display = 'flex';
+  if((m.dataset.only || '') !== (onlyKey || '')){ delete m.dataset.t; delete m.dataset.a; }
   m.dataset.only = onlyKey || '';
   fpaDupCache = fpaIsrcDuplicateGroups();
   fpaIsrcDupRender();
@@ -28212,12 +28226,47 @@ function fpaIsrcDupRender(){
             <button class="btn-primary" onclick="fpaIsrcDupMerge(${gi})" style="font-size:11px;padding:4px 12px">Fusionner</button></div>
         </div>`;
       }).join('') : `<div style="font-size:12.5px;color:var(--muted);padding:14px 0">${only ? 'Aucune autre écriture de ce titre avec le même ISRC.' : 'Aucun doublon détecté. Les ISRC viennent des fichiers Yacast importés.'}</div>`}
+      ${only ? `<div style="margin-top:6px;padding-top:10px;border-top:1.5px solid var(--border)">
+        <div style="font-size:12px;font-weight:800;color:var(--navy)">Relier manuellement</div>
+        <div style="font-size:11px;color:var(--muted);margin:2px 0 6px">Cherchez l'autre écriture du titre (titre ou artiste) : elle sera fusionnée sous l'écriture de cette fiche.</div>
+        <input id="fpaDupSearch" type="text" placeholder="ex. babydoll, jamie miller…" oninput="fpaDupSearchRender()" style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1.5px solid var(--border);font-size:12.5px">
+        <div id="fpaDupSearchRes" style="margin-top:6px"></div></div>` : ''}
       ${linked.length && !only ? `<details style="margin-top:12px"><summary style="font-size:12px;font-weight:800;color:var(--navy);cursor:pointer">Titres déjà fusionnés (${linked.length})</summary>
         ${linked.map(([ck, g]) => `<div style="font-size:12px;padding:6px 0;border-top:1px solid var(--border)">${g.map(x => `<div style="display:flex;align-items:center;gap:6px;padding:2px 0">${x.k === ck ? '<b style="color:var(--cyan)">●</b>' : '<span style="color:var(--muted)">○</span>'} <span>${escHtml(x.t)} <span style="color:var(--muted)">— ${escHtml(x.a)}</span></span>
           ${x.k !== ck ? `<button class="btn-ghost" onclick="fpaUnlinkTitle('${jsAttrEscape(x.k)}');fpaIsrcDupOpen()" style="font-size:10px;padding:1px 8px;margin-left:auto">Dissocier</button>` : ''}</div>`).join('')}</div>`).join('')}</details>` : ''}
     </div>
     ${G.length > 1 && sure ? `<div style="padding:12px 20px;border-top:1.5px solid var(--border);display:flex;justify-content:flex-end"><button class="btn-primary" onclick="fpaIsrcDupMergeAllSure()" style="font-size:12px;padding:7px 14px">Fusionner les ${sure} doublons certains</button></div>` : ''}
   </div>`;
+}
+function fpaDupSearchRender(){
+  const m = document.getElementById('fpaDupModal'), el = document.getElementById('fpaDupSearchRes'), inp = document.getElementById('fpaDupSearch');
+  if(!m || !el || !inp) return;
+  const q = norm(inp.value || ''), only = m.dataset.only;
+  if(q.length < 2){ el.innerHTML = ''; return; }
+  const ck = fpaCanonKey(only);
+  const res = [...fpaKnownTitles().values()].filter(e => fpaCanonKey(e.k) !== ck && (norm(e.t).includes(q) || norm(e.a).includes(q) || norm(e.t).replace(/\s+/g, '').includes(q.replace(/\s+/g, '')))).slice(0, 12);
+  fpaDupSearchList = res;
+  el.innerHTML = res.length ? res.map((e, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:12px;border-top:1px solid var(--border)">
+      <span style="flex:1"><b style="color:var(--navy)">${escHtml(e.t)}</b> <span style="color:var(--text2)">— ${escHtml(e.a)}</span> <span style="font-size:9.5px;color:var(--muted)">${escHtml([...e.src].join(', '))}${e.isrc ? ' · ' + escHtml(e.isrc) : ''}</span></span>
+      <button class="btn-primary" onclick="fpaDupManualMerge(${i})" style="font-size:10.5px;padding:3px 10px">Fusionner</button></div>`).join('')
+    : '<div style="font-size:11.5px;color:var(--muted)">Aucun titre trouvé.</div>';
+}
+let fpaDupSearchList = [];
+function fpaDupManualMerge(i){
+  const m = document.getElementById('fpaDupModal'), e = fpaDupSearchList[i]; if(!m || !e) return;
+  const ref = fpaDupRefFromKey(m.dataset.only);
+  if(!confirm('Fusionner « ' + e.t + ' — ' + e.a + ' » sous « ' + ref.t + ' — ' + ref.a + ' » ?')) return;
+  fpaMergeTitles(ref, [{ t: e.t, a: e.a }]);
+  showToast('✓ Fusionné sous « ' + ref.t + ' — ' + ref.a + ' »', 'success');
+  fpaIsrcDupOpen(m.dataset.only);
+  try{ if(document.getElementById('modalTitleEvolution').style.display !== 'none') openTevByInfo({ title: ref.t, artist: ref.a }); }catch(err){}
+}
+/** Titre affiché (écriture d'origine) correspondant à une clé. */
+function fpaDupRefFromKey(k){
+  const m = document.getElementById('fpaDupModal');
+  if(m && m.dataset.t) return { t: m.dataset.t, a: m.dataset.a };
+  const e = fpaKnownTitles().get(k); if(e) return { t: e.t, a: e.a };
+  const [a, t] = k.split('|||'); return { t: titleCaseDisplay(t), a: titleCaseDisplay(a) };
 }
 function fpaIsrcDupMerge(gi){
   const g = (fpaDupCache || [])[gi]; if(!g) return;
@@ -28255,7 +28304,7 @@ function fpaTevDupHtml(title, artist){
   const others = G[0].members.filter(x => fpaCanonKey(x.k) !== fpaCanonKey(fpaRawKey(title, artist)));
   return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;margin-bottom:14px;border-radius:10px;background:#FFF7ED;border:1.5px solid #F5C26B;font-size:12px;color:#7C4A03">
     <span>🔗 Même ISRC (${escHtml(G[0].isrc)}) que ${others.slice(0, 2).map(x => '« ' + escHtml(x.t) + ' — ' + escHtml(x.a) + ' »').join(', ')}${others.length > 2 ? '…' : ''} : ses données ne sont peut-être pas toutes réunies ici.</span>
-    <button class="btn-primary" onclick="fpaIsrcDupOpen('${jsAttrEscape(fpaRawKey(title, artist))}')" style="font-size:11px;padding:4px 11px;margin-left:auto;white-space:nowrap">Fusionner…</button></div>`;
+    <button class="btn-primary" onclick="fpaIsrcDupOpenFor('${jsAttrEscape(title)}','${jsAttrEscape(artist)}')" style="font-size:11px;padding:4px 11px;margin-left:auto;white-space:nowrap">Fusionner…</button></div>`;
 }
 setTimeout(() => {
   try{ fpaSyncRegister({
