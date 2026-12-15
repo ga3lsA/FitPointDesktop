@@ -547,6 +547,11 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
           Historique
           <span id="historyBadgeProxy" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
         </button>
+        <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();fpaIsrcDupOpen()" title="Même enregistrement (même ISRC) sous plusieurs écritures : fusionner">
+          <span style="font-size:11px">🔗</span>
+          Titres en double
+          <span id="fpaDupBadge" style="display:none;background:#F59E0B;color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
+        </button>
       </div>
     </div>
     <button id="analyseTabBtn" class="btn-ghost admin-only" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="toggleAnalysePage()" title="Analyse exhaustive de la programmation musicale sur une semaine">
@@ -4786,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.325';
-const FPA_BUILD_ISO = '2026-12-10T09:58:38Z';
+const FPA_VERSION   = 'v30.326';
+const FPA_BUILD_ISO = '2026-12-15T08:22:39Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -6866,7 +6871,7 @@ async function mbRunEnrichment(){
           mbEnrichRetryQueue.push(item); // échec technique (proxy injoignable, timeout…) : retenté, jamais marqué "notfound"
         } else {
           if(result.mbid) attrs.mbid = result.mbid;
-          if(result.isrc && !attrs.isrc) attrs.isrc = result.isrc;
+          // v30.326 : l'ISRC ne vient plus de MusicBrainz (seulement de Yacast ou d'une saisie)
           // MusicBrainz est considéré plus fiable qu'iTunes pour la date de
           // sortie (première sortie connue toutes éditions confondues,
           // contre la fiche iTunes trouvée qui peut être une réédition) —
@@ -6874,7 +6879,7 @@ async function mbRunEnrichment(){
           // trouvée. Si MusicBrainz ne trouve rien, la date iTunes/saisie
           // manuelle existante n'est jamais touchée.
           if(result.releaseDate) attrs.releaseDate = result.releaseDate;
-          attrs.mbStatus = (result.isrc || result.releaseDate) ? 'found' : 'notfound';
+          attrs.mbStatus = result.releaseDate ? 'found' : 'notfound';
           songAttributesSaveToStorage();
           mbRefreshOpenTevFields(item.title, item.artist);
         }
@@ -8156,6 +8161,12 @@ function computeE2RankMap(){
  *  ressemblaient textuellement (repéré sur des titres comme "Gims Soleil"
  *  ou "Hugel" affichant un rang RFM alors qu'ils n'y sont pas diffusés). */
 function findE2Rank(e2RankMap, title, artist){
+  const r = findE2RankRaw(e2RankMap, title, artist);
+  if(r != null) return r;
+  for(const v of fpaAliasVariants(title, artist)){ const x = findE2RankRaw(e2RankMap, v.t, v.a); if(x != null) return x; }
+  return r;
+}
+function findE2RankRaw(e2RankMap, title, artist){
   const k1 = norm(artist) + '|||' + norm(title);
   if(e2RankMap[k1] !== undefined) return e2RankMap[k1];
   const nt = norm(title), na = norm(artist);
@@ -8667,7 +8678,13 @@ function similarityPrep(pa, pb){
   return union > 0 ? inter / union : 0;
 }
 
-function findInChart(chart,title,artist){
+function findInChart(chart, title, artist){
+  const r = findInChartRaw(chart, title, artist);
+  if(r != null) return r;
+  for(const v of fpaAliasVariants(title, artist)){ const x = findInChartRaw(chart, v.t, v.a); if(x != null) return x; }
+  return r;
+}
+function findInChartRaw(chart,title,artist){
   const nt=norm(title),na=norm(artist);
   let best=null,bestScore=0;
   for(const [rank,entry] of Object.entries(chart)){
@@ -9588,6 +9605,12 @@ function renderAirplayImportZones(){
 }
 
 function findAirplay(title, artist){
+  const r = findAirplayRaw(title, artist);
+  if(r) return r;
+  for(const v of fpaAliasVariants(title, artist)){ const x = findAirplayRaw(v.t, v.a); if(x) return x; }
+  return r;
+}
+function findAirplayRaw(title, artist){
   if(!airplayLoaded) return null;
   const k1 = norm(artist||'') + '|||' + norm(title||'');
   if(airplayData[k1]) return airplayData[k1];
@@ -13808,6 +13831,12 @@ function histRowsIndex(rows){
  *  Grande à la place de « Hate That I Made You Love Me ») — d'où des Pot /
  *  Fit / Fam Scores d'un autre titre. */
 function histBestRows(rows, qT, qA, nA){
+  const r = histBestRowsCore(rows, qT, qA, nA);
+  if(r.length || !qT || qT.raw0) return r;
+  for(const al of fpaAliasPrepFor(qT.n)){ const x = histBestRowsCore(rows, al.qT, al.qA, nA); if(x.length) return x; }
+  return r;
+}
+function histBestRowsCore(rows, qT, qA, nA){
   if(!rows || !rows.length || qT.raw0) return [];
   const ix = histRowsIndex(rows);
   if(!ix) return histBestRowsRef(rows, qT, qA, nA);
@@ -25428,6 +25457,7 @@ async function openTevByInfo(info){
   const chartsSeries = await getTitleChartsSeries(title, artist);
 
   const sections = [];
+  try{ const dh = fpaTevDupHtml(title, artist); if(dh) sections.push(dh); }catch(e){}
 
   // ── Bandeau de synthèse 360° ──
   const fitRef = fpaRefFit(title, artist);
@@ -25664,11 +25694,10 @@ async function openTevByInfo(info){
     </label>
     <label style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">ISRC
       <div style="display:flex;gap:6px;margin-top:5px">
-        <input id="tevIsrcInput" type="text" placeholder="rempli automatiquement (MusicBrainz)" value="${escHtml(songAttrs.isrc || '')}"
+        <input id="tevIsrcInput" type="text" placeholder="fourni par les fichiers Yacast" value="${escHtml(songAttrs.isrc || '')}"
           onchange="updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','isrc',this.value.trim().toUpperCase());getSongAttributes('${jsAttrEscape(title)}','${jsAttrEscape(artist)}').isrcSrc=this.value.trim()?'manual':''"
           style="flex:1;padding:7px 9px;border-radius:7px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;color:var(--navy);background:var(--bg)">
-        <button onclick="tevFetchMusicBrainz('${jsAttrEscape(title)}','${jsAttrEscape(artist)}')" title="Rechercher l'ISRC et la date de sortie MusicBrainz maintenant (normalement automatique en tâche de fond après import) — la date de sortie officielle ci-dessus est alors remplacée par celle de MusicBrainz, plus fiable qu'iTunes"
-          style="flex-shrink:0;padding:0 11px;border-radius:7px;border:1.5px solid var(--border);background:var(--white);color:var(--muted);cursor:pointer;font-size:13px">🔍</button>
+
       </div>
     </label>
     <div style="grid-column:1/-1">
@@ -25745,24 +25774,19 @@ async function tevFetchMusicBrainz(title, artist){
     showToast('Proxy MusicBrainz non configuré — voir ⚙️ Configuration FPA', 'err');
     return;
   }
-  showToast('⏳ Recherche ISRC + date de sortie MusicBrainz…', 'success');
+  showToast('⏳ Recherche de la date de sortie MusicBrainz…', 'success');
   await musicbrainzRateGate();
   const result = await fetchMusicBrainzViaAppsScript(title, artist);
   if(result === null){
     showToast('Requête MusicBrainz en échec, réessayez', 'err');
     return;
   }
-  if(!result.isrc && !result.releaseDate){
-    showToast('Aucun ISRC ni date de sortie trouvé sur MusicBrainz pour ce titre', 'err');
+  if(!result.releaseDate){
+    showToast('Aucune date de sortie trouvée sur MusicBrainz pour ce titre', 'err');
     updateSongAttribute(title, artist, 'mbStatus', 'notfound');
     return;
   }
   if(result.mbid) updateSongAttribute(title, artist, 'mbid', result.mbid);
-  if(result.isrc){
-    updateSongAttribute(title, artist, 'isrc', result.isrc);
-    const input = document.getElementById('tevIsrcInput');
-    if(input) input.value = result.isrc;
-  }
   if(result.releaseDate){
     updateSongAttribute(title, artist, 'releaseDate', result.releaseDate); // remplace la date iTunes/manuelle — MusicBrainz plus fiable
     const input = document.getElementById('tevReleaseDateInput');
@@ -25771,7 +25795,7 @@ async function tevFetchMusicBrainz(title, artist){
     if(badge) badge.style.display = isNewProduction(result.releaseDate) ? 'inline-flex' : 'none';
   }
   updateSongAttribute(title, artist, 'mbStatus', 'found');
-  showToast('✓ ' + [result.isrc, result.releaseDate].filter(Boolean).join(' · ') + ' trouvé(e)', 'success');
+  showToast('✓ ' + [result.releaseDate].filter(Boolean).join(' · ') + ' trouvé(e)', 'success');
 }
 
 /** "Nouvelle production" au sens quota : sortie officielle il y a moins de
@@ -27950,7 +27974,308 @@ function evoAttr(title, artist){
   return JSON.stringify({artist: artist || '', title: title || ''}).replace(/'/g,'&#39;').replace(/"/g,'&quot;');
 }
 
-function comiteKey(title, artist){ return norm(artist||'') + '|||' + norm(title||''); }
+function comiteKey(title, artist){ return fpaCanonKey(norm(artist||'') + '|||' + norm(title||'')); }   // v30.326 : écriture de référence si le titre a été fusionné
+
+/* ══ Rapprochement des titres par ISRC (v30.326) ════════════════════════
+ * Un même enregistrement peut arriver sous plusieurs écritures (Call Out,
+ * OMT, Yacast, Spotify, programmation…). Quand deux écritures partagent le
+ * même ISRC, FPA propose de les FUSIONNER : l'une devient l'écriture de
+ * référence, les autres en sont des « alias ».
+ *  • comiteKey() renvoie toujours la clé de référence → attributs, Playlist,
+ *    Comité, diffusions… sont regroupés sous un seul titre ;
+ *  • les recherches tolérantes (classements, airplay, historiques Call Out /
+ *    OMT) qui ne trouvent rien sous une écriture essaient les autres.
+ * Fusion réversible (« Dissocier ») ; synchronisée avec le Drive. */
+var fpaLinksData = null, fpaLinksVer = 0;
+var FPA_LINKS_KEY = 'fpa_title_links_v1';
+function fpaLinks(){
+  if(!fpaLinksData){
+    try{ fpaLinksData = JSON.parse(localStorage.getItem(FPA_LINKS_KEY) || 'null'); }catch(e){}
+    if(!fpaLinksData || typeof fpaLinksData !== 'object') fpaLinksData = {};
+    fpaLinksData.alias = fpaLinksData.alias || {}; fpaLinksData.groups = fpaLinksData.groups || {}; fpaLinksData.ignore = fpaLinksData.ignore || {};
+  }
+  return fpaLinksData;
+}
+function fpaLinksSave(){
+  fpaLinksVer++;
+  try{ localStorage.setItem(FPA_LINKS_KEY, JSON.stringify(fpaLinks())); }catch(e){}
+  try{ if(typeof fpaSyncSchedule === 'function') fpaSyncSchedule('titleLinks', 5000); }catch(e){}
+}
+function fpaRawKey(t, a){ return norm(a || '') + '|||' + norm(t || ''); }
+function fpaCanonKey(k){
+  const al = fpaLinks().alias; let c = k, n = 0;
+  while(al[c] && al[c] !== c && n++ < 6) c = al[c];
+  return c;
+}
+/** Autres écritures connues du même titre (vide si le titre n'a jamais été fusionné). */
+function fpaAliasVariants(t, a){
+  const L = fpaLinks(); if(!Object.keys(L.groups).length) return [];
+  const k = fpaRawKey(t, a), g = L.groups[fpaCanonKey(k)];
+  return g ? g.filter(m => m.k !== k) : [];
+}
+/** Même logique pour les recherches préparées (historiques Call Out / OMT). */
+let fpaAliasPrepCache = null;
+function fpaAliasPrepFor(qn){
+  const L = fpaLinks(); if(!Object.keys(L.groups).length) return [];
+  if(!fpaAliasPrepCache || fpaAliasPrepCache.v !== fpaLinksVer){
+    const m = new Map();
+    Object.values(L.groups).forEach(g => g.forEach(x => {
+      const n = simPrep(x.t || '').n;
+      const others = g.filter(y => y !== x).map(y => ({ qT: simPrep(y.t || ''), qA: simPrep(y.a || '') }));
+      m.set(n, (m.get(n) || []).concat(others));
+    }));
+    fpaAliasPrepCache = { v: fpaLinksVer, m };
+  }
+  return fpaAliasPrepCache.m.get(qn) || [];
+}
+
+/* ── Fusion / dissociation ── */
+function fpaMergeTitles(canon, others){
+  const L = fpaLinks();
+  const ck = fpaRawKey(canon.t, canon.a);
+  const group = (L.groups[ck] || []).slice();
+  const addM = m => { if(!group.some(x => x.k === m.k)) group.push(m); };
+  addM({ k: ck, t: canon.t, a: canon.a });
+  const moved = [];
+  others.forEach(o => {
+    const ok = fpaRawKey(o.t, o.a);
+    if(ok === ck) return;
+    // l'ancien groupe éventuel de cette écriture rejoint le nouveau
+    (L.groups[ok] || []).forEach(addM); delete L.groups[ok];
+    addM({ k: ok, t: o.t, a: o.a });
+    moved.push(ok);
+  });
+  group.forEach(m => { if(m.k !== ck) L.alias[m.k] = ck; });
+  delete L.alias[ck];
+  Object.keys(L.alias).forEach(k => { if(group.some(m => m.k === L.alias[k])) L.alias[k] = ck; });
+  L.groups[ck] = group;
+  // ── données rangées sous les anciennes clés → clé de référence
+  group.forEach(m => { if(m.k !== ck) fpaMoveKeyData(m.k, ck, canon); });
+  fpaLinksSave();
+  fpaAfterLinkChange();
+  return group.length;
+}
+function fpaMoveKeyData(from, to, canon){
+  // attributs (ISRC, dates, label…) : la référence garde ses valeurs, complétées par l'autre
+  if(songAttributes[from]){
+    const keep = songAttributes[to] || {}, other = songAttributes[from], v = Object.assign({}, other, keep);
+    Object.keys(other).forEach(f => { if((v[f] === '' || v[f] == null) && other[f] !== '' && other[f] != null) v[f] = other[f]; });
+    ['dateEntreeEurope2','dateEntreeRFM'].forEach(f => { if(keep[f] && other[f]) v[f] = keep[f] < other[f] ? keep[f] : other[f]; });
+    songAttributes[to] = v; delete songAttributes[from];
+    songAttributesSaveToStorage();
+  }
+  // diffusions cumulées : la donnée la plus récente par station
+  if(songDiffusions[from]){
+    const a = songDiffusions[to] || { europe2:null, europe2At:'', europe2Wave:'', rfm:null, rfmAt:'', rfmWave:'' }, b = songDiffusions[from];
+    ['europe2','rfm'].forEach(f => { if(b[f] != null && (a[f] == null || (b[f + 'At'] || '') > (a[f + 'At'] || ''))){ a[f] = b[f]; a[f + 'At'] = b[f + 'At']; a[f + 'Wave'] = b[f + 'Wave']; } });
+    songDiffusions[to] = a; delete songDiffusions[from];
+    songDiffusionsSaveToStorage();
+  }
+  // Playlist et Comité : l'entrée prend la clé de référence (doublon de station supprimé)
+  const fix = (list, stOf, save) => {
+    let ch = false;
+    for(let i = list.length - 1; i >= 0; i--){
+      const e = list[i]; if(e.key !== from) continue;
+      if(list.some(x => x !== e && x.key === to && stOf(x) === stOf(e))) list.splice(i, 1);
+      else { e.key = to; }
+      ch = true;
+    }
+    if(ch) save();
+  };
+  try{ fix(playlistTitles, x => x.station, playlistSaveToStorage); }catch(e){}
+  try{ fix(comiteTitles, comiteEntryStation, comiteSaveToStorage); }catch(e){}
+}
+function fpaUnlinkTitle(k){
+  const L = fpaLinks(), ck = fpaCanonKey(k), g = L.groups[ck];
+  if(!g) return;
+  delete L.alias[k];
+  L.groups[ck] = g.filter(m => m.k !== k);
+  if(L.groups[ck].length < 2){ L.groups[ck].forEach(m => delete L.alias[m.k]); delete L.groups[ck]; }
+  if(k === ck && L.groups[ck]){       // la référence elle-même : le groupe est dissous
+    L.groups[ck].forEach(m => delete L.alias[m.k]); delete L.groups[ck];
+  }
+  fpaLinksSave();
+  fpaAfterLinkChange();
+}
+function fpaAfterLinkChange(){
+  try{ __analyseSeriesCache = new Map(); }catch(e){}
+  try{ if(typeof embBuildMonitoredIndex === 'function') embBuildMonitoredIndex(); }catch(e){}
+  try{ refreshAllMembershipButtons(); }catch(e){}
+  try{ fpaIsrcDupBadge(); }catch(e){}
+}
+
+/* ── Détection des doublons par ISRC ── */
+function fpaKnownTitles(){
+  const out = new Map();
+  const add = (t, a, src, isrc) => {
+    if(!t || !a) return;
+    t = String(t).trim(); a = String(a).trim();
+    const k = fpaRawKey(t, a);
+    let e = out.get(k);
+    if(!e){ e = { k, t, a, src: new Set(), isrc: '' }; out.set(k, e); }
+    e.src.add(src); if(isrc && !e.isrc) e.isrc = isrc;
+  };
+  try{ [airplayData].concat(Object.values(airplayStore || {}).map(x => x && x.data), Object.values(liveAirplayStore || {}).map(x => x && x.data)).forEach(d => {
+    if(d) Object.entries(d).forEach(([k, e]) => { if(k.includes('|||') && e && e.title) add(e.title, e.artist, 'Yacast', e.isrc); });
+  }); }catch(e){}
+  try{ playlistTitles.forEach(x => add(x.title, x.artist, 'Playlist')); }catch(e){}
+  try{ comiteTitles.forEach(x => add(x.title, x.artist, 'Comité')); }catch(e){}
+  try{ (analysisResult || []).forEach(r => add(r.title, r.artist, 'Fit Score')); }catch(e){}
+  try{ (historyCache || []).forEach(v => { const kind = /omt/i.test((v.name || '') + (v.type || '')) ? 'OMT' : 'Call Out'; (v.sheets || []).forEach(sh => (sh.rows || []).forEach(r => add(r.t, r.a, kind))); }); }catch(e){}
+  try{ const days = (dailyProgStore && dailyProgStore[ACTIVE_STATION]) || {}; Object.keys(days).sort().slice(-60).forEach(d => (days[d].items || []).forEach(it => add(it.title, it.artist, 'Prog quotidienne'))); }catch(e){}
+  try{ Object.entries(spotifyData || {}).forEach(([k, v]) => { if(v && v.title) add(v.title, v.artist, 'Spotify'); }); }catch(e){}
+  // ISRC enregistrés dans les attributs (hors MusicBrainz)
+  out.forEach(e => { const a = songAttributes[e.k]; if(a && a.isrc && (a.isrcSrc === 'yacast' || a.isrcSrc === 'manual') && !e.isrc) e.isrc = a.isrc; });
+  return out;
+}
+/** Groupes de titres de même ISRC sous des écritures différentes, pas encore fusionnés. */
+function fpaIsrcDuplicateGroups(){
+  const U = fpaKnownTitles(), L = fpaLinks();
+  const withIsrc = [...U.values()].filter(e => e.isrc);
+  if(!withIsrc.length) return [];
+  // index des titres connus par mot du titre (sans parenthèses)
+  const byWord = new Map();
+  U.forEach(e => { isrcTitleKey(e.t).split(' ').filter(w => w.length > 2).forEach(w => { let l = byWord.get(w); if(!l) byWord.set(w, l = []); l.push(e); }); });
+  const groups = new Map();      // isrc → Map(k → {e, sure})
+  const put = (isrc, e, sure) => { let g = groups.get(isrc); if(!g) groups.set(isrc, g = new Map()); const x = g.get(e.k); if(!x || (sure && !x.sure)) g.set(e.k, { e, sure }); };
+  withIsrc.forEach(y => {
+    put(y.isrc, y, true);
+    const tk = isrcTitleKey(y.t), cand = new Set();
+    tk.split(' ').filter(w => w.length > 2).forEach(w => (byWord.get(w) || []).forEach(e => cand.add(e)));
+    if(!tk.split(' ').some(w => w.length > 2)) U.forEach(e => { if(isrcTitleKey(e.t) === tk) cand.add(e); });
+    cand.forEach(e => {
+      if(e.k === y.k) return;
+      if(e.isrc){ if(e.isrc === y.isrc) put(y.isrc, e, true); return; }   // ISRC différent : autre version
+      const ts = similarity(tk, isrcTitleKey(e.t));
+      if(ts >= 0.85 && isrcArtistMatch(y.a, e.a)) put(y.isrc, e, false);
+    });
+  });
+  const out = [];
+  groups.forEach((g, isrc) => {
+    const mem = [...g.values()];
+    const canons = new Set(mem.map(m => fpaCanonKey(m.e.k)));
+    if(canons.size < 2) return;                                        // déjà fusionnés (ou seul)
+    const sig = isrc + '|' + [...canons].sort().join('#');
+    if(L.ignore[sig]) return;
+    out.push({ isrc, sig, sure: mem.every(m => m.sure), members: mem.map(m => ({ k: m.e.k, t: m.e.t, a: m.e.a, src: [...m.e.src], sure: m.sure, canon: fpaCanonKey(m.e.k) })) });
+  });
+  return out.sort((a, b) => (b.sure - a.sure) || a.members[0].t.localeCompare(b.members[0].t));
+}
+/** Écriture proposée comme référence : celle de la Playlist / du Comité, sinon des tests, sinon Yacast. */
+function fpaPreferredMember(members){
+  const rank = m => m.src.includes('Playlist') ? 0 : m.src.includes('Comité') ? 1 : (m.src.includes('Call Out') || m.src.includes('OMT') || m.src.includes('Fit Score')) ? 2 : m.src.includes('Prog quotidienne') ? 3 : 4;
+  return members.slice().sort((a, b) => rank(a) - rank(b) || b.src.length - a.src.length)[0];
+}
+
+/* ── Fenêtre « Titres en double » ── */
+let fpaDupCache = null;
+function fpaIsrcDupOpen(onlyKey){
+  let m = document.getElementById('fpaDupModal');
+  if(!m){
+    m = document.createElement('div'); m.id = 'fpaDupModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.45);z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px';
+    m.onclick = e => { if(e.target === m) fpaIsrcDupClose(); };
+    document.body.appendChild(m);
+  }
+  m.style.display = 'flex';
+  m.dataset.only = onlyKey || '';
+  fpaDupCache = fpaIsrcDuplicateGroups();
+  fpaIsrcDupRender();
+}
+function fpaIsrcDupClose(){ const m = document.getElementById('fpaDupModal'); if(m) m.style.display = 'none'; }
+function fpaIsrcDupRender(){
+  const m = document.getElementById('fpaDupModal'); if(!m) return;
+  const only = m.dataset.only;
+  const G = (fpaDupCache || []).filter(g => !only || g.members.some(x => fpaCanonKey(x.k) === fpaCanonKey(only)));
+  const L = fpaLinks(), linked = Object.entries(L.groups);
+  const chip = s => `<span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:8px;background:#EEF2F8;color:#3D4A5C;margin-left:4px">${escHtml(s)}</span>`;
+  const sure = G.filter(g => g.sure).length;
+  m.innerHTML = `<div style="background:var(--white);border-radius:14px;max-width:760px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)">
+    <div style="padding:16px 20px;border-bottom:1.5px solid var(--border);display:flex;align-items:center;gap:10px">
+      <div style="flex:1"><div style="font-size:15px;font-weight:800;color:var(--navy)">🔗 Titres en double (même ISRC)</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:2px">Même enregistrement sous plusieurs écritures. Choisissez l'écriture de référence puis fusionnez : toutes les données (tests, airplay, attributs, Playlist, Comité…) seront réunies sous ce titre.</div></div>
+      <button class="btn-ghost" onclick="fpaIsrcDupClose()" style="font-size:16px;padding:4px 10px">×</button>
+    </div>
+    <div style="padding:12px 20px;overflow:auto;flex:1">
+      ${G.length ? G.map((g, gi) => {
+        const pref = fpaPreferredMember(g.members);
+        return `<div style="border:1.5px solid ${g.sure ? 'var(--border)' : '#F5C26B'};border-radius:10px;padding:10px 12px;margin-bottom:10px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px">
+            <b style="color:var(--navy);font-variant-numeric:tabular-nums">ISRC ${escHtml(g.isrc)}</b>
+            <span style="font-weight:800;color:${g.sure ? '#0A8056' : '#B45309'}">${g.sure ? '● même ISRC enregistré' : '◐ probable : même titre, artiste en commun'}</span>
+          </div>
+          ${g.members.map((x, i) => `<label style="display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:12.5px;cursor:pointer">
+            <input type="radio" name="fpaDupRef${gi}" value="${i}" ${x === pref ? 'checked' : ''}>
+            <span><b style="color:var(--navy)">${escHtml(x.t)}</b> <span style="color:var(--text2)">— ${escHtml(x.a)}</span>${x.src.map(chip).join('')}${x.canon !== x.k ? chip('déjà fusionné') : ''}</span></label>`).join('')}
+          <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span style="font-size:10.5px;color:var(--muted);flex:1">● = écriture de référence (affichée partout)</span>
+            <button class="btn-ghost" onclick="fpaIsrcDupIgnore(${gi})" style="font-size:11px;padding:4px 10px" title="Ce ne sont pas les mêmes titres : ne plus proposer">Ignorer</button>
+            <button class="btn-primary" onclick="fpaIsrcDupMerge(${gi})" style="font-size:11px;padding:4px 12px">Fusionner</button></div>
+        </div>`;
+      }).join('') : `<div style="font-size:12.5px;color:var(--muted);padding:14px 0">${only ? 'Aucune autre écriture de ce titre avec le même ISRC.' : 'Aucun doublon détecté. Les ISRC viennent des fichiers Yacast importés.'}</div>`}
+      ${linked.length && !only ? `<details style="margin-top:12px"><summary style="font-size:12px;font-weight:800;color:var(--navy);cursor:pointer">Titres déjà fusionnés (${linked.length})</summary>
+        ${linked.map(([ck, g]) => `<div style="font-size:12px;padding:6px 0;border-top:1px solid var(--border)">${g.map(x => `<div style="display:flex;align-items:center;gap:6px;padding:2px 0">${x.k === ck ? '<b style="color:var(--cyan)">●</b>' : '<span style="color:var(--muted)">○</span>'} <span>${escHtml(x.t)} <span style="color:var(--muted)">— ${escHtml(x.a)}</span></span>
+          ${x.k !== ck ? `<button class="btn-ghost" onclick="fpaUnlinkTitle('${jsAttrEscape(x.k)}');fpaIsrcDupOpen()" style="font-size:10px;padding:1px 8px;margin-left:auto">Dissocier</button>` : ''}</div>`).join('')}</div>`).join('')}</details>` : ''}
+    </div>
+    ${G.length > 1 && sure ? `<div style="padding:12px 20px;border-top:1.5px solid var(--border);display:flex;justify-content:flex-end"><button class="btn-primary" onclick="fpaIsrcDupMergeAllSure()" style="font-size:12px;padding:7px 14px">Fusionner les ${sure} doublons certains</button></div>` : ''}
+  </div>`;
+}
+function fpaIsrcDupMerge(gi){
+  const g = (fpaDupCache || [])[gi]; if(!g) return;
+  const sel = document.querySelector(`input[name="fpaDupRef${gi}"]:checked`);
+  const ref = g.members[sel ? +sel.value : 0];
+  fpaMergeTitles(ref, g.members.filter(x => x !== ref));
+  showToast('✓ Fusionné sous « ' + ref.t + ' — ' + ref.a + ' »', 'success');
+  const only = document.getElementById('fpaDupModal').dataset.only;
+  fpaIsrcDupOpen(only ? fpaRawKey(ref.t, ref.a) : '');
+  try{ if(document.getElementById('modalTitleEvolution').style.display !== 'none' && only) openTevByInfo({ title: ref.t, artist: ref.a }); }catch(e){}
+}
+function fpaIsrcDupMergeAllSure(){
+  const G = (fpaDupCache || []).filter(g => g.sure);
+  if(!confirm('Fusionner ' + G.length + ' groupes de titres de même ISRC (écriture de référence proposée automatiquement) ?')) return;
+  G.forEach(g => { const ref = fpaPreferredMember(g.members); fpaMergeTitles(ref, g.members.filter(x => x !== ref)); });
+  showToast('✓ ' + G.length + ' titres fusionnés', 'success');
+  fpaIsrcDupOpen();
+}
+function fpaIsrcDupIgnore(gi){
+  const g = (fpaDupCache || [])[gi]; if(!g) return;
+  fpaLinks().ignore[g.sig] = 1; fpaLinksSave();
+  fpaDupCache.splice(gi, 1); fpaIsrcDupRender(); fpaIsrcDupBadge();
+}
+/** Compteur dans le menu Datas. */
+function fpaIsrcDupBadge(){
+  const b = document.getElementById('fpaDupBadge'); if(!b) return;
+  let n = 0; try{ n = fpaIsrcDuplicateGroups().length; }catch(e){}
+  b.textContent = n; b.style.display = n ? '' : 'none';
+}
+/** Bandeau dans la fiche Song Metrics quand le titre a un double. */
+function fpaTevDupHtml(title, artist){
+  let G = [];
+  try{ const ck = fpaCanonKey(fpaRawKey(title, artist)); G = fpaIsrcDuplicateGroups().filter(g => g.members.some(x => fpaCanonKey(x.k) === ck)); }catch(e){ return ''; }
+  if(!G.length) return '';
+  const others = G[0].members.filter(x => fpaCanonKey(x.k) !== fpaCanonKey(fpaRawKey(title, artist)));
+  return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;margin-bottom:14px;border-radius:10px;background:#FFF7ED;border:1.5px solid #F5C26B;font-size:12px;color:#7C4A03">
+    <span>🔗 Même ISRC (${escHtml(G[0].isrc)}) que ${others.slice(0, 2).map(x => '« ' + escHtml(x.t) + ' — ' + escHtml(x.a) + ' »').join(', ')}${others.length > 2 ? '…' : ''} : ses données ne sont peut-être pas toutes réunies ici.</span>
+    <button class="btn-primary" onclick="fpaIsrcDupOpen('${jsAttrEscape(fpaRawKey(title, artist))}')" style="font-size:11px;padding:4px 11px;margin-left:auto;white-space:nowrap">Fusionner…</button></div>`;
+}
+setTimeout(() => {
+  try{ fpaSyncRegister({
+    name:'titleLinks', label:'Titres fusionnés (ISRC)', driveKey:'sync_title_links',
+    ready: () => true,
+    get: () => { const L = fpaLinks(), o = {}; Object.entries(L.groups).forEach(([k, g]) => o['g|' + k] = JSON.stringify(g)); Object.keys(L.ignore).forEach(k => o['i|' + k] = '1'); return o; },
+    apply: (set, del) => {
+      const L = fpaLinks();
+      Object.entries(set).forEach(([k, v]) => { if(k.startsWith('g|')){ try{ L.groups[k.slice(2)] = JSON.parse(v); }catch(e){} } else if(k.startsWith('i|')) L.ignore[k.slice(2)] = 1; });
+      del.forEach(k => { if(k.startsWith('g|')) delete L.groups[k.slice(2)]; else if(k.startsWith('i|')) delete L.ignore[k.slice(2)]; });
+      // alias recalculés depuis les groupes
+      L.alias = {}; Object.entries(L.groups).forEach(([ck, g]) => g.forEach(m => { if(m.k !== ck) L.alias[m.k] = ck; }));
+      fpaLinksVer++;
+      try{ localStorage.setItem(FPA_LINKS_KEY, JSON.stringify(L)); }catch(e){}
+      fpaAfterLinkChange();
+    }
+  }); }catch(e){ console.warn('titleLinks sync', e); }
+  setTimeout(fpaIsrcDupBadge, 8000);
+}, 0);
+
 
 /** Retrouve l'entrée Playlist correspondant à un titre/artiste sur une
  *  station donnée — correspondance EXACTE (clé identique) en priorité,
@@ -28190,7 +28515,17 @@ async function songAttributesCacheLoad(){
   }catch(e){ /* IndexedDB indisponible : on continue avec le repli localStorage, alimenté en best-effort par songAttributesSaveToStorage */ }
 }
 let songAttributesLoaded = false;
-songAttributesCacheLoad().finally(() => { songAttributesLoaded = true; });
+songAttributesCacheLoad().finally(() => { songAttributesLoaded = true; fpaPurgeMbIsrc(); });
+/** v30.326 — Les ISRC trouvés par MusicBrainz ne sont plus utilisés (souvent une
+ *  autre version du titre) : ils sont mis de côté (isrcMb), une seule fois.
+ *  Restent les ISRC Yacast et ceux saisis à la main. */
+function fpaPurgeMbIsrc(){
+  try{ if(localStorage.getItem('fpa_isrc_mb_purged_v1')) return; }catch(e){}
+  let n = 0;
+  Object.values(songAttributes || {}).forEach(a => { if(a && a.isrc && !a.isrcSrc){ a.isrcMb = a.isrc; a.isrc = ''; n++; } });
+  if(n) songAttributesSaveToStorage();
+  try{ localStorage.setItem('fpa_isrc_mb_purged_v1', '1'); }catch(e){}
+}
 
 function songAttributesSaveToStorage(fromSync){
   if(!fromSync && typeof fpaSyncSchedule === 'function') fpaSyncSchedule('songAttributes', 15000);
@@ -41021,6 +41356,12 @@ function embBuildMonitoredIndex(){
 
 /* Coût O(1) — appelable sur l'ensemble du corpus EMB (filtres, tri). */
 function embFindMonitored(row){
+  const r = embFindMonitoredRaw(row);
+  if(r) return r;
+  for(const v of fpaAliasVariants(row.title, row.artist)){ const x = embFindMonitoredRaw({ title: v.t, artist: v.a }); if(x) return x; }
+  return r;
+}
+function embFindMonitoredRaw(row){
   const k1 = norm(row.artist || '') + '|||' + norm(row.title || '');
   if(embMonitoredIndex.has(k1)) return embMonitoredIndex.get(k1);
   const k2 = norm(row.title || '');
