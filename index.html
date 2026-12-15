@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.327';
-const FPA_BUILD_ISO = '2026-12-15T13:05:52Z';
+const FPA_VERSION   = 'v30.328';
+const FPA_BUILD_ISO = '2026-12-15T13:21:13Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9671,19 +9671,45 @@ function setAirplayReferenceType(type, silent){
  *  risquerait de le faire diverger silencieusement de ce qui est sur Drive. */
 const AIRPLAY_LOCAL_PERSIST_TYPES = ['general', 'faibles'];
 
+/* v30.328 — Tout fichier airplay importé (Fortes Rotations compris) est gardé
+ * sur ce poste, dans IndexedDB (le localStorage, plein, faisait échouer la
+ * sauvegarde en silence avec les nouveaux fichiers plus riches : ISRC, genre,
+ * label…). Au démarrage, l'import local est conservé tant que le Drive n'a pas
+ * une semaine au moins aussi récente. */
+const AIRPLAY_IDB_PREFIX = 'fpa_airplay_imp_';
 function airplayStoreSaveToStorage(type){
-  if(!AIRPLAY_LOCAL_PERSIST_TYPES.includes(type)) return;
+  const st = airplayStore[type];
+  if(!st || !st.loaded) return;
+  const rec = { data: st.data, period: st.period, loaded: true, savedAt: new Date().toISOString() };
   try{
-    localStorage.setItem('fpa_airplay_local_' + type, JSON.stringify(airplayStore[type]));
-  }catch(e){ /* quota dépassé ou navigateur restrictif : on continue en mémoire pour cette session */ }
+    idbSet(AIRPLAY_IDB_PREFIX + type, rec).then(() => {
+      try{ localStorage.removeItem('fpa_airplay_local_' + type); }catch(e){}
+    }).catch(e => console.warn('Airplay non enregistré sur le poste', e));
+  }catch(e){ console.warn('Airplay non enregistré sur le poste', e); }
 }
 
 function airplayStoreClearStorage(type){
-  if(!AIRPLAY_LOCAL_PERSIST_TYPES.includes(type)) return;
   try{ localStorage.removeItem('fpa_airplay_local_' + type); }catch(e){ /* non bloquant */ }
+  try{ idbDelete(AIRPLAY_IDB_PREFIX + type); }catch(e){}
+}
+/** Date (AAAA-MM-JJ) de début de la semaine d'un libellé de période Muzicast. */
+function airplayPeriodDate(period){ try{ const d = parseFrenchDateFromPeriod(period || ''); return d ? fridayWeekKey(d) : ''; }catch(e){ return ''; } }
+/** Imports gardés sur le poste → stores (au démarrage). */
+async function airplayStoreLoadIdb(){
+  for(const t of AIRPLAY_TYPES.map(x => x.key)){
+    let rec = null;
+    try{ rec = await idbGet(AIRPLAY_IDB_PREFIX + t); }catch(e){}
+    if(!rec || !rec.data) continue;
+    const cur = airplayStore[t];
+    if(cur && cur.loaded && airplayPeriodDate(cur.period) > airplayPeriodDate(rec.period)) continue;   // déjà plus récent en mémoire
+    airplayStore[t] = { data: rec.data, period: rec.period || '', loaded: true };
+    if(t === airplayReferenceType) setAirplayReferenceType(t, true);
+    else renderAirplayImportZones();
+  }
 }
 
 function airplayStoreLoadFromStorage(){
+  setTimeout(() => airplayStoreLoadIdb().catch(e => console.warn('Airplay local', e)), 0);
   AIRPLAY_LOCAL_PERSIST_TYPES.forEach(type => {
     try{
       const raw = localStorage.getItem('fpa_airplay_local_' + type);
@@ -46379,8 +46405,8 @@ async function loadLatestAirplayOnStartup(){
   // référence active dessus — sinon ça écraserait par erreur un Faibles
   // Rotations pourtant correctement affiché pour RFM.
   const isForActiveReference = airplayReferenceType === 'fortes';
-  if(isForActiveReference && airplayLoaded) return;       // déjà là, rien à faire
-  if(!isForActiveReference && airplayStore.fortes.loaded) return; // déjà pré-chargé
+  // v30.328 : un import local (gardé sur le poste) n'empêche plus de regarder le Drive,
+  // mais n'est remplacé que par une semaine au moins aussi récente (voir plus bas)
 
   const statusEl = isForActiveReference ? document.getElementById('homeAirplayRefStatus') : null;
   if(statusEl) statusEl.textContent = 'Chargement depuis Drive…';
@@ -46403,11 +46429,20 @@ async function loadLatestAirplayOnStartup(){
     let index = dedupeAndSortChartsIndex(chartsHistoryIndex || []);
     if(!index.length){ if(statusEl) statusEl.textContent = 'Aucune semaine enregistrée sur Drive'; return; }
 
-    const latest = index[0];
-    let entry;
-    try { entry = await loadChartsWeek(latest.date); }
-    catch(e){ throw new Error(e && e.kind === 'corrupt' ? 'Semaine Drive illisible' : 'Semaine Drive injoignable pour l\'instant'); }
-
+    // dernière semaine du Drive qui contient un airplay (la plus récente peut n'avoir que Spotify)
+    let entry = null;
+    for(const w of index.slice(0, 4)){
+      let e2;
+      try { e2 = await loadChartsWeek(w.date); }
+      catch(e){ if(w === index[0]) throw new Error(e && e.kind === 'corrupt' ? 'Semaine Drive illisible' : 'Semaine Drive injoignable pour l\'instant'); continue; }
+      if(e2 && e2.airplay && Object.keys(e2.airplay).length){ entry = e2; break; }
+    }
+    const localF = airplayStore.fortes;
+    if(entry && entry.airplay && localF && localF.loaded && airplayPeriodDate(localF.period) > airplayPeriodDate(entry.airplayPeriod || '')){
+      // l'import fait sur ce poste est plus récent que le Drive : on le garde
+      if(isForActiveReference) setAirplayReferenceType('fortes', true); else renderAirplayImportZones();
+      return;
+    }
     if(entry && entry.airplay){
       airplayStore.fortes = { data: entry.airplay, period: entry.airplayPeriod || '', loaded: true };
       if(isForActiveReference) setAirplayReferenceType('fortes', true); // met aussi à jour homeAirplayRefStatus
