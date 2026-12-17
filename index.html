@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.328';
-const FPA_BUILD_ISO = '2026-12-15T13:21:13Z';
+const FPA_VERSION   = 'v30.331';
+const FPA_BUILD_ISO = '2026-12-17T10:37:26Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -6239,7 +6239,7 @@ function runAnalysis(){
   // haut dans le fichier — pour qu'elles restent disponibles (fiche titre,
   // page Fit Score, Playlist) même après avoir quitté cette analyse, et
   // synchronisées sur Drive plutôt que limitées à l'historique local des vagues.
-  ingestSongDiffusionsFromAnalysis(analysisResult, ACTIVE_STATION, sourceFileName);
+  ingestSongDiffusionsFromAnalysis(analysisResult, ACTIVE_STATION, sourceFileName || 'import');
   const persisted = saveCurrentAnalysisToStorage();
   if(!persisted) showToast('⚠️ Résultats calculés mais fichier trop volumineux pour être gardés en mémoire au rechargement de la page', 'err');
   if(typeof renderHomePendingCard === 'function') renderHomePendingCard(currentAnalysisKind());
@@ -9488,6 +9488,23 @@ function airplayCleanIsrc(v){
  * « Justice, Tame Impala, SZA » ailleurs). On compare le titre (sans les
  * mentions entre parenthèses) et au moins un artiste en commun. */
 function isrcTitleKey(t){ return norm(String(t || '').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\s+-\s+.*$/, '')); }
+/** Ressemblance stricte de deux titres (sans espaces ni parenthèses), par distance
+ *  d'édition : « Babydoll » = « Baby doll », « Houdini » ≈ « Houdinii », mais
+ *  « Golden » ≠ « Golden Hour » (similarity() les jugeait proches à 90 %). */
+function fpaTitleSim(a, b){
+  const x = isrcTitleKey(a).replace(/\s+/g, ''), y = isrcTitleKey(b).replace(/\s+/g, '');
+  if(!x || !y) return 0;
+  if(x === y) return 1;
+  const n = x.length, m = y.length;
+  if(Math.abs(n - m) > Math.max(n, m) * 0.3) return 0;
+  let prev = Array.from({ length: m + 1 }, (_, j) => j);
+  for(let i = 1; i <= n; i++){
+    const cur = [i];
+    for(let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return 1 - prev[m] / Math.max(n, m);
+}
 function isrcArtistSet(a){
   return String(a || '').toLowerCase().split(/\s*(?:,|&|\+|\/|;|\bfeat\.?|\bft\.?|\bfeaturing\b|\bvs\.?|\bx\b|\bet\b|\band\b|\bwith\b|\bavec\b)\s*/).map(norm).filter(x => x.length > 1);
 }
@@ -9614,17 +9631,18 @@ function findAirplayRaw(title, artist){
   if(!airplayLoaded) return null;
   const k1 = norm(artist||'') + '|||' + norm(title||'');
   if(airplayData[k1]) return airplayData[k1];
-  // fallback : titre seul
+  // fallback : titre seul (v30.329 : seulement si l'artiste concorde)
+  const artOk = e => !artist || !e || !e.artist || isrcArtistMatch(artist, e.artist) || similarity(norm(artist), norm(e.artist)) >= 0.6;
   const k2 = norm(title||'');
-  if(airplayData[k2]) return airplayData[k2];
-  // fallback fuzzy : chercher le meilleur match titre
+  if(airplayData[k2] && artOk(airplayData[k2])) return airplayData[k2];
+  // fallback fuzzy : chercher le meilleur match titre (même artiste)
   let best = null, bestScore = 0;
   const nt = norm(title||'');
   for(const [key, entry] of Object.entries(airplayData)){
     if(!key.includes('|||')) continue;
     const kt = key.split('|||')[1];
     const s = similarity(nt, kt);
-    if(s > bestScore && s >= 0.75){ bestScore = s; best = entry; }
+    if(s > bestScore && s >= 0.75 && artOk(entry)){ bestScore = s; best = entry; }
   }
   return best;
 }
@@ -9702,7 +9720,7 @@ async function airplayStoreLoadIdb(){
     if(!rec || !rec.data) continue;
     const cur = airplayStore[t];
     if(cur && cur.loaded && airplayPeriodDate(cur.period) > airplayPeriodDate(rec.period)) continue;   // déjà plus récent en mémoire
-    airplayStore[t] = { data: rec.data, period: rec.period || '', loaded: true };
+    airplayStore[t] = { data: rec.data, period: rec.period || '', loaded: true, savedAt: rec.savedAt || '' };
     if(t === airplayReferenceType) setAirplayReferenceType(t, true);
     else renderAirplayImportZones();
   }
@@ -9742,8 +9760,11 @@ function handleAirplayImportTyped(file, expectedType){
       type = res.type; // on fait confiance à l'en-tête du fichier, pas à la case de dépôt
     }
 
-    airplayStore[type] = { data: res.data, period: res.period, loaded: true };
+    airplayStore[type] = { data: res.data, period: res.period, loaded: true, savedAt: new Date().toISOString() };
     airplayStoreSaveToStorage(type);
+    // v30.330 — semaine validée Fortes Rotations : enregistrée aussi dans la semaine
+    // correspondante du Drive (historique, autres postes, démarrage)
+    if(type === 'fortes') airplayAttachToDriveWeek(res).catch(err => console.warn('Airplay → Drive', err));
     const startDate = parseFrenchDateFromPeriod(res.period);
     if(startDate) updateYacastAnchorFromPeriod(res.period, fridayWeekKey(startDate));
 
@@ -25645,6 +25666,7 @@ async function openTevByInfo(info){
         if(!songDiffusions[dKey]) songDiffusions[dKey] = { europe2:null, europe2At:'', europe2Wave:'', rfm:null, rfmAt:'', rfmWave:'' };
         songDiffusions[dKey][activeField] = row360.cumPlays;
         if(!songDiffusions[dKey][activeField + 'At']) songDiffusions[dKey][activeField + 'At'] = new Date().toISOString().slice(0, 10);
+        songDiffusions[dKey][activeField + 'Wave'] = songDiffusions[dKey][activeField + 'Wave'] || 'fiche';
         songDiffusionsSaveToStorage();
         if(typeof songDiffusionsSyncToDrive === 'function') songDiffusionsSyncToDrive();
       }
@@ -28182,12 +28204,13 @@ function fpaIsrcDuplicateGroups(){
       if(e.isrc){ if(e.isrc === y.isrc) put(y.isrc, e, true); return; }   // ISRC différent : autre version
       const ec = compact(e.t);
       // « Baby doll » = « Babydoll » = « Baby Doll (feat. X) »
-      if(ec === tc || (Math.min(ec.length, tc.length) >= 5 && (ec.includes(tc) || tc.includes(ec))) || similarity(ec, tc) >= 0.85) put(y.isrc, e, false);
+      // (plus de « contient » : « Golden » ≠ « Golden Hour »)
+      if(ec === tc || fpaTitleSim(y.t, e.t) >= 0.85) put(y.isrc, e, false);
     });
   });
   const out = [];
   groups.forEach((g, isrc) => {
-    const mem = [...g.values()];
+    const mem = [...g.values()].filter(m => !L.ignore['m|' + isrc + '|' + m.e.k]);   // écritures écartées à la main
     const canons = new Set(mem.map(m => fpaCanonKey(m.e.k)));
     if(canons.size < 2) return;                                        // déjà fusionnés (ou seul)
     const sig = isrc + '|' + [...canons].sort().join('#');
@@ -28244,10 +28267,11 @@ function fpaIsrcDupRender(){
             <b style="color:var(--navy);font-variant-numeric:tabular-nums">ISRC ${escHtml(g.isrc)}</b>
             <span style="font-weight:800;color:${g.sure ? '#0A8056' : '#B45309'}">${g.sure ? '● même ISRC enregistré' : '◐ probable : même titre, artiste en commun'}</span>
           </div>
-          ${g.members.map((x, i) => `<label style="display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:12.5px;cursor:pointer">
-            <input type="radio" name="fpaDupRef${gi}" value="${i}" ${x === pref ? 'checked' : ''}>
-            <span><b style="color:var(--navy)">${escHtml(x.t)}</b> <span style="color:var(--text2)">— ${escHtml(x.a)}</span>${x.src.map(chip).join('')}${x.canon !== x.k ? chip('déjà fusionné') : ''}</span></label>`).join('')}
-          <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span style="font-size:10.5px;color:var(--muted);flex:1">● = écriture de référence (affichée partout)</span>
+          ${g.members.map((x, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 2px;font-size:12.5px">
+            <input type="checkbox" id="fpaDupIn${gi}_${i}" checked onchange="fpaDupCheck(${gi},${i})" title="Décochez une écriture qui n'est pas le même titre : elle ne sera pas fusionnée et ne sera plus proposée avec ce titre" style="width:15px;height:15px;cursor:pointer">
+            <input type="radio" name="fpaDupRef${gi}" value="${i}" ${x === pref ? 'checked' : ''} onchange="fpaDupRefPick(${gi},${i})" title="Écriture de référence">
+            <span id="fpaDupLab${gi}_${i}"><b style="color:var(--navy)">${escHtml(x.t)}</b> <span style="color:var(--text2)">— ${escHtml(x.a)}</span>${x.src.map(chip).join('')}${x.canon !== x.k ? chip('déjà fusionné') : ''}</span></div>`).join('')}
+          <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span style="font-size:10.5px;color:var(--muted);flex:1">☑ = à fusionner (décochez ce qui n'est pas le même titre) · ● = écriture de référence</span>
             <button class="btn-ghost" onclick="fpaIsrcDupIgnore(${gi})" style="font-size:11px;padding:4px 10px" title="Ce ne sont pas les mêmes titres : ne plus proposer">Ignorer</button>
             <button class="btn-primary" onclick="fpaIsrcDupMerge(${gi})" style="font-size:11px;padding:4px 12px">Fusionner</button></div>
         </div>`;
@@ -28294,12 +28318,30 @@ function fpaDupRefFromKey(k){
   const e = fpaKnownTitles().get(k); if(e) return { t: e.t, a: e.a };
   const [a, t] = k.split('|||'); return { t: titleCaseDisplay(t), a: titleCaseDisplay(a) };
 }
+/** Case décochée : l'écriture est grisée et ne peut plus être la référence. */
+function fpaDupCheck(gi, i){
+  const on = document.getElementById('fpaDupIn' + gi + '_' + i).checked;
+  const lab = document.getElementById('fpaDupLab' + gi + '_' + i); if(lab) lab.style.opacity = on ? '' : '.4';
+  const radios = [...document.querySelectorAll(`input[name="fpaDupRef${gi}"]`)];
+  radios[i].disabled = !on;
+  if(!on && radios[i].checked){ const r = radios.find((x, j) => !x.disabled && document.getElementById('fpaDupIn' + gi + '_' + j).checked); if(r) r.checked = true; else radios[i].checked = false; }
+}
+function fpaDupRefPick(gi, i){ const c = document.getElementById('fpaDupIn' + gi + '_' + i); if(c && !c.checked){ c.checked = true; fpaDupCheck(gi, i); } }
 function fpaIsrcDupMerge(gi){
   const g = (fpaDupCache || [])[gi]; if(!g) return;
+  const inSel = g.members.filter((x, i) => { const c = document.getElementById('fpaDupIn' + gi + '_' + i); return !c || c.checked; });
+  const out = g.members.filter(x => !inSel.includes(x));
   const sel = document.querySelector(`input[name="fpaDupRef${gi}"]:checked`);
-  const ref = g.members[sel ? +sel.value : 0];
-  fpaMergeTitles(ref, g.members.filter(x => x !== ref));
-  showToast('✓ Fusionné sous « ' + ref.t + ' — ' + ref.a + ' »', 'success');
+  let ref = g.members[sel ? +sel.value : 0];
+  if(!inSel.includes(ref)) ref = inSel[0];
+  // écritures décochées : écartées de cet ISRC pour de bon (plus proposées)
+  if(out.length){ const L = fpaLinks(); out.forEach(x => L.ignore['m|' + g.isrc + '|' + x.k] = 1); fpaLinksSave(); }
+  if(inSel.length < 2 || new Set(inSel.map(x => fpaCanonKey(x.k))).size < 2){
+    showToast(out.length ? '✓ ' + out.length + ' écriture(s) écartée(s) — rien à fusionner' : 'Cochez au moins deux écritures à fusionner', out.length ? 'success' : 'err');
+    fpaIsrcDupOpen(document.getElementById('fpaDupModal').dataset.only); return;
+  }
+  fpaMergeTitles(ref, inSel.filter(x => x !== ref));
+  showToast('✓ Fusionné sous « ' + ref.t + ' — ' + ref.a + ' »' + (out.length ? ' · ' + out.length + ' écriture(s) écartée(s)' : ''), 'success');
   const only = document.getElementById('fpaDupModal').dataset.only;
   fpaIsrcDupOpen(only ? fpaRawKey(ref.t, ref.a) : '');
   try{ if(document.getElementById('modalTitleEvolution').style.display !== 'none' && only) openTevByInfo({ title: ref.t, artist: ref.a }); }catch(e){}
@@ -28651,7 +28693,7 @@ async function songDiffusionsCacheLoad(){
     else await idbSet(SONG_DIFFUSIONS_IDB_KEY, songDiffusions);
   }catch(e){ /* IndexedDB indisponible : repli localStorage, alimenté en best-effort ci-dessous */ }
 }
-songDiffusionsCacheLoad();
+songDiffusionsCacheLoad().then(() => songDiffusionsPurgeFuzzy());
 function songDiffusionsSaveToStorage(){
   idbSet(SONG_DIFFUSIONS_IDB_KEY, songDiffusions).catch(e => console.error('Échec de sauvegarde IndexedDB (Diffusions) :', e));
   try{ localStorage.setItem(SONG_DIFFUSIONS_IDB_KEY, JSON.stringify(songDiffusions)); }catch(e){ /* sans conséquence, IndexedDB fait foi */ }
@@ -28660,6 +28702,21 @@ function songDiffusionsSaveToStorage(){
  *  à getSongAttributes) pour ne pas alourdir songDiffusions d'entrées vides à
  *  chaque simple affichage d'une fiche/ligne ; retourne null si le titre n'a
  *  jamais été rencontré avec une colonne Diffusion exploitable. */
+/** v30.329 — Les passages cumulés recopiés depuis la fiche par l'ancienne
+ *  correspondance trop large (reconnaissables : sans vague d'origine) sont
+ *  effacés une fois ; les bons sont recalculés à l'ouverture de la fiche. */
+function songDiffusionsPurgeFuzzy(){
+  // à chaque chargement (local et Drive) : une valeur sans vague d'origine ne peut
+  // venir que de l'ancienne recopie floue (les imports et la fiche notent leur source)
+  let n = 0;
+  Object.keys(songDiffusions || {}).forEach(k => {
+    const d = songDiffusions[k]; if(!d) return;
+    ['europe2', 'rfm'].forEach(f => { if(d[f] != null && !d[f + 'Wave']){ d[f] = null; d[f + 'At'] = ''; n++; } });
+    if(d.europe2 == null && d.rfm == null) delete songDiffusions[k];
+  });
+  if(n){ songDiffusionsSaveToStorage(); try{ if(typeof songDiffusionsSyncToDrive === 'function') songDiffusionsSyncToDrive(); }catch(e){} }
+  if(n) console.info('[FPA] passages cumulés recopiés par correspondance floue effacés :', n);
+}
 function getSongDiffusion(title, artist){
   return songDiffusions[comiteKey(title, artist)] || null;
 }
@@ -36291,13 +36348,33 @@ function build360Badges(r){
  *  même algorithme de score que findInChart (titre 60% + artiste 40%,
  *  seuil 0.55), pour tolérer les écarts d'orthographe entre sources. */
 function findRow360Match(rows, title, artist){
-  const nT = norm(title||''), nA = norm(artist||'');
+  const r = findRow360MatchRaw(rows, title, artist);
+  if(r) return r;
+  for(const v of fpaAliasVariants(title, artist)){ const x = findRow360MatchRaw(rows, v.t, v.a); if(x) return x; }
+  return null;
+}
+/* v30.329 — Correspondance resserrée. Avant, un artiste identique suffisait
+ * presque (titre ressemblant à 25 % !) : « Patient Zero » de Taylor Swift
+ * récupérait les données d'un autre titre de Taylor Swift. Désormais le TITRE
+ * doit vraiment correspondre (≥ 80 %, ou identique sans espaces / mentions
+ * entre parenthèses) et l'artiste aussi (au moins un artiste en commun). */
+function findRow360MatchRaw(rows, title, artist){
+  const nT = norm(title||''), nA = norm(artist||''), cT = isrcTitleKey(title).replace(/\s+/g, '');
   let best = null, bestScore = 0;
   rows.forEach(r => {
-    const ts = similarity(nT, r.title||'');
-    const as = nA ? similarity(nA, r.artist||'') : 0.5;
+    let ts = similarity(nT, r.title||'');
+    if(ts < 0.8){ const cr = isrcTitleKey(r.title||'').replace(/\s+/g, ''); if(cr && cr === cT) ts = 0.95; }
+    if(ts < 0.8) return;
+    // « Golden » ne doit pas prendre les chiffres de « Golden Hour »
+    if(ts < 1 && fpaTitleSim(title, r.title||'') < 0.8) return;
+    let as = 0.5;
+    if(nA){
+      as = similarity(nA, r.artist||'');
+      if(as < 0.6 && !isrcArtistMatch(artist, r.artist||'')) return;
+      as = Math.max(as, 0.6);
+    }
     const score = ts*0.6 + as*0.4;
-    if(score > bestScore && score >= 0.55){ bestScore = score; best = r; }
+    if(score > bestScore){ bestScore = score; best = r; }
   });
   return best;
 }
@@ -45481,6 +45558,7 @@ async function songDiffusionsLoadFromDrive(manual){
       });
     });
     songDiffusionsSaveToStorage();
+    songDiffusionsPurgeFuzzy();
     if(manual) showToast('✓ Diffusions synchronisées depuis Drive', 'success');
   }catch(e){
     if(manual) showToast('Erreur de synchronisation Drive (Diffusions) : ' + e.message, 'err');
@@ -46232,6 +46310,36 @@ function parseFrenchDateFromPeriod(period){
  *  (vendredi-jeudi), sans jamais toucher à l'analyse en cours ni au tableau
  *  principal. Fusionne avec une semaine existante si Spotify/Shazam y sont déjà
  *  archivés pour la même période. */
+/** v30.330 — Range l'airplay Fortes Rotations importé dans sa semaine du Drive
+ *  (créée si besoin). Ne crée jamais une semaine par-dessus une semaine
+ *  existante qu'on n'a pas pu relire : dans ce cas l'import reste sur le poste. */
+async function airplayAttachToDriveWeek(res){
+  if(!DRIVE_SYNC_URL || !res || !res.period) return false;
+  const startDate = parseFrenchDateFromPeriod(res.period);
+  if(!startDate) return false;
+  const date = fridayWeekKey(startDate);
+  if(!chartsHistoryLoaded){ try{ await loadChartsIndex(); }catch(e){ return false; } }
+  const known = (chartsHistoryIndex || []).some(e => e.date === date);
+  let entry = null;
+  if(known){
+    try{ entry = await loadChartsWeek(date); }catch(e){ showToast('Airplay gardé sur ce poste — semaine du Drive injoignable pour l\'instant', 'err'); return false; }
+  }
+  if(!entry || !entry.date){
+    const friday = new Date(date + 'T12:00:00');
+    entry = { date, label: 'Semaine du ' + friday.toLocaleDateString('fr-FR', {day:'2-digit', month:'short', year:'numeric'}), savedAt: new Date().toISOString() };
+  }
+  entry.airplay = res.data; entry.airplayPeriod = res.period; entry.savedAt = new Date().toISOString();
+  const st = await chartsWeekStore(date, entry, null, { soft: true });
+  chartsHistoryWeeks[date] = entry;
+  const idx = chartsHistoryIndex.findIndex(e => e.date === date);
+  if(idx >= 0) chartsHistoryIndex[idx] = { date, label: entry.label, savedAt: entry.savedAt };
+  else chartsHistoryIndex.push({ date, label: entry.label, savedAt: entry.savedAt });
+  chartsHistoryIndex = dedupeAndSortChartsIndex(chartsHistoryIndex);
+  try{ await chartsIndexStoreSoft(); }catch(e){}
+  if(st && st.drive === false) showToast('Airplay gardé sur ce poste — envoi vers le Drive en attente (nouvel essai automatique)', 'err');
+  else showToast('✓ Airplay enregistré dans la ' + entry.label.replace(/^Semaine/, 'semaine') + ' sur le Drive', 'success');
+  return true;
+}
 async function archiveAirplayFilesToDrive(files){
   if (!DRIVE_SYNC_URL) { showToast("Configurez d'abord l'URL Drive Sync", 'err'); return []; }
 
@@ -46438,7 +46546,9 @@ async function loadLatestAirplayOnStartup(){
       if(e2 && e2.airplay && Object.keys(e2.airplay).length){ entry = e2; break; }
     }
     const localF = airplayStore.fortes;
-    if(entry && entry.airplay && localF && localF.loaded && airplayPeriodDate(localF.period) > airplayPeriodDate(entry.airplayPeriod || '')){
+    const ld = localF && localF.loaded ? airplayPeriodDate(localF.period) : '', dd = entry ? airplayPeriodDate(entry.airplayPeriod || '') : '';
+    // import local plus récent que le Drive (ou même semaine réimportée depuis) : on le garde
+    if(entry && entry.airplay && ld && (ld > dd || (ld === dd && (localF.savedAt || '') > (entry.savedAt || '')))){
       // l'import fait sur ce poste est plus récent que le Drive : on le garde
       if(isForActiveReference) setAirplayReferenceType('fortes', true); else renderAirplayImportZones();
       return;
