@@ -3506,11 +3506,11 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
     <div id="rawDataCount" style="font-size:12px;color:var(--muted);margin-bottom:10px"></div>
 
     <!-- Header colonnes sticky (séparé du scroll horizontal) -->
-    <div id="rawDataTableHeader" style="overflow-x:hidden;border-radius:10px 10px 0 0;border:1.5px solid var(--border);border-bottom:none;background:linear-gradient(180deg,var(--white) 0%,var(--bg) 100%);position:sticky;top:108px;z-index:20;box-shadow:0 2px 8px rgba(11,29,58,.06)"></div>
+    <div id="rawDataTableHeader" style="overflow-x:hidden;background:var(--white);border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--cyan);margin-bottom:4px;position:sticky;top:108px;z-index:20;box-shadow:0 3px 10px rgba(11,29,58,.08)"></div>
 
     <!-- Lignes — scroll horizontal uniquement ici -->
-    <div id="rawDataTableWrap" style="overflow-x:auto;border-radius:0 0 10px 10px;border:1.5px solid var(--border);border-top:none;background:var(--white)">
-      <div id="rawDataTable" style="min-width:700px"></div>
+    <div id="rawDataTableWrap" style="overflow-x:auto;padding-bottom:4px">
+      <div id="rawDataTable" style="min-width:700px;display:flex;flex-direction:column;gap:3px"></div>
     </div>
 
   </div>
@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.334';
-const FPA_BUILD_ISO = '2026-12-17T11:17:37Z';
+const FPA_VERSION   = 'v30.336';
+const FPA_BUILD_ISO = '2026-12-17T19:07:02Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -11348,94 +11348,96 @@ function renderRawDataTable(){
     }).join('');
   }
 
-  const colW = col => {
-    const hu = col.toUpperCase().replace(/__\d+$/, '');
-    if(['POS','RNK','RANK'].includes(hu))   return '44px';
-    if(['ARTISTE','ARTIST'].includes(hu))   return '150px';
-    if(['TITRE','TITLE'].includes(hu))      return 'minmax(150px,1fr)';
-    if(['CAT','CATEGORY','CATEGORIE'].includes(hu)) return '56px';
-    if(['YEAR','ANNEE'].includes(hu))       return '52px';
-    if(['SOUND','LANGUAGE','LANGUE','NATIONALITY'].includes(hu)) return '68px';
-    if(['DIFFUSION'].includes(hu))          return '78px';
-    return '88px';
+  // ── v30.336 : même présentation que les autres classements FPA ──
+  //    (cartes .fpa-row, rang coloré, ▶ Spotify, « + », Titre / Artiste
+  //    cliquable vers Song Metrics, en-tête collant souligné cyan).
+  const baseOf = h => h.toUpperCase().replace(/__\d+$/, '').trim();
+  const RANK_K = ['POS','RNK','RANK'], TITLE_K = ['TITRE','TITLE'], ARTIST_K = ['ARTISTE','ARTIST'];
+  const CAT_K = ['CAT','CATEGORY','CATEGORIE'];
+  const ID_SMALL = ['CAT','CATEGORY','CATEGORIE','YEAR','ANNEE','SOUND','LANGUAGE','LANGUE','NATIONALITY'];
+  const rankCol   = displayCols.find(h => RANK_K.includes(baseOf(h)));
+  const titleCol  = displayCols.find(h => TITLE_K.includes(baseOf(h)));
+  const artistCol = displayCols.find(h => ARTIST_K.includes(baseOf(h)));
+  const otherCols = displayCols.filter(h => h !== rankCol && h !== titleCol && h !== artistCol);
+  const colW = h => {
+    const hu = baseOf(h);
+    if(CAT_K.includes(hu)) return '58px';
+    if(['YEAR','ANNEE'].includes(hu)) return '54px';
+    if(ID_SMALL.includes(hu)) return '74px';
+    if(hu === 'DIFFUSION') return '80px';
+    return '84px';
   };
-  const gridTemplate = displayCols.map(colW).join(' ');
+  const gridTemplate = ['minmax(330px,1fr)'].concat(otherCols.map(colW)).join(' ');
+  const minW = 330 + otherCols.reduce((t, h) => t + parseInt(colW(h)), 0) + otherCols.length * 8 + 32;
+  // Bloc rang / ▶ / + / Titre-Artiste : reste visible au défilement horizontal
+  const LEAD = 'position:sticky;left:0;z-index:2;display:grid;grid-template-columns:48px 24px 26px minmax(0,1fr);gap:8px;align-items:center;min-width:0;margin-left:-14px;padding-left:14px;align-self:stretch';
+  const rowStyle = `display:grid;grid-template-columns:${gridTemplate};gap:8px;align-items:center;min-width:${minW}px;box-sizing:border-box`;
 
-  const ID_COLS = ['ARTISTE','ARTIST','TITRE','TITLE','CAT','CATEGORY','CATEGORIE','POS','RNK','RANK','YEAR','ANNEE','SOUND','LANGUAGE','LANGUE','NATIONALITY'];
-  const headerCells = displayCols.map(h => {
+  const sortIco = h => {
+    if(rawDataSortCol !== h) return '<span style="opacity:.35;font-size:8px">⇅</span>';
+    return `<span style="font-size:8px;color:var(--cyan)">${rawDataSortDir === 'desc' ? '▼' : '▲'}</span>`;
+  };
+  const hCell = (h, label, align) => {
+    if(!h) return `<span style="text-align:${align || 'left'}">${label}</span>`;
     const active = rawDataSortCol === h;
-    const dir    = rawDataSortDir;
-    const hu     = h.toUpperCase().replace(/__\d+$/, '');
-    const isNum  = isNumericCol(sheet.rows, h);
-    const isId   = ID_COLS.includes(hu);
-    const alignRight = isNum && !isId;
+    return `<span onclick="setRawDataSort('${jsAttrEscape(h)}')" title="${escHtml(rawColLabel(h))} — cliquer pour trier"
+      style="cursor:pointer;user-select:none;display:flex;align-items:center;gap:3px;justify-content:${align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start'};
+             color:${active ? 'var(--cyan)' : 'var(--text2)'};${active ? 'text-decoration:underline;text-underline-offset:3px;' : ''}line-height:1.2;overflow:hidden">
+      <span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:${align || 'left'}">${label}</span>${sortIco(h)}</span>`;
+  };
+  const isScore = h => !ID_SMALL.includes(baseOf(h)) && isNumericCol(sheet.rows, h);
+  const headerHtml = `<div style="${rowStyle};padding:9px 14px;font-size:10px;font-weight:800;letter-spacing:.07em;text-transform:uppercase">
+      <div style="${LEAD};background:var(--white)">${hCell(rankCol, '#')}<span></span><span></span>
+      <span style="display:flex;gap:6px;align-items:center">${hCell(titleCol, 'Titre')}<span style="color:var(--border)">/</span>${hCell(artistCol, 'Artiste')}</span></div>
+      ${otherCols.map(h => hCell(h, escHtml(rawColLabel(h)), isScore(h) ? 'right' : 'center')).join('')}
+    </div>`;
 
-    // Icône de tri SVG
-    const sortIcon = active
-      ? (dir === 'desc'
-          ? `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" style="flex-shrink:0;margin-left:3px"><path d="M5 8L1 3h8z" fill="var(--cyan)"/></svg>`
-          : `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" style="flex-shrink:0;margin-left:3px"><path d="M5 2L9 7H1z" fill="var(--cyan)"/></svg>`)
-      : `<svg width="9" height="9" viewBox="0 0 10 10" fill="none" style="flex-shrink:0;margin-left:3px;opacity:.3"><path d="M5 2L9 6H1z" fill="currentColor"/><path d="M5 8L1 4h8z" fill="currentColor"/></svg>`;
-
-    // Couleur texte
-    const textColor = active ? 'var(--cyan)' : isId ? 'var(--text2)' : 'var(--navy)';
-    // Fond : identité = gris très léger, scores = bleu nuit très léger, actif = cyan
-    const bgColor   = active ? 'rgba(0,184,200,.10)' : isId ? 'var(--bg)' : 'rgba(11,29,58,.04)';
-    // Bordure basse : active = cyan, sinon none
-    const borderBot = active ? '2.5px solid var(--cyan)' : '2.5px solid transparent';
-
-    // Label : casse titre (pas tout-caps) pour plus de lisibilité
-    const label = rawColLabel(h)
-      .split(' ')
-      .map(w => w.length <= 2 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-      .join(' ');
-
-    return `<div onclick="setRawDataSort('${jsAttrEscape(h)}')"
-      title="${escHtml(rawColLabel(h))} — cliquer pour trier"
-      style="display:flex;align-items:${alignRight?'flex-end':'flex-start'};justify-content:${alignRight?'flex-end':'space-between'};gap:3px;
-             font-size:10px;font-weight:700;color:${textColor};
-             letter-spacing:.03em;cursor:pointer;user-select:none;
-             padding:9px 8px 7px;border-right:1px solid var(--border);
-             border-bottom:${borderBot};
-             line-height:1.25;min-height:44px;
-             text-align:${alignRight?'right':'left'};
-             background:${bgColor};transition:background .12s,color .12s"
-      onmouseenter="this.style.background='rgba(0,184,200,.10)';this.style.color='var(--navy)'"
-      onmouseleave="this.style.background='${bgColor}';this.style.color='${textColor}'">
-      <span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:1">${escHtml(label)}</span>
-      ${alignRight ? sortIcon : ''}
-      ${!alignRight ? sortIcon : ''}
+  const rowsHtml = rows.map((r, ri) => {
+    const title  = titleCol  ? String(r[titleCol]  ?? '') : '';
+    const artist = artistCol ? String(r[artistCol] ?? '') : '';
+    const rv = rankCol ? parseInt(r[rankCol], 10) : NaN;
+    const rank = !isNaN(rv) ? rv : (sheet.rows.indexOf(r) + 1);
+    const rankColor = rank <= 3 ? 'var(--green-text)' : rank <= 10 ? 'var(--blue)' : rank <= 30 ? 'var(--navy)' : 'var(--muted)';
+    const rankFw = rank <= 10 ? '800' : '600';
+    const evo = JSON.stringify({ artist, title }).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    const disp = v => typeof titleCaseDisplay === 'function' ? titleCaseDisplay(v) : v;
+    const cells = otherCols.map(h => {
+      const raw = r[h], hu = baseOf(h);
+      const shown = formatRawVal(raw, h);
+      if(CAT_K.includes(hu)){
+        return `<div style="text-align:center">${raw !== null && raw !== undefined && raw !== '' ? `<span style="background:var(--bg);border:1px solid var(--border);border-radius:5px;font-size:10px;font-weight:800;color:var(--navy);padding:2px 7px">${escHtml(String(raw))}</span>` : '<span style="color:var(--border)">–</span>'}</div>`;
+      }
+      if(ID_SMALL.includes(hu)){
+        return `<div style="font-size:11px;font-weight:600;color:var(--text2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(String(shown))}</div>`;
+      }
+      const isNum = typeof raw === 'number' || (raw !== '' && raw != null && !isNaN(parseFloat(raw)) && isFinite(raw));
+      if(!isNum) return `<div style="font-size:11.5px;color:var(--text2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(String(shown))}</div>`;
+      const n = typeof raw === 'number' ? raw : parseFloat(raw);
+      const thStyle = getThresholdStyle(h, n);
+      const color = thStyle ? thStyle.color : getColColor(h, n);
+      const strong = color && color !== 'var(--text)';
+      return `<div style="font-size:12.5px;font-weight:${strong ? '800' : '600'};color:${color || 'var(--text)'};text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap${thStyle && thStyle.bg ? ';background:' + thStyle.bg + ';border-radius:5px;padding:2px 5px' : ''}">${escHtml(String(shown))}</div>`;
+    }).join('');
+    return `<div class="fpa-row" style="${rowStyle};padding:9px 14px;border-radius:8px;background:var(--white);border:1.5px solid ${rank <= 10 ? '#A8E6CE' : 'var(--border)'}">
+      <div style="${LEAD};background:var(--white);border-radius:8px 0 0 8px">
+      <div style="font-size:14px;font-weight:${rankFw};color:${rankColor};font-variant-numeric:tabular-nums">#${rank}</div>
+      ${title ? spotifyLink(artist, title) : '<span></span>'}
+      ${title ? comiteCheckbox(title, artist) : '<span></span>'}
+      <div style="min-width:0">
+        <div onclick="openTitleEvolutionModal(this)" data-evotitle="${evo}" title="Voir l'évolution complète de ce titre"
+          style="font-size:12.5px;font-weight:700;color:var(--navy);line-height:1.3;cursor:pointer;display:inline-block;transition:color .12s;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top"
+          onmouseenter="this.style.color='var(--cyan)'" onmouseleave="this.style.color='var(--navy)'">${escHtml(disp(title) || '–')}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(disp(artist))}</div>
+      </div></div>
+      ${cells}
     </div>`;
   }).join('');
 
-  const rowsHtml = rows.map((r, ri) => {
-    const cells = displayCols.map(h => {
-      const raw = r[h];
-      const displayed = formatRawVal(raw, h);
-      const huBase = h.toUpperCase().replace(/__\d+$/, '');
-      const isIdCol = ['ARTISTE','ARTIST','TITRE','TITLE','CAT','CATEGORY','SOUND','LANGUAGE','LANGUE','NATIONALITY','YEAR','ANNEE','POS','RNK','RANK'].includes(huBase);
-      const align = !isIdCol && typeof raw === 'number' ? 'right' : 'left';
-      const fw = ['ARTISTE','ARTIST','TITRE','TITLE'].includes(huBase) ? '700' : ['POS','RNK','RANK'].includes(huBase) ? '800' : '500';
-      // Seuils de couleur personnalisés (priorité sur les couleurs par défaut)
-      const thStyle = (!isIdCol && typeof raw === 'number') ? getThresholdStyle(h, raw) : null;
-      const color   = thStyle ? thStyle.color : (typeof raw === 'number' ? getColColor(h, raw) : 'var(--text)');
-      const cellBg  = thStyle ? thStyle.bg    : 'transparent';
-      return `<div style="font-size:11.5px;font-weight:${fw};color:${color};background:${cellBg};padding:7px 8px;
-                          border-right:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;
-                          white-space:nowrap;text-align:${align};font-variant-numeric:tabular-nums;border-radius:4px">
-        ${displayed}
-      </div>`;
-    }).join('');
-    const bg = ri%2===0 ? 'var(--white)' : 'rgba(240,243,249,.55)';
-    return `<div class="fpa-row" style="display:grid;grid-template-columns:${gridTemplate};background:${bg};border-bottom:1px solid var(--border)">${cells}</div>`;
-  }).join('');
+  tableEl.style.minWidth = minW + 'px';
+  tableEl.innerHTML = rowsHtml || '<div style="padding:40px;text-align:center;color:var(--muted);font-size:13px;background:var(--white);border:1.5px solid var(--border);border-radius:8px">Aucun résultat pour cette recherche.</div>';
 
-  tableEl.innerHTML = rowsHtml || '<div style="padding:40px;text-align:center;color:var(--muted);font-size:13px">Aucun résultat pour cette recherche.</div>';
-
-  // Header dans le div sticky séparé
   if(hdrEl){
-    hdrEl.innerHTML = `<div style="display:grid;grid-template-columns:${gridTemplate};border-bottom:2px solid var(--border)">${headerCells}</div>`;
-    // Synchroniser le scroll horizontal header ↔ body
+    hdrEl.innerHTML = headerHtml;
     if(!wrapEl._scrollSynced){
       wrapEl._scrollSynced = true;
       wrapEl.addEventListener('scroll', () => { hdrEl.scrollLeft = wrapEl.scrollLeft; });
@@ -28392,7 +28394,15 @@ function fpaTevDupHtml(title, artist){
     <span>🔗 Même ISRC (${escHtml(G[0].isrc)}) que ${others.slice(0, 2).map(x => '« ' + escHtml(x.t) + ' — ' + escHtml(x.a) + ' »').join(', ')}${others.length > 2 ? '…' : ''} : ses données ne sont peut-être pas toutes réunies ici.</span>
     <button class="btn-primary" onclick="fpaIsrcDupOpenFor('${jsAttrEscape(title)}','${jsAttrEscape(artist)}')" style="font-size:11px;padding:4px 11px;margin-left:auto;white-space:nowrap">Fusionner…</button></div>`;
 }
-setTimeout(() => {
+/* v30.335 — L'enregistrement attend que le moteur de synchro Drive (défini
+   plus bas dans la page) existe : avant, l'appel échouait silencieusement
+   (ReferenceError) et les fusions restaient sur ce poste uniquement. */
+(function fpaTitleLinksSyncInit(tries){
+  if(typeof fpaSyncRegister !== 'function'){
+    if(tries < 300) setTimeout(() => fpaTitleLinksSyncInit(tries + 1), 100);
+    else console.warn('titleLinks sync : moteur de synchro introuvable');
+    return;
+  }
   try{ fpaSyncRegister({
     name:'titleLinks', label:'Titres fusionnés (ISRC)', driveKey:'sync_title_links',
     ready: () => true,
@@ -28407,9 +28417,9 @@ setTimeout(() => {
       try{ localStorage.setItem(FPA_LINKS_KEY, JSON.stringify(L)); }catch(e){}
       fpaAfterLinkChange();
     }
-  }); }catch(e){ console.warn('titleLinks sync', e); }
+  }); fpaSyncSchedule('titleLinks', 7000); }catch(e){ console.warn('titleLinks sync', e); }
   setTimeout(fpaIsrcDupBadge, 8000);
-}, 0);
+})(0);
 
 
 /** Retrouve l'entrée Playlist correspondant à un titre/artiste sur une
