@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.332';
-const FPA_BUILD_ISO = '2026-12-17T10:41:23Z';
+const FPA_VERSION   = 'v30.333';
+const FPA_BUILD_ISO = '2026-12-17T11:05:18Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28062,6 +28062,23 @@ function fpaAliasVariants(t, a){
   const k = fpaRawKey(t, a), g = L.groups[fpaCanonKey(k)];
   return g ? g.filter(m => m.k !== k) : [];
 }
+/** v30.333 — Toutes les écritures d'un même titre : lui-même + variantes fusionnées. */
+function fpaSongVariants(t, a){
+  const out = [{ t: t || '', a: a || '' }];
+  try{ fpaAliasVariants(t, a).forEach(m => { if(m && m.t) out.push({ t: m.t, a: m.a || '' }); }); }catch(e){}
+  return out;
+}
+/** Même chanson, écriture différente : titre identique sans espaces ni
+ *  parenthèses (« Baby Doll » = « Babydoll ») et au moins un artiste commun
+ *  (« Jamie Miller Feat. Antonio Cipriano » ∩ « Jamie Miller »). */
+function fpaSameSongLoose(t1, a1, t2, a2){
+  if(fpaTitleSim(t1, t2) < 1) return false;
+  return !a1 || !a2 || isrcArtistMatch(a1, a2);
+}
+/** Le titre (ou une de ses variantes) correspond-il à t2/a2 ? */
+function fpaSongMatches(variants, t2, a2){
+  return variants.some(v => fpaSameSongLoose(v.t, v.a, t2, a2));
+}
 /** Même logique pour les recherches préparées (historiques Call Out / OMT). */
 let fpaAliasPrepCache = null;
 function fpaAliasPrepFor(qn){
@@ -48717,15 +48734,20 @@ let dailyProgFicheMatch = null;
 /** Correspondance tolérante entre le titre de la fiche (orthographe Call
  *  Out, Playlist…) et celle des conducteurs (MAJUSCULES, « & », « X »…). */
 function dailyProgFicheMatcher(title, artist){
-  const nT = norm(title || ''), nA = norm(artist || '');
+  // v30.333 : variantes fusionnées + titres identiques à l'espace près
+  const vars = (typeof fpaSongVariants === 'function') ? fpaSongVariants(title, artist) : [{ t: title, a: artist }];
+  const preps = vars.map(v => ({ nT: norm(v.t || ''), nA: norm(v.a || '') }));
   const cache = new Map();
   return x => {
     const k = dailyProgKey(x);
     if(cache.has(k)) return cache.get(k);
     const xt = norm(x.title || ''), xa = norm(x.artist || '');
-    let ok = false;
-    if(xt === nT) ok = !nA || xa === nA || similarity(nA, xa) >= 0.5 || xa.includes(nA.split(' ')[0]) || nA.includes(xa.split(' ')[0]);
-    else if(similarity(nT, xt) >= 0.88) ok = !nA || similarity(nA, xa) >= 0.6;
+    let ok = preps.some(({ nT, nA }) => {
+      if(xt === nT) return !nA || xa === nA || similarity(nA, xa) >= 0.5 || xa.includes(nA.split(' ')[0]) || nA.includes(xa.split(' ')[0]);
+      if(similarity(nT, xt) >= 0.88) return !nA || similarity(nA, xa) >= 0.6;
+      return false;
+    });
+    if(!ok && typeof fpaSongMatches === 'function') ok = fpaSongMatches(vars, x.title || '', x.artist || '');
     cache.set(k, ok);
     return ok;
   };
@@ -53511,20 +53533,42 @@ function dlyAdopted(snap, title, artist, radioKey, cfg, cache){
   if(!snap.airplay) return null;          // pas de donnée radio cette semaine
   const ck = snap.date + '|' + dlyKey(title, artist);
   let entry = cache[ck];
-  if(entry === undefined){ entry = radarFindAirplayEntry(snap.airplay, title, artist) || null; cache[ck] = entry; }
+  if(entry === undefined){ entry = dlyFindAirplayAny(snap.airplay, title, artist); cache[ck] = entry; }
   if(!entry) return false;
   const v = parseInt(entry[radioKey], 10) || 0;
   return AIRPLAY_RANK_KEYS.includes(radioKey) ? (v > 0 && v <= cfg.rankMax) : v >= cfg.plays;
+}
+/** v30.333 — Entrée airplay du titre, en essayant aussi ses variantes
+ *  fusionnées et les écritures identiques à l'espace près. */
+function dlyFindAirplayAny(map, title, artist){
+  if(!map) return null;
+  const vars = fpaSongVariants(title, artist);
+  for(const v of vars){ const e = map[radarAirplayKey(v.t, v.a)]; if(e) return e; }
+  for(const [key, e] of Object.entries(map)){
+    if(!key.includes('|||') || !e) continue;
+    const [ka, kt] = key.split('|||');
+    if(fpaSongMatches(vars, e.t || e.title || kt, e.a || e.artist || ka)) return e;
+  }
+  for(const v of vars){ const e = radarFindAirplayEntry(map, v.t, v.a); if(e) return e; }
+  return null;
+}
+/** v30.333 — Le titre (ou une variante) est-il dans ce top digital ? */
+function dlyInTop(top, title, artist){
+  const vars = fpaSongVariants(title, artist);
+  if(vars.some(v => top[dlyKey(v.t, v.a)])) return true;
+  const nTs = vars.map(v => norm(v.t || ''));
+  return Object.values(top).some(e => nTs.includes(norm(e.t)) || fpaSongMatches(vars, e.t, e.a));
 }
 /** Premier passage dans les conducteurs quotidiens (Europe 2 / RFM). */
 function dlyFirstDailyPlay(radioKey, title, artist, fromIso, toIso){
   const st = radioKey === 'e2' ? 'EUROPE2' : radioKey === 'rfm' ? 'RFM' : null;
   if(!st || typeof dailyProgStore === 'undefined' || !dailyProgStore[st]) return null;
-  const nT = norm(title || '');
+  const vars = fpaSongVariants(title, artist);
+  const nTs = vars.map(v => norm(v.t || ''));
   const days = Object.keys(dailyProgStore[st]).filter(d => d >= fromIso && d <= toIso).sort();
   for(const d of days){
     const day = dailyProgStore[st][d];
-    if((day.items || []).some(it => norm(it.title || '') === nT)) return d;
+    if((day.items || []).some(it => nTs.includes(norm(it.title || '')) || fpaSongMatches(vars, it.title || '', it.artist || ''))) return d;
   }
   return null;
 }
@@ -53783,7 +53827,7 @@ async function dlyFicheHtml(title, artist){
   const snaps = await dlyLoadSnapshots(false);
   if(snaps.length < 2) return '';
   let bDate = null;
-  for(const s of snaps){ const top = dlyDigitalTop(s, cfg); if(top[dlyKey(title, artist)] || Object.values(top).some(e => norm(e.t) === norm(title))){ bDate = s.date; break; } }
+  for(const s of snaps){ if(dlyInTop(dlyDigitalTop(s, cfg), title, artist)){ bDate = s.date; break; } }
   const cache = {};
   const part = rk => {
     let aDate = null;
@@ -53807,7 +53851,7 @@ async function dlyFicheData(title, artist){
   if(snaps.length < 2) return { cfg, none:true };
   let bDate = null;
   const nT = norm(title || '');
-  for(const s of snaps){ const top = dlyDigitalTop(s, cfg); if(top[dlyKey(title, artist)] || Object.values(top).some(e => norm(e.t) === nT)){ bDate = s.date; break; } }
+  for(const s of snaps){ if(dlyInTop(dlyDigitalTop(s, cfg), title, artist)){ bDate = s.date; break; } }
   const cache = {}, lastDate = snaps[snaps.length - 1].date;
   const one = rk => {
     let aDate = null, precise = false;
