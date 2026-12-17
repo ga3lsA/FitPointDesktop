@@ -4791,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.333';
-const FPA_BUILD_ISO = '2026-12-17T11:05:18Z';
+const FPA_VERSION   = 'v30.334';
+const FPA_BUILD_ISO = '2026-12-17T11:17:37Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9625,6 +9625,7 @@ function findAirplay(title, artist){
   const r = findAirplayRaw(title, artist);
   if(r) return r;
   for(const v of fpaAliasVariants(title, artist)){ const x = findAirplayRaw(v.t, v.a); if(x) return x; }
+  try{ if(airplayLoaded){ const k = fpaFindKeyAny(airplayData, title, artist); if(k) return airplayData[k]; } }catch(e){}
   return r;
 }
 function findAirplayRaw(title, artist){
@@ -42766,7 +42767,45 @@ function radarAirplayKey(title, artist){
  *  Can't Swim affiché comme diffusé sur Europe 2 alors qu'il ne l'a jamais
  *  été — le vrai titre diffusé était un autre, avec "Dance" dans son nom).
  *  Score combiné titre+artiste désormais requis, même logique que findInChart. */
+/** v30.334 — Index « titre compact » (sans espaces ni parenthèses) → clés,
+ *  mis en cache par table airplay / table de rangs. */
+const fpaCompactIdxCache = new WeakMap();
+function fpaCompactIdx(map){
+  let idx = fpaCompactIdxCache.get(map);
+  if(idx) return idx;
+  idx = new Map();
+  Object.keys(map).forEach(k => {
+    if(!k.includes('|||')) return;
+    const kt = k.split('|||')[1] || '', e = map[k];
+    const t = (e && typeof e === 'object' && (e.t || e.title)) || kt;
+    const c = isrcTitleKey(t).replace(/\s+/g, '');
+    if(!c) return;
+    let l = idx.get(c); if(!l) idx.set(c, l = []); l.push(k);
+  });
+  fpaCompactIdxCache.set(map, idx);
+  return idx;
+}
+/** Clé de la table correspondant au titre : écriture exacte, variantes
+ *  fusionnées, puis même titre à l'espace près avec un artiste commun. */
+function fpaFindKeyAny(map, title, artist){
+  if(!map) return null;
+  const vars = fpaSongVariants(title, artist);
+  for(const v of vars){ const k = radarAirplayKey(v.t, v.a); if(map[k] !== undefined) return k; }
+  const idx = fpaCompactIdx(map);
+  for(const v of vars){
+    const l = idx.get(isrcTitleKey(v.t).replace(/\s+/g, ''));
+    if(!l) continue;
+    const hit = l.find(k => { const e = map[k]; const ka = (e && typeof e === 'object' && (e.a || e.artist)) || k.split('|||')[0]; return !v.a || !ka || isrcArtistMatch(v.a, ka); });
+    if(hit) return hit;
+  }
+  return null;
+}
 function radarFindAirplayEntry(airplayMap, title, artist){
+  if(!airplayMap) return null;
+  try{ const k = fpaFindKeyAny(airplayMap, title, artist); if(k) return airplayMap[k]; }catch(e){}
+  return radarFindAirplayEntryRaw(airplayMap, title, artist);
+}
+function radarFindAirplayEntryRaw(airplayMap, title, artist){
   if(!airplayMap) return null;
   const k1 = radarAirplayKey(title, artist);
   if(airplayMap[k1]) return airplayMap[k1];
@@ -42779,7 +42818,9 @@ function radarFindAirplayEntry(airplayMap, title, artist){
     const [ka, kt] = key.split('|||');
     const ts = similarity(nt, kt);
     if(ts < 0.6) continue; // titre insuffisamment proche : jamais un match, quel que soit l'artiste
+    if(ts < 1 && fpaTitleSim(nt, kt) < 0.8) continue; // v30.334 : « Baby » ≠ « Baby Doll »
     const as = na ? similarity(na, ka) : 0.5;
+    if(na && as < 0.5 && !isrcArtistMatch(artist, ka)) continue; // même titre, autre artiste : autre chanson
     const score = ts * 0.6 + as * 0.4;
     if(score > bestScore && score >= 0.6){ bestScore = score; best = entry; }
   }
@@ -42820,6 +42861,10 @@ function radarComputeDerivedRankMap(airplayMap, radioKey){
 /** Même correctif que radarFindAirplayEntry ci-dessus (vérification de
  *  l'artiste ajoutée au repli flou, pas seulement le titre). */
 function radarLookupDerivedRank(rankMap, title, artist){
+  try{ const k = fpaFindKeyAny(rankMap, title, artist); if(k) return rankMap[k]; }catch(e){}
+  return radarLookupDerivedRankRaw(rankMap, title, artist);
+}
+function radarLookupDerivedRankRaw(rankMap, title, artist){
   const k1 = radarAirplayKey(title, artist);
   if(rankMap[k1] !== undefined) return rankMap[k1];
   const nt = norm(title||''), na = norm(artist||'');
@@ -42828,7 +42873,9 @@ function radarLookupDerivedRank(rankMap, title, artist){
     const [ka, kt] = k.split('|||');
     const ts = similarity(nt, kt || '');
     if(ts < 0.6) return;
+    if(ts < 1 && fpaTitleSim(nt, kt || '') < 0.8) return;
     const as = na ? similarity(na, ka || '') : 0.5;
+    if(na && as < 0.5 && !isrcArtistMatch(artist, ka || '')) return;
     const score = ts * 0.6 + as * 0.4;
     if(score > bestScore && score >= 0.6){ bestScore = score; best = rankMap[k]; }
   });
