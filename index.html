@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.341';
-const FPA_BUILD_ISO = '2026-12-19T07:59:14Z';
+const FPA_VERSION   = 'v30.342';
+const FPA_BUILD_ISO = '2026-12-19T08:33:53Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9231,6 +9231,7 @@ function fpaAgeSet(title, artist, cls){
 function fpaAgeRefreshViews(title, artist){
   try{ if(document.getElementById('inoutBody')) renderInOutPage(); }catch(e){}
   try{ liveNewOutRender(); }catch(e){}
+  try{ if(document.getElementById('dailyProgSide') && typeof analyseSubView !== 'undefined' && analyseSubView === 'daily') renderDailyProgPage(); }catch(e){}
   try{
     const line = document.getElementById('tevAgeLine');
     if(line && line.dataset.key === comiteKey(title, artist)) line.innerHTML = fpaAgeLineInner(title, artist);
@@ -48535,7 +48536,7 @@ async function dailyProgRenderSide(){
         <div style="min-width:0;flex:1">
           <div style="font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">${it.time} · ${position}/${day.items.length} · cat. ${escHtml(it.cat || '—')}${it.year ? ' · ' + escHtml(it.year) : ''}</div>
           <div style="font-family:var(--font-display);font-size:19px;font-weight:800;color:var(--navy);line-height:1.2;margin-top:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${escHtml(titleCaseDisplay(title))} ${dailyProgMatchBadge(it, s)}</div>
-          <div style="font-size:12.5px;color:var(--text2);margin-top:1px">${typeof formatBadgeHtml === 'function' ? formatBadgeHtml(title, artist) : ''}${escHtml(titleCaseDisplay(artist))}${typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(title, artist) : ''}</div>
+          <div style="font-size:12.5px;color:var(--text2);margin-top:1px">${typeof formatBadgeHtml === 'function' ? formatBadgeHtml(title, artist) : ''}${(() => { try{ const ag = fpaSongAge(title, artist, null, day.date); return ag ? fpaAgeBadgeHtml(ag, { small: true, title, artist }) + ' ' : ''; }catch(e){ return ''; } })()}${escHtml(titleCaseDisplay(artist))}${typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(title, artist) : ''}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
           ${typeof spotifyLink === 'function' ? spotifyLink(artist, title) : ''}
