@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.350';
-const FPA_BUILD_ISO = '2026-12-20T09:25:27Z';
+const FPA_VERSION   = 'v30.351';
+const FPA_BUILD_ISO = '2026-12-20T09:45:42Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48703,7 +48703,32 @@ function dailyProgPotFamAvg(items, date){
   return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
 
+/* v30.351 — Badges affichés dans le déroulé : Format, Era, les deux ou
+ * aucun. Choix mémorisé PAR RADIO de référence (poste local). */
+const DP_BADGES_KEY = 'fpa_dp_badges_v1';
+function dpBadgesMode(){
+  try{ const o = JSON.parse(localStorage.getItem(DP_BADGES_KEY) || '{}'); return o[dailyProgStation()] || 'fmt'; }catch(e){ return 'fmt'; }
+}
+function dpSetBadgesMode(v){
+  try{ const o = JSON.parse(localStorage.getItem(DP_BADGES_KEY) || '{}'); o[dailyProgStation()] = v; localStorage.setItem(DP_BADGES_KEY, JSON.stringify(o)); }catch(e){}
+  renderDailyProgPage();
+}
+function dpBadgesSelectHtml(){
+  const m = dpBadgesMode();
+  const opt = (v, l) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`;
+  return `<select onchange="dpSetBadgesMode(this.value)" onclick="event.stopPropagation()" title="Badges affichés sous chaque titre (mémorisé pour cette radio)" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;margin-left:8px;text-transform:none;letter-spacing:0;color:var(--navy)">
+    ${opt('fmt', 'Badge Format')}${opt('era', 'Badge Era')}${opt('both', 'Format + Era')}${opt('none', 'Aucun badge')}</select>`;
+}
+function dpRowBadgesHtml(it, date, mode){
+  let h = '';
+  if((mode === 'fmt' || mode === 'both') && typeof formatBadgeHtml === 'function') h += formatBadgeHtml(it.title, it.artist);
+  if(mode === 'era' || mode === 'both'){
+    try{ const ag = fpaSongAge(it.title, it.artist, null, date); h += (ag ? fpaAgeBadgeHtml(ag, { small: true, title: it.title, artist: it.artist }) : fpaEraEmptyBadgeHtml(it.title, it.artist, true)) + ' '; }catch(e){}
+  }
+  return h;
+}
 function dailyProgListHtml(day, hourAggs){
+  const badgeMode = dpBadgesMode();
   const gridCols = '54px 22px 24px 18px minmax(0,1fr) 40px 50px 50px';
   const fitM = DAILY_METRICS.find(m => m.key === 'fit'), potM = DAILY_METRICS.find(m => m.key === 'pot');
   // Autres scores de l'heure (Fam, classements, Airplay) : affichés sous le bandeau
@@ -48711,7 +48736,7 @@ function dailyProgListHtml(day, hourAggs){
   const dayAggL = dailyProgAggregate(day.items, day.date);
   const extraMetrics = DAILY_METRICS.filter(m => m.key !== 'fit' && m.key !== 'pot' && dayAggL[m.key + 'N'] > 0);
   const header = `<div style="display:grid;grid-template-columns:${gridCols};gap:4px;align-items:center;padding:9px 12px;background:var(--white);font-size:9.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text2);position:sticky;top:68px;z-index:10;border-radius:8px 8px 0 0;border-bottom:2.5px solid var(--cyan);box-shadow:0 3px 10px rgba(11,29,58,.08)">
-      <div>Heure</div><div></div><div></div><div></div><div>Titre / Artiste</div><div style="text-align:center">Cat.</div><div style="text-align:right">Fit</div><div style="text-align:right" title="Pot Score (Call Out) — à défaut, Fam Score (OMT) pour les golds, repéré par un « F »">Pot/Fam</div>
+      <div>Heure</div><div></div><div></div><div></div><div style="display:flex;align-items:center">Titre / Artiste${dpBadgesSelectHtml()}</div><div style="text-align:center">Cat.</div><div style="text-align:right">Fit</div><div style="text-align:right" title="Pot Score (Call Out) — à défaut, Fam Score (OMT) pour les golds, repéré par un « F »">Pot/Fam</div>
     </div>`;
   let idx = 0;
   const body = hourAggs.map(({ h, items, agg }) => {
@@ -48734,7 +48759,7 @@ function dailyProgListHtml(day, hourAggs){
         <div>${dailyProgMatchBadge(it, s)}</div>
         <div style="min-width:0">
           <div class="dp-title" style="font-weight:700;color:var(--navy);transition:color .12s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(titleCaseDisplay(it.title))}</div>
-          <div style="color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typeof formatBadgeHtml === 'function' ? formatBadgeHtml(it.title, it.artist) : ''}${escHtml(titleCaseDisplay(it.artist))}${typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(it.title, it.artist) : ''}</div>
+          <div style="color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${dpRowBadgesHtml(it, day.date, badgeMode)}${escHtml(titleCaseDisplay(it.artist))}${typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(it.title, it.artist) : ''}</div>
         </div>
         <div style="text-align:center"><span title="Catégorie de rotation du conducteur${it.year ? ' · ' + escHtml(it.year) : ''}" style="font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--bg);color:var(--text2)">${escHtml(it.cat || '—')}</span></div>
         <div style="text-align:right" title="${escHtml(s.fitSrc ? 'Fit de référence : ' + s.fitSrc.vague + (s.fitSrc.source === 'omt' ? ' (OMT)' : ' (Call Out)') : (s.fit != null ? 'Fit de l\'analyse en cours' : ''))}">${dailyProgFmt(fitM, s.fit)}</div>
