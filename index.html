@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.352';
-const FPA_BUILD_ISO = '2026-12-20T10:11:37Z';
+const FPA_VERSION   = 'v30.353';
+const FPA_BUILD_ISO = '2026-12-20T10:44:28Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -28197,7 +28197,7 @@ function fpaKnownTitles(){
     e.src.add(src); if(isrc && !e.isrc) e.isrc = isrc;
   };
   try{ [airplayData].concat(Object.values(airplayStore || {}).map(x => x && x.data), Object.values(liveAirplayStore || {}).map(x => x && x.data)).forEach(d => {
-    if(d) Object.entries(d).forEach(([k, e]) => { if(k.includes('|||') && e && e.title) add(e.title, e.artist, 'Yacast', e.isrc); });
+    if(d) Object.entries(d).forEach(([k, e]) => { if(k.includes('|||') && e && e.title){ add(e.title, e.artist, 'Yacast', e.isrc); const x = out.get(fpaRawKey(String(e.title).trim(), String(e.artist || '').trim())); if(x) x.yacast = true; } });
   }); }catch(e){}
   try{ playlistTitles.forEach(x => add(x.title, x.artist, 'Playlist')); }catch(e){}
   try{ comiteTitles.forEach(x => add(x.title, x.artist, 'Comité')); }catch(e){}
@@ -28247,13 +28247,15 @@ function fpaIsrcDuplicateGroups(){
     if(canons.size < 2) return;                                        // déjà fusionnés (ou seul)
     const sig = isrc + '|' + [...canons].sort().join('#');
     if(L.ignore[sig]) return;
-    out.push({ isrc, sig, sure: mem.every(m => m.sure), members: mem.map(m => ({ k: m.e.k, t: m.e.t, a: m.e.a, src: [...m.e.src], sure: m.sure, canon: fpaCanonKey(m.e.k) })) });
+    out.push({ isrc, sig, sure: mem.every(m => m.sure), members: mem.map(m => ({ k: m.e.k, t: m.e.t, a: m.e.a, src: [...m.e.src], sure: m.sure, canon: fpaCanonKey(m.e.k), yacast: !!m.e.yacast })) });
   });
   return out.sort((a, b) => (b.sure - a.sure) || a.members[0].t.localeCompare(b.members[0].t));
 }
-/** Écriture proposée comme référence : celle de la Playlist / du Comité, sinon des tests, sinon Yacast. */
+/** Écriture proposée comme référence : celle de Yacast (v30.353), sinon Playlist / Comité, sinon tests. */
 function fpaPreferredMember(members){
-  const rank = m => m.src.includes('Playlist') ? 0 : m.src.includes('Comité') ? 1 : (m.src.includes('Call Out') || m.src.includes('OMT') || m.src.includes('Fit Score')) ? 2 : m.src.includes('Prog quotidienne') ? 3 : 4;
+  // v30.353 : l'orthographe Yacast fait référence — présélectionnée par défaut
+  // (écriture lue dans un import airplay d'abord, puis ISRC Yacast enregistré)
+  const rank = m => m.yacast ? -2 : m.src.includes('Yacast') ? -1 : m.src.includes('Playlist') ? 0 : m.src.includes('Comité') ? 1 : (m.src.includes('Call Out') || m.src.includes('OMT') || m.src.includes('Fit Score')) ? 2 : m.src.includes('Prog quotidienne') ? 3 : 4;
   return members.slice().sort((a, b) => rank(a) - rank(b) || b.src.length - a.src.length)[0];
 }
 
@@ -28336,9 +28338,11 @@ function fpaDupSearchRender(){
 let fpaDupSearchList = [];
 function fpaDupManualMerge(i){
   const m = document.getElementById('fpaDupModal'), e = fpaDupSearchList[i]; if(!m || !e) return;
-  const ref = fpaDupRefFromKey(m.dataset.only);
-  if(!confirm('Fusionner « ' + e.t + ' — ' + e.a + ' » sous « ' + ref.t + ' — ' + ref.a + ' » ?')) return;
-  fpaMergeTitles(ref, [{ t: e.t, a: e.a }]);
+  let ref = fpaDupRefFromKey(m.dataset.only), other = { t: e.t, a: e.a };
+  // v30.353 : l'orthographe Yacast devient la référence si c'est l'écriture recherchée
+  try{ const refE = fpaKnownTitles().get(fpaRawKey(ref.t, ref.a)); if(e.yacast && !(refE && refE.yacast)){ other = ref; ref = { t: e.t, a: e.a }; } }catch(err){}
+  if(!confirm('Fusionner « ' + other.t + ' — ' + other.a + ' » sous « ' + ref.t + ' — ' + ref.a + ' »' + (ref.t === e.t && ref.a === e.a ? ' (orthographe Yacast)' : '') + ' ?')) return;
+  fpaMergeTitles(ref, [other]);
   showToast('✓ Fusionné sous « ' + ref.t + ' — ' + ref.a + ' »', 'success');
   fpaIsrcDupOpen(m.dataset.only);
   try{ if(document.getElementById('modalTitleEvolution').style.display !== 'none') openTevByInfo({ title: ref.t, artist: ref.a }); }catch(err){}
