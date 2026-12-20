@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.351';
-const FPA_BUILD_ISO = '2026-12-20T09:45:42Z';
+const FPA_VERSION   = 'v30.352';
+const FPA_BUILD_ISO = '2026-12-20T10:11:37Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48552,6 +48552,7 @@ async function renderDailyProgPage(){
           <span style="font-size:11px;color:var(--muted)">${day.items.length} diffusions musicales · ${day.excluded || 0} éléments écartés${day.decro ? ' (dont ' + day.decro + ' titres de décrochage)' : ''}</span>
           ${typeof fpaRefTargetToggleHtml === 'function' ? '<span style="margin-left:auto">' + fpaRefTargetToggleHtml(false) + '</span>' : ''}
           <button onclick="dailyCheckRun()" title="Contrôle de la journée : séparation artistes, heures sous la moyenne, formats… (règles réglables)" style="font-size:11.5px;padding:6px 14px;border-radius:8px;background:var(--navy);border:1.5px solid var(--navy);color:#fff;font-weight:800;cursor:pointer">✅ Check</button>
+          <button onclick="dailyCheckOpenSettings()" title="Paramètres du Check : critères, seuils, enchaînements, historique" style="font-size:11.5px;padding:6px 10px;border-radius:8px;background:var(--white);border:1.5px solid var(--border);color:var(--navy);font-weight:800;cursor:pointer">⚙</button>
           <button class="btn-ghost" onclick="dailyProgDeleteDay('${day.date}')" title="Supprimer cette journée" style="font-size:11px;padding:6px 10px;color:#dc2626">🗑</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${kpis}${fmtKpi}</div>
@@ -49277,6 +49278,174 @@ function dailyCheckFmtRunRule(fmt, min){
   };
 }
 
+/* ══ v30.352 — Nouvelles règles : Era, seuils par titre, séparation titre,
+ *  historique des jours précédents ═══════════════════════════════════ */
+function dailyCheckEras(day){
+  const cache = new Map();
+  return day.items.map(it => {
+    const k = (typeof comiteKey === 'function' ? comiteKey(it.title, it.artist) : it.title + '|' + it.artist);
+    if(!cache.has(k)){ let c = null; try{ const a = fpaSongAge(it.title, it.artist, null, day.date); c = a ? a.cls : null; }catch(e){} cache.set(k, c); }
+    return cache.get(k);
+  });
+}
+function dailyCheckEraLabel(c){ return (typeof FPA_AGE_CLASSES !== 'undefined' && FPA_AGE_CLASSES[c]) ? FPA_AGE_CLASSES[c].label : c; }
+/** Titres consécutifs d'une même Era. */
+function dailyCheckEraRunRule(cls, min, defEnabled){
+  const L = dailyCheckEraLabel(cls);
+  return {
+    id:'era_run_' + cls, label:'Enchaînement de ' + L + 's', icon: cls === 'gold' ? '🏆' : cls === 'recurrent' ? '🔁' : '🟢', defEnabled,
+    description:'Alerte quand ' + min + ' titres ' + L + ' (ou plus) passent à la suite. Era à la date du jour (playlist, assignation manuelle, ISRC).',
+    params: [ { id:'min', label:'Titres ' + L + ' consécutifs déclenchant l\'alerte', def:min, step:1, min:2 } ],
+    run(day, p){
+      const e = dailyCheckEras(day);
+      if(!e.some(Boolean)) return { alerts:[], note:'Aucune Era connue sur cette journée.' };
+      const M = Math.max(2, Math.round(p.min)), alerts = [];
+      let start = -1;
+      for(let i = 0; i <= e.length; i++){
+        if(i < e.length && e[i] === cls){ if(start < 0) start = i; continue; }
+        if(start >= 0 && i - start >= M){
+          const idx = []; for(let k = start; k < i; k++) idx.push(k);
+          alerts.push({ items: idx, hour: day.items[start].hour, text: day.items[start].time + ' → ' + day.items[i - 1].time + ' : ' + idx.length + ' ' + L + 's à la suite — ' + idx.map(k => day.items[k].time + ' « ' + titleCaseDisplay(day.items[k].title) + ' »').join(', ') });
+        }
+        start = -1;
+      }
+      return { alerts };
+    }
+  };
+}
+/** Part d'une Era dans l'heure : minimum (Currents) ou maximum (Golds…). */
+function dailyCheckEraHourRule(cls, mode, def, defEnabled){
+  const L = dailyCheckEraLabel(cls), isMin = mode === 'min';
+  return {
+    id:'era_hour_' + mode + '_' + cls, label:(isMin ? 'Heure avec trop peu de ' : 'Heure avec trop de ') + L + 's', icon:'⏳', defEnabled,
+    description:'Alerte quand la part de ' + L + 's d\'une heure (en diffusions, titres d\'Era connue) est ' + (isMin ? 'inférieure' : 'supérieure') + ' au seuil.',
+    params: [
+      { id:'pct', label:(isMin ? 'Part minimum' : 'Part maximum') + ' de ' + L + 's (%)', def, step:5, min:0 },
+      { id:'minTitles', label:'Titres d\'Era connue minimum dans l\'heure', def:4, step:1, min:1 }
+    ],
+    run(day, p){
+      const e = dailyCheckEras(day);
+      if(!e.some(Boolean)) return { alerts:[], note:'Aucune Era connue sur cette journée.' };
+      const byH = {}, order = [];
+      day.items.forEach((it, i) => { if(!byH[it.hour]){ byH[it.hour] = []; order.push(it.hour); } byH[it.hour].push(i); });
+      const known = e.filter(Boolean), dayShare = known.filter(x => x === cls).length / known.length * 100;
+      const alerts = [];
+      order.forEach(h => {
+        const idx = byH[h].filter(i => e[i]);
+        if(idx.length < p.minTitles) return;
+        const k = idx.filter(i => e[i] === cls).length, share = k / idx.length * 100;
+        if(isMin ? share < p.pct : share > p.pct)
+          alerts.push({ hour: h, items: [], text: String(h).padStart(2,'0') + 'h : ' + Math.round(share) + ' % de ' + L + 's (' + k + '/' + idx.length + ' titres) — seuil ' + (isMin ? 'minimum ' : 'maximum ') + p.pct + ' %' });
+      });
+      return { alerts, note:'Part de ' + L + 's sur la journée : ' + Math.round(dayShare) + ' % (' + known.length + '/' + day.items.length + ' titres d\'Era connue)' };
+    }
+  };
+}
+/** Seuil par titre : Fit / Pot / Fam trop bas, Burn trop haut. */
+function dailyCheckTitleThresholdRule(key, label, def, defEnabled){
+  const isBurn = key === 'burn';
+  return {
+    id:'title_' + key, label:(isBurn ? 'Titre trop brûlé — ' : 'Titre sous le seuil — ') + label, icon: isBurn ? '🔥' : '📉', defEnabled,
+    description: isBurn ? 'Alerte pour chaque titre dont le Burn (Call Out Ensemble, sinon OMT, vague antérieure à la date) dépasse le seuil.'
+                        : 'Alerte pour chaque titre dont le ' + label + ' (à la date du jour) est inférieur au seuil. Les titres sans ' + label + ' sont ignorés.',
+    params: [ { id:'threshold', label: isBurn ? 'Burn maximum (%)' : label + ' minimum', def, step:1, min:0 } ],
+    run(day, p){
+      const alerts = [], seen = new Set();
+      const fmt = v => v.toLocaleString('fr-FR', { maximumFractionDigits:1 });
+      day.items.forEach((it, i) => {
+        let v = null;
+        if(isBurn){ try{ const se = analyseGetSearchScores(it.title, it.artist, day.date); v = se ? (se.burnCOTous != null ? se.burnCOTous : se.burnOMTTous) : null; }catch(e){} }
+        else { const sc = dailyScoresFor(it.title, it.artist, day.date); v = sc[key]; }
+        if(v === null || v === undefined || isNaN(v)) return;
+        if(isBurn ? v > p.threshold : v < p.threshold){
+          const k = norm(it.title) + '|' + norm(it.artist);
+          const first = !seen.has(k); seen.add(k);
+          alerts.push({ items:[i], hour: it.hour, text: it.time + ' « ' + titleCaseDisplay(it.title) + ' » — ' + label + ' ' + fmt(v) + (isBurn ? ' %' : '') + ' (seuil ' + p.threshold + (isBurn ? ' %' : '') + ')' + (first ? '' : ' · rediffusion') });
+        }
+      });
+      return { alerts };
+    }
+  };
+}
+/** Même jour : un titre qui revient trop tôt. */
+const DAILY_CHECK_TITLE_SEP = {
+  id:'title_sep', label:'Séparation titre', icon:'🔂', defEnabled:false,
+  description:'Alerte quand un même titre revient dans la journée avant le délai minimum.',
+  params: [ { id:'minutes', label:'Délai minimum entre deux diffusions d\'un titre (minutes)', def:90, step:5, min:1 } ],
+  run(day, p){
+    const abs = dailyCheckAbsMinutes(day.items), last = {}, alerts = [];
+    day.items.forEach((it, i) => {
+      const k = isrcTitleKey(it.title).replace(/\s+/g, '');
+      const prev = last[k];
+      if(prev !== undefined && isrcArtistMatch(day.items[prev].artist, it.artist)){
+        const gap = abs[i] - abs[prev];
+        if(gap < p.minutes) alerts.push({ items:[prev, i], hour: it.hour, text: '« ' + titleCaseDisplay(it.title) + ' » : ' + day.items[prev].time + ' → ' + it.time + ' — ' + gap + ' min (minimum ' + p.minutes + ')' });
+      }
+      last[k] = i;
+    });
+    return { alerts };
+  }
+};
+/** Jours précédents : même titre ou même artiste à ± N minutes de la même heure. */
+const DAILY_CHECK_HISTORY = {
+  id:'hist_prev', label:'Historique — même titre / même artiste les jours précédents', icon:'🗓️',
+  description:'Alerte quand un titre ou un artiste diffusé aujourd\'hui l\'a déjà été la veille (ou les jours précédents) à la même heure, à plus ou moins N minutes près — pour éviter qu\'un auditeur l\'entende tous les jours au même moment.',
+  params: [
+    { id:'window', label:'Tolérance autour de la même heure (± minutes)', def:60, step:5, min:1 },
+    { id:'days', label:'Jours précédents examinés (1 = la veille)', def:1, step:1, min:1 },
+    { id:'title', label:'Contrôler le même titre', def:1, type:'bool' },
+    { id:'artist', label:'Contrôler le même artiste', def:1, type:'bool' }
+  ],
+  run(day, p){
+    const st = dailyProgStation(), store = (dailyProgStore && dailyProgStore[st]) || {};
+    const D = Math.max(1, Math.round(p.days)), W = Math.max(1, p.window);
+    const prevDays = [], missing = [];
+    for(let d = 1; d <= D; d++){ const iso = dailyProgAddDays(day.date, -d); if(store[iso] && store[iso].items) prevDays.push({ iso, day: store[iso] }); else missing.push(iso); }
+    if(!prevDays.length) return { alerts:[], note:'Conducteur' + (D > 1 ? 's' : '') + ' des jours précédents non chargé' + (D > 1 ? 's' : '') + ' : ' + missing.map(x => dailyProgDateLabel(x, true)).join(', ') + '.' };
+    if(!p.title && !p.artist) return { alerts:[], note:'Ni le titre ni l\'artiste ne sont contrôlés (voir les réglages).' };
+    const clockDiff = (a, b) => { const x = Math.abs(a - b) % 1440; return Math.min(x, 1440 - x); };
+    const prep = items => items.map(x => ({ x, m: dailyProgItemMins(x) % 1440, tk: isrcTitleKey(x.title).replace(/\s+/g, ''), arts: dailyCheckArtists(x.artist).map(a => a.key) }));
+    const prevPrep = prevDays.map(pd => ({ iso: pd.iso, list: prep(pd.day.items) }));
+    const alerts = [];
+    prep(day.items).forEach((cur, i) => {
+      for(const pd of prevPrep){
+        let hit = null;
+        for(const q of pd.list){
+          if(clockDiff(cur.m, q.m) > W) continue;
+          const sameTitle = cur.tk && cur.tk === q.tk && isrcArtistMatch(cur.x.artist, q.x.artist);
+          if(p.title && sameTitle){ hit = { q, kind:'title' }; break; }
+          if(p.artist && !sameTitle && cur.arts.some(a => q.arts.includes(a)) && !hit) hit = { q, kind:'artist' };
+        }
+        if(hit){
+          const lbl = dailyProgDateLabel(pd.iso, true);
+          alerts.push({ items:[i], hour: cur.x.hour, text: cur.x.time + ' « ' + titleCaseDisplay(cur.x.title) + ' » — ' + (hit.kind === 'title' ? 'même titre' : 'même artiste (« ' + titleCaseDisplay(hit.q.x.title) + ' »)') + ' déjà diffusé ' + lbl + ' à ' + hit.q.x.time + ' (écart ' + clockDiff(cur.m, hit.q.m) + ' min, tolérance ± ' + W + ')' });
+          break;
+        }
+      }
+    });
+    return { alerts, note: 'Comparé à : ' + prevPrep.map(pd => dailyProgDateLabel(pd.iso, true)).join(', ') + (missing.length ? ' · non chargé : ' + missing.map(x => dailyProgDateLabel(x, true)).join(', ') : '') };
+  }
+};
+/** Groupe d'affichage d'une règle dans la fenêtre de réglages. */
+const DAILY_CHECK_GROUPS = [
+  { id:'fmt',   label:'Format',                       icon:'🎨' },
+  { id:'era',   label:'Era',                          icon:'⏳' },
+  { id:'avg',   label:'Scores — moyennes',            icon:'🎯' },
+  { id:'title', label:'Scores — seuils par titre',    icon:'📉' },
+  { id:'sep',   label:'Séparations',                  icon:'👥' },
+  { id:'hist',  label:'Historique des jours précédents', icon:'🗓️' }
+];
+function dailyCheckGroupOf(rule){
+  const id = rule.id;
+  if(id.startsWith('fmt_')) return 'fmt';
+  if(id.startsWith('era_')) return 'era';
+  if(id.startsWith('hour_') || id.startsWith('seq_')) return 'avg';
+  if(id === 'title_sep' || id === 'artist_sep') return 'sep';
+  if(id.startsWith('title_')) return 'title';
+  if(id.startsWith('hist_')) return 'hist';
+  return 'sep';
+}
+
 const DAILY_CHECK_RULES = [
   dailyCheckFmtRunRule('market', 3),
   dailyCheckFmtRunRule('border', 2),
@@ -49329,7 +49498,18 @@ const DAILY_CHECK_RULES = [
   dailyCheckHourRule('pot', 'Pot Score', true),
   dailyCheckHourRule('fam', 'Fam Score'),
   dailyCheckFmtHourRule('market'),
-  dailyCheckFmtHourRule('border')
+  dailyCheckFmtHourRule('border'),
+  // v30.352
+  dailyCheckEraRunRule('gold', 3, false),
+  dailyCheckEraRunRule('recurrent', 4, false),
+  dailyCheckEraHourRule('current', 'min', 40, false),
+  dailyCheckEraHourRule('gold', 'max', 40, false),
+  dailyCheckTitleThresholdRule('fit', 'Fit Score', 50, false),
+  dailyCheckTitleThresholdRule('pot', 'Pot Score', 90, false),
+  dailyCheckTitleThresholdRule('fam', 'Fam Score', 90, false),
+  dailyCheckTitleThresholdRule('burn', 'Burn', 30, false),
+  DAILY_CHECK_TITLE_SEP,
+  DAILY_CHECK_HISTORY
 ];
 
 function dailyCheckLoadSettings(){
@@ -49341,14 +49521,31 @@ function dailyCheckRuleConf(rule){
   const c = dailyCheckLoadSettings()[rule.id] || {};
   const params = {};
   rule.params.forEach(pa => { const v = c.params && c.params[pa.id]; params[pa.id] = (v === undefined || v === null || isNaN(v)) ? pa.def : +v; });
-  return { enabled: c.enabled !== false, params };
+  return { enabled: c.enabled === undefined ? rule.defEnabled !== false : c.enabled !== false, params };
 }
 function dailyCheckSaveSettings(conf){
   let all = {};
   try{ all = JSON.parse(localStorage.getItem(DAILY_CHECK_KEY) || '{}') || {}; }catch(e){}
   all[dailyProgStation()] = conf;
   try{ localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify(all)); }catch(e){}
+  try{ localStorage.setItem(DAILY_CHECK_KEY + '_at', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(DAILY_CHECK_KEY + '_at') || '{}'), { [dailyProgStation()]: Date.now() }))); }catch(e){}
+  try{ if(typeof fpaSyncSchedule === 'function') fpaSyncSchedule('dailyCheckRules', 4000); }catch(e){}
 }
+/* v30.352 — Réglages du Check synchronisés sur Drive (tous les postes). */
+(function dailyCheckSyncInit(tries){
+  if(typeof fpaSyncRegister !== 'function'){ if(tries < 300) setTimeout(() => dailyCheckSyncInit(tries + 1), 100); return; }
+  try{ fpaSyncRegister({
+    name:'dailyCheckRules', label:'Règles du Check (prog quotidienne)', driveKey:'sync_daily_check_rules',
+    ready: () => true,
+    get: () => { let all = {}; try{ all = JSON.parse(localStorage.getItem(DAILY_CHECK_KEY) || '{}') || {}; }catch(e){} const o = {}; Object.keys(all).forEach(st => o[st] = JSON.stringify(all[st])); return o; },
+    apply: (set, del) => {
+      let all = {}; try{ all = JSON.parse(localStorage.getItem(DAILY_CHECK_KEY) || '{}') || {}; }catch(e){}
+      Object.entries(set).forEach(([st, v]) => { try{ all[st] = JSON.parse(v); }catch(e){} });
+      del.forEach(st => delete all[st]);
+      try{ localStorage.setItem(DAILY_CHECK_KEY, JSON.stringify(all)); }catch(e){}
+    }
+  }); }catch(e){ console.warn('dailyCheckRules sync', e); }
+})(0);
 function dailyCheckFlagsFor(date){ return dailyCheckFlags.date === date ? dailyCheckFlags : { items:{}, hours:{} }; }
 
 /** Lance le check sur la journée affichée et ouvre le rapport. */
@@ -49385,7 +49582,7 @@ function dailyCheckShowReport(day, results){
         ${r.disabled ? '<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:var(--bg);color:var(--muted)">désactivée</span>'
           : r.alerts.length ? `<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:#FEF3C7;color:#B45309">⚠ ${r.alerts.length} alerte${r.alerts.length > 1 ? 's' : ''}</span>`
           : '<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:20px;background:#E6F6EC;color:#1E7A3C">✓ OK</span>'}
-        <span style="font-size:10.5px;color:var(--muted)">${escHtml(r.rule.params.map(pa => pa.label + ' : ' + r.conf.params[pa.id]).join(' · '))}</span>
+        <span style="font-size:10.5px;color:var(--muted)">${escHtml(r.rule.params.map(pa => pa.label + ' : ' + (pa.type === 'bool' ? (r.conf.params[pa.id] ? 'oui' : 'non') : r.conf.params[pa.id])).join(' · '))}</span>
       </div>
       ${r.note ? `<div style="font-size:11px;color:var(--text2);margin-top:3px">${escHtml(r.note)}</div>` : ''}`;
     const list = r.alerts.map(a => {
@@ -49405,7 +49602,8 @@ function dailyCheckShowReport(day, results){
         <button onclick="dailyCheckClose()" aria-label="Fermer" style="background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;line-height:1">×</button>
       </div>
     </div>
-    <div style="margin-top:12px">${results.map(section).join('')}</div>
+    <div style="margin-top:12px">${results.filter(r => !r.disabled).map(section).join('')}</div>
+    ${results.some(r => r.disabled) ? `<div style="margin-top:10px;font-size:11px;color:var(--muted)">${results.filter(r => r.disabled).length} règle(s) désactivée(s) — <a href="#" onclick="event.preventDefault();dailyCheckOpenSettings()" style="color:var(--cyan)">⚙ Paramètres du Check</a></div>` : ''}
   </div>`;
   document.body.appendChild(ov);
 }
@@ -49422,41 +49620,93 @@ function dailyCheckGoto(i, hour){
 }
 function dailyCheckClearFlags(){ dailyCheckFlags = { date:null, items:{}, hours:{} }; renderDailyProgPage(); }
 
-/* ── Réglage des règles ────────────────────────────────────────────── */
+/* ── Réglage des règles (v30.352 : fenêtre par groupes) ───────────── */
+function dailyCheckEnsureModal(){
+  let ov = document.getElementById('dailyCheckModal');
+  if(ov) return ov.querySelector(':scope > div');
+  ov = document.createElement('div');
+  ov.id = 'dailyCheckModal';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.addEventListener('click', e => { if(e.target === ov) dailyCheckClose(); });
+  ov.innerHTML = '<div style="background:var(--white);border-radius:16px;width:100%;max-width:780px;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 20px 60px rgba(11,29,58,.3)"></div>';
+  document.body.appendChild(ov);
+  return ov.querySelector(':scope > div');
+}
+function dailyCheckParamInput(pa, v){
+  if(pa.type === 'bool') return `<label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text2);cursor:pointer;padding-top:14px"><input type="checkbox" data-param="${pa.id}" data-bool ${v ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--navy)"> ${escHtml(pa.label)}</label>`;
+  return `<label style="font-size:10.5px;font-weight:700;color:var(--muted);max-width:230px">${escHtml(pa.label)}
+    <input type="number" data-param="${pa.id}" value="${v}" step="${pa.step}" min="${pa.min}" style="display:block;width:110px;margin-top:3px;font-size:13px;padding:6px 8px;border-radius:7px"></label>`;
+}
 function dailyCheckOpenSettings(){
-  const box = document.querySelector('#dailyCheckModal > div');
+  const box = dailyCheckEnsureModal();
   if(!box) return;
+  box.parentElement.style.alignItems = 'flex-start';
+  const groups = DAILY_CHECK_GROUPS.map(g => {
+    const rules = DAILY_CHECK_RULES.filter(r => dailyCheckGroupOf(r) === g.id);
+    if(!rules.length) return '';
+    const on = rules.filter(r => dailyCheckRuleConf(r).enabled).length;
+    return `<details data-group="${g.id}" ${on || g.id === 'hist' ? 'open' : ''} style="border:1.5px solid var(--border);border-radius:12px;margin-top:10px;background:var(--white)">
+      <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;font-size:14px;font-weight:800;color:var(--navy)">
+        <span>${g.icon} ${escHtml(g.label)}</span>
+        <span data-gcount style="font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:20px;background:${on ? 'var(--cyan-light)' : 'var(--bg)'};color:${on ? 'var(--navy)' : 'var(--muted)'}">${on}/${rules.length} actif${on > 1 ? 's' : ''}</span>
+        <span style="margin-left:auto;display:flex;gap:6px" onclick="event.preventDefault();event.stopPropagation()">
+          <button class="btn-ghost" onclick="dailyCheckGroupToggle('${g.id}',true)" style="font-size:10.5px;padding:4px 9px">Tout activer</button>
+          <button class="btn-ghost" onclick="dailyCheckGroupToggle('${g.id}',false)" style="font-size:10.5px;padding:4px 9px">Tout désactiver</button>
+        </span>
+      </summary>
+      <div style="padding:0 14px 12px">
+      ${rules.map(rule => {
+        const c = dailyCheckRuleConf(rule);
+        return `<div data-rule="${rule.id}" style="border-top:1px solid var(--border);padding:10px 0${c.enabled ? '' : ';opacity:.6'}">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:var(--navy);cursor:pointer">
+            <input type="checkbox" data-enabled ${c.enabled ? 'checked' : ''} onchange="this.closest('[data-rule]').style.opacity=this.checked?'1':'.6';dailyCheckGroupCount(this)" style="width:16px;height:16px;accent-color:var(--navy)"> ${rule.icon} ${escHtml(rule.label)}
+          </label>
+          <div style="font-size:11px;color:var(--text2);margin:3px 0 6px 24px">${escHtml(rule.description)}</div>
+          ${rule.params.length ? `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-left:24px">${rule.params.map(pa => dailyCheckParamInput(pa, c.params[pa.id])).join('')}</div>` : ''}
+        </div>`;
+      }).join('')}
+      </div>
+    </details>`;
+  }).join('');
   box.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px">
       <div>
-        <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">⚙ Règles du Check · ${escHtml(dailyProgStationLabel(dailyProgStation()))}</div>
-        <div style="font-size:11.5px;color:var(--text2);margin-top:3px">Activez / désactivez chaque règle et ajustez ses seuils. Réglages propres à chaque station.</div>
+        <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:var(--navy)">⚙ Paramètres du Check · ${escHtml(dailyProgStationLabel(dailyProgStation()))}</div>
+        <div style="font-size:11.5px;color:var(--text2);margin-top:3px">Choisissez les critères contrôlés, leurs seuils, les enchaînements et l'historique. Réglages propres à chaque radio, synchronisés sur Drive.</div>
       </div>
       <button onclick="dailyCheckClose()" aria-label="Fermer" style="background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;line-height:1">×</button>
     </div>
-    ${DAILY_CHECK_RULES.map(rule => {
-      const c = dailyCheckRuleConf(rule);
-      return `<div data-rule="${rule.id}" style="border:1.5px solid var(--border);border-radius:12px;padding:12px;margin-top:10px">
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--navy);cursor:pointer">
-          <input type="checkbox" data-enabled ${c.enabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--navy)"> ${rule.icon} ${escHtml(rule.label)}
-        </label>
-        <div style="font-size:11px;color:var(--text2);margin:4px 0 8px 24px">${escHtml(rule.description)}</div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-left:24px">${rule.params.map(pa => `<label style="font-size:10.5px;font-weight:700;color:var(--muted)">${escHtml(pa.label)}
-          <input type="number" data-param="${pa.id}" value="${c.params[pa.id]}" step="${pa.step}" min="${pa.min}" style="display:block;width:120px;margin-top:3px;font-size:13px;padding:6px 8px;border-radius:7px"></label>`).join('')}</div>
-      </div>`;
-    }).join('')}
-    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap">
+    ${groups}
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:-22px;background:var(--white);padding:12px 0 4px">
       <button class="btn-ghost" onclick="dailyCheckResetSettings()" style="font-size:12px;padding:9px 14px">⟲ Valeurs par défaut</button>
-      <button class="btn-primary" onclick="dailyCheckSaveFromForm()" style="font-size:12px;padding:9px 16px;border-radius:9px">Enregistrer et relancer le Check</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn-ghost" onclick="dailyCheckSaveFromForm(true)" style="font-size:12px;padding:9px 14px">Enregistrer</button>
+        <button class="btn-primary" onclick="dailyCheckSaveFromForm()" style="font-size:12px;padding:9px 16px;border-radius:9px">Enregistrer et lancer le Check</button>
+      </div>
     </div>`;
 }
-function dailyCheckSaveFromForm(){
+function dailyCheckGroupCount(el){
+  const g = el.closest('[data-group]'); if(!g) return;
+  const all = g.querySelectorAll('[data-enabled]'), on = [...all].filter(x => x.checked).length;
+  const b = g.querySelector('[data-gcount]'); if(b){ b.textContent = on + '/' + all.length + ' actif' + (on > 1 ? 's' : ''); b.style.background = on ? 'var(--cyan-light)' : 'var(--bg)'; b.style.color = on ? 'var(--navy)' : 'var(--muted)'; }
+}
+function dailyCheckGroupToggle(gid, on){
+  const g = document.querySelector('#dailyCheckModal [data-group="' + gid + '"]'); if(!g) return;
+  g.querySelectorAll('[data-enabled]').forEach(x => { x.checked = on; x.closest('[data-rule]').style.opacity = on ? '1' : '.6'; });
+  g.open = true;
+  dailyCheckGroupCount(g.querySelector('[data-enabled]'));
+}
+function dailyCheckSaveFromForm(noRun){
   const conf = {};
   document.querySelectorAll('#dailyCheckModal [data-rule]').forEach(el => {
     const params = {};
-    el.querySelectorAll('[data-param]').forEach(inp => { const v = parseFloat(inp.value); if(!isNaN(v)) params[inp.dataset.param] = v; });
+    el.querySelectorAll('[data-param]').forEach(inp => {
+      if(inp.dataset.bool !== undefined){ params[inp.dataset.param] = inp.checked ? 1 : 0; return; }
+      const v = parseFloat(inp.value); if(!isNaN(v)) params[inp.dataset.param] = v;
+    });
     conf[el.dataset.rule] = { enabled: el.querySelector('[data-enabled]').checked, params };
   });
   dailyCheckSaveSettings(conf);
+  if(noRun){ dailyCheckClose(); showToast('✓ Paramètres du Check enregistrés (' + dailyProgStationLabel(dailyProgStation()) + ')', 'success'); return; }
   dailyCheckRun();
 }
 function dailyCheckResetSettings(){ dailyCheckSaveSettings({}); dailyCheckOpenSettings(); }
