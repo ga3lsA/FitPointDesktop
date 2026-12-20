@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.347';
-const FPA_BUILD_ISO = '2026-12-19T13:28:28Z';
+const FPA_VERSION   = 'v30.348';
+const FPA_BUILD_ISO = '2026-12-20T08:33:13Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -14328,7 +14328,7 @@ function analyseCleanRowForSave(r){
     rang: r.rang, rangPrec: r.rangPrec, evolution: r.evolution,
     artist: r.artist, title: r.title, genre: r.genre || '', label: r.label || '',
     audTotale: r.audTotale != null ? Math.round(r.audTotale) : null,
-    nbDiffs: r.nbDiffs || 0, nbSem: r.nbSem, dateEntree: r.dateEntree || '',
+    nbDiffs: r.nbDiffs || 0, nbSem: r.nbSem, dateEntree: r.dateEntree || '', isrc: r.isrc || '',
     search: r.search ? {
       potTous: analyseRoundNum(r.search.potTous), potP1: analyseRoundNum(r.search.potP1),
       burnCOTous: analyseRoundNum(r.search.burnCOTous), burnCOP1: analyseRoundNum(r.search.burnCOP1),
@@ -22954,6 +22954,8 @@ function analyseParseWorkbook(wb){
         cArtiste = colIdx('Artiste'), cTitre = colIdx('Titre'),
         cGenre = colIdx('Genre'), cLabel = colIdx('Label'),
         cAud = colIdx('Aud. Totale'), cDiffs = colIdx('Nb. Diffs'), cSem = colIdx('Nb. Sem.');
+  // v30.348 : colonne « Code ISRC » (exports Muzicast récents) — facultative
+  const cIsrc = headers.findIndex(h => /isrc/i.test(h));
 
   if(cArtiste === -1 || cTitre === -1 || cDiffs === -1){
     return { error: 'Colonnes Artiste / Titre / Nb. Diffs introuvables dans la feuille « ' + sheetName + ' ».' };
@@ -22979,11 +22981,21 @@ function analyseParseWorkbook(wb){
       audTotale: cAud>=0 ? analyseNum(r[cAud]) : null,
       nbDiffs: cDiffs>=0 ? (analyseNum(r[cDiffs]) || 0) : 0,
       nbSem: cSem>=0 ? analyseNum(r[cSem]) : null,
+      isrc: cIsrc>=0 ? airplayCleanIsrc(r[cIsrc]) : '',
     });
   }
   if(!rows.length) return { error: 'Aucune ligne exploitable dans la feuille « ' + sheetName + ' ».' };
   const period = analyseExtractPeriodFromSheet(raw);
-  return { station, sheetName, rows, period };
+  return { station, sheetName, rows, period, isrcCount: rows.filter(r => r.isrc).length };
+}
+
+/** v30.348 — Affecte l'ISRC des lignes Muzicast aux attributs des titres
+ *  (sans jamais écraser un ISRC saisi à la main), comme pour Yacast. */
+function analyseApplyRowsIsrc(rows){
+  const map = {};
+  (rows || []).forEach(r => { if(r && r.isrc) map[comiteKey(r.title, r.artist)] = { title: r.title, artist: r.artist, isrc: r.isrc }; });
+  if(!Object.keys(map).length) return null;
+  try{ return airplayApplyIsrc(map); }catch(e){ console.warn('ISRC Muzicast', e); return null; }
 }
 
 function analyseTriggerImport(){
@@ -23036,7 +23048,7 @@ function analyseHandleSingleFile(file){
       analyseSaveCurrentToSession();
       renderAnalysePage();
       if(info.detected){
-        showToast('✓ ' + analyseRows.length + ' titres importés pour ' + STATION_LABELS[analyseStationKey()] + ' — semaine détectée via ' + info.source + ', vérifiez avant d\'enregistrer', 'success');
+        showToast('✓ ' + analyseRows.length + ' titres importés pour ' + STATION_LABELS[analyseStationKey()] + (parsed.isrcCount ? ' (' + parsed.isrcCount + ' ISRC)' : '') + ' — semaine détectée via ' + info.source + ', vérifiez avant d\'enregistrer', 'success');
       } else {
         showToast('✓ ' + analyseRows.length + ' titres importés, mais la semaine n\'a pas pu être détectée automatiquement (ni dans le fichier, ni dans le nom) — renseignez le libellé et les dates manuellement avant d\'enregistrer', 'err');
       }
@@ -23140,6 +23152,7 @@ function analyseEnrichRowsForBulk(rows, stKey, importedDateStr, refDate){
     row.decade = attrs.decade || null;
   });
   if(attrsDirty) songAttributesSaveToStorage();
+  analyseApplyRowsIsrc(rows);
   if(typeof analyseQueueDecadeEnrichment === 'function') analyseQueueDecadeEnrichment(rows);
   return rows;
 }
@@ -23592,6 +23605,7 @@ function analyseEnrichRows(){
   let attrsDirty = false; // une seule écriture du store en fin de boucle
   analyseRows.forEach(row => analyseEnrichOneRow(row, stationField, refDate, () => { attrsDirty = true; }));
   if(attrsDirty) songAttributesSaveToStorage();
+  analyseApplyRowsIsrc(analyseRows);
   if(typeof analyseQueueDecadeEnrichment === 'function') analyseQueueDecadeEnrichment(analyseRows);
 }
 
@@ -23610,6 +23624,7 @@ async function analyseEnrichRowsAsync(onProgress){
     }
   }
   if(attrsDirty) songAttributesSaveToStorage();
+  analyseApplyRowsIsrc(analyseRows);
   if(typeof analyseQueueDecadeEnrichment === 'function') analyseQueueDecadeEnrichment(analyseRows);
 }
 
@@ -33937,6 +33952,41 @@ function fetchItunesReleaseDecade(title, artist, timeoutMs = 7000){
  *  avec "introuvable"). L'attente est calculée de façon synchrone (avant
  *  tout await), donc atomique malgré les workers concurrents — pas de
  *  risque que deux requêtes se faufilent au même instant. */
+/* v30.348 — Recherche exacte d'un titre par ISRC sur Deezer (JSONP) :
+ * date de sortie fiable en une requête, sans ambiguïté titre/artiste.
+ * Débit Deezer : 50 requêtes / 5 s → espacement de 150 ms. */
+let _deezerLastRequestAt = 0;
+function deezerRateGate(){
+  return new Promise(resolve => {
+    const now = Date.now();
+    const wait = Math.max(0, _deezerLastRequestAt + 150 - now);
+    _deezerLastRequestAt = now + wait;
+    setTimeout(resolve, wait);
+  });
+}
+function fetchDeezerByIsrc(isrc, timeoutMs = 7000){
+  return new Promise(resolve => {
+    const cb = '__fpaDzIsrc_' + Math.floor(Math.random() * 1e9);
+    const script = document.createElement('script');
+    const done = v => { clearTimeout(timer); window[cb] = () => {}; script.remove(); resolve(v); };
+    const timer = setTimeout(() => done({ releaseDate: null, failed: true }), timeoutMs);
+    window[cb] = data => {
+      try{
+        if(!data || data.error){
+          // « no data » = ISRC inconnu de Deezer (vrai résultat) ; quota = échec technique
+          const quota = data && data.error && /quota/i.test(String(data.error.type || data.error.message || ''));
+          return done({ releaseDate: null, failed: !!quota });
+        }
+        const d = [data.release_date, data.album && data.album.release_date].filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x || '') && x !== '0000-00-00').sort()[0] || null;
+        done({ releaseDate: d, failed: false, cover: data.album && (data.album.cover_xl || data.album.cover_big) || null });
+      }catch(e){ done({ releaseDate: null, failed: false }); }
+    };
+    script.src = 'https://api.deezer.com/track/isrc:' + encodeURIComponent(isrc) + '?output=jsonp&callback=' + cb;
+    script.onerror = () => done({ releaseDate: null, failed: true });
+    document.body.appendChild(script);
+  });
+}
+
 let _itunesLastRequestAt = 0;
 const ITUNES_MIN_INTERVAL_MS = 3200; // ≈ 18-19 requêtes/minute, sous le seuil de rate-limit observé
 function itunesRateGate(){
@@ -33979,7 +34029,11 @@ function analyseQueueDecadeEnrichment(rows){
     seen.add(key);
     if(decadeEnrichQueue.some(q => q.key === key)) return;
     const attrs = getSongAttributes(row.title, row.artist);
-    if(!attrs.decade) decadeEnrichQueue.push({ title: row.title, artist: row.artist, key });
+    // v30.348 : avec un ISRC, la date de sortie se trouve en une requête
+    // Deezer rapide — on l'enrichit pour TOUS les titres, pas seulement
+    // ceux dont la décennie manque (les nouveautés).
+    const isrc = airplayCleanIsrc(row.isrc) || airplayCleanIsrc(attrs.isrc);
+    if(!attrs.decade || (isrc && !attrs.releaseDate && !attrs.isrcLookupAt)) decadeEnrichQueue.push({ title: row.title, artist: row.artist, key, isrc });
   });
   if(!decadeEnrichQueue.length) return;
   decadeEnrichTotal = decadeEnrichDone + decadeEnrichQueue.length;
@@ -34040,9 +34094,43 @@ async function analyseRunDecadeEnrichment(){
   async function worker(){
     while(decadeEnrichQueue.length){
       const item = decadeEnrichQueue.shift();
+      // v30.348 — ISRC connu : recherche exacte Deezer (rapide), iTunes seulement en repli
+      {
+        const a0 = getSongAttributes(item.title, item.artist);
+        const isrc = airplayCleanIsrc(item.isrc) || airplayCleanIsrc(a0.isrc);
+        if(isrc && !a0.isrcLookupAt){
+          await deezerRateGate();
+          const dz = await fetchDeezerByIsrc(isrc);
+          if(!dz.failed){
+            a0.isrcLookupAt = new Date().toISOString().slice(0, 10);
+            const iy = isrcYearOf(isrc);
+            if(dz.releaseDate){
+              if(!a0.releaseDate) a0.releaseDate = dz.releaseDate;
+              if(!a0.decade || a0.decade === 'Inconnue'){
+                let y = parseInt(dz.releaseDate.slice(0, 4), 10);
+                if(iy && y > iy + 1) y = iy; // réédition : l'ISRC donne l'année d'origine
+                a0.decade = Math.floor(y / 10) * 10 + 's';
+                decadeEnrichResolvedCount++;
+              }
+              songAttributesSaveToStorage();
+              decadeEnrichDone++;
+              if(decadeEnrichDone % 15 === 0 || decadeEnrichQueue.length === 0) analyseRefreshDecadeDependentViews();
+              analyseUpdateDecadeProgressUI();
+              continue;
+            }
+            songAttributesSaveToStorage();
+            if(a0.decade && a0.decade !== 'Inconnue'){ decadeEnrichDone++; analyseUpdateDecadeProgressUI(); continue; }
+          }
+        }
+      }
       await itunesRateGate();
       const result = await fetchItunesReleaseDecade(item.title, item.artist);
       const attrs = getSongAttributes(item.title, item.artist);
+      // repli : iTunes ne trouve rien mais l'ISRC donne l'année
+      if(!result.failed && !result.decade && !attrs.decade){
+        const iy = isrcYearOf(attrs.isrc);
+        if(iy){ result.decade = Math.floor(iy / 10) * 10 + 's'; }
+      }
       if(!attrs.decade){
         if(result.failed){
           decadeEnrichRetryQueue.push(item); // échec technique : pas de "Inconnue", on retentera
@@ -52194,7 +52282,7 @@ async function fpaAgeWeekShare(stKey, w){
   try{
     const detail = await analyseLoadWeekDetail(stKey, w.weekLabel);
     if(detail && Array.isArray(detail.rows) && detail.rows.length)
-      res = fpaAgeShareOf(detail.rows.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0 })), w.weekStart || null);
+      res = fpaAgeShareOf(detail.rows.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0, isrc: r.isrc })), w.weekStart || null);
   }catch(e){ res = null; }
   ageWeekCache.set(ck, res);
   return res;
