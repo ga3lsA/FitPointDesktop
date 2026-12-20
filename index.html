@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.349';
-const FPA_BUILD_ISO = '2026-12-20T08:40:20Z';
+const FPA_VERSION   = 'v30.350';
+const FPA_BUILD_ISO = '2026-12-20T09:25:27Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -12065,11 +12065,13 @@ async function bulkImportFiles(fileList){
         // lors de son analyse (il n'existe pas dans le fichier Excel d'origine)
         // On conserve le Fit Score CALCULÉ PAR FPA (clé exacte « Fit Score »),
         // même si le fichier d'origine contient sa propre colonne « FIT SCORE »
-        const fitByTitle = {};
+        const fitByTitle = {}, quadKeep = {};
         (history[existingIdx].sheets || []).forEach(sh => (sh.rows || []).forEach(r => {
           const f = r.scores && r.scores['Fit Score'];
           if(f !== undefined && f !== null && f !== '') fitByTitle[norm(r.t || '') + '|||' + norm(r.a || '')] = f;
+          if(r.scores && r.scores['Quadrant']) quadKeep[norm(r.t || '') + '|||' + norm(r.a || '')] = r.scores['Quadrant'];
         }));
+        snapshot.sheets.forEach(sh => sh.rows.forEach(r => { const qv = quadKeep[norm(r.t || '') + '|||' + norm(r.a || '')]; if(qv) (r.scores = r.scores || {})['Quadrant'] = qv; }));
         if(Object.keys(fitByTitle).length) snapshot.sheets.forEach(sh => sh.rows.forEach(r => {
           const v = fitByTitle[norm(r.t || '') + '|||' + norm(r.a || '')];
           if(v !== undefined) (r.scores = r.scores || {})['Fit Score'] = v;
@@ -12130,11 +12132,12 @@ function confirmSaveVague(){
   // ce correctif n'ont toujours pas cette donnée et ne peuvent pas être
   // corrigées rétroactivement (le calcul dépendait du fitPoint/stdDev de
   // cette vague précise, non conservés non plus).
-  const fitByTitle = {};
+  const fitByTitle = {}, quadByTitle = {};
   if(analysisResult && analysisResult.length){
     analysisResult.forEach(r => {
       const key = norm(r.title||'') + '|||' + norm(r.artist||'');
       if(r.fit != null) fitByTitle[key] = r.fit;
+      if(r.q) quadByTitle[key] = r.q; // v30.350 : quadrant de la vague conservé pour l'historique
     });
   }
 
@@ -12184,6 +12187,7 @@ function confirmSaveVague(){
         const rowScores = extractScoresFromRow(r, s.headers);
         const fitKey = norm(t) + '|||' + norm(a);
         if(fitByTitle[fitKey] !== undefined){ rowScores['Fit Score'] = fitByTitle[fitKey]; rowScores['FPA Fit Score'] = fitByTitle[fitKey]; }
+        if(quadByTitle[fitKey]) rowScores['Quadrant'] = quadByTitle[fitKey];
         return {
           a, t, cat, sound, language, year, rnk,
           scores: rowScores
@@ -12757,6 +12761,48 @@ function fitRetroGetBurn(scores){
  *  configuration supplémentaire n'est nécessaire pour reconstruire le
  *  Quadrant complet des vagues archivées. */
 const FIT_RETRO_THRESHOLDS = { co: { burnPct:10, powerPct:10 }, omt: { burnPct:30, powerPct:30 } };
+
+/** v30.350 — Quadrant d'une vague archivée SANS colonne Quadrant (vagues
+ *  enregistrées avant que FPA ne le conserve). Reconstruit à partir du Fit
+ *  Score FPA déjà stocké, sans le modifier : le Fit Point de la vague se
+ *  déduit de fit = 100 − |score − FitPoint| / écart-type × 25, puis mêmes
+ *  seuils que le recalcul rétroactif (Power = top 10 % / Burn 10 % en Call
+ *  Out, 30 % / 30 % en OMT). Mis en cache par vague. */
+const fpaWaveQuadCache = new Map();
+function fpaWaveQuadrantMap(v){
+  const ck = (v.name || '') + '|' + (v.date || '') + '|' + (v.sheets || []).reduce((t, sh) => t + (sh.rows || []).length, 0);
+  if(fpaWaveQuadCache.has(ck)) return fpaWaveQuadCache.get(ck);
+  const out = {};
+  try{
+    const isOmt = isOmtVague(v);
+    const getMetric = isOmt ? fitRetroGetFamScore : fitRetroGetPotScore;
+    const { burnPct, powerPct } = isOmt ? FIT_RETRO_THRESHOLDS.omt : FIT_RETRO_THRESHOLDS.co;
+    const sheet = (v.sheets || []).find(sh => isHistFixedSheet(sh.sheetName)) || (v.sheets || [])[0];
+    const rows = sheet ? (sheet.rows || []) : [];
+    const pts = rows.map(r => ({ r, m: getMetric(r.scores || {}), f: parseFloat((r.scores || {})['FPA Fit Score'] ?? (r.scores || {})['Fit Score']) })).filter(p => p.m != null);
+    const withFit = pts.filter(p => !isNaN(p.f));
+    if(pts.length >= 3 && withFit.length >= 2){
+      const vals = pts.map(p => p.m);
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+      if(std > 0){
+        const top = withFit.slice().sort((a, b) => b.f - a.f)[0];
+        const d0 = (100 - top.f) * std / 25;
+        const cost = c => withFit.reduce((t, p) => t + Math.abs(Math.abs(p.m - c) - (100 - p.f) * std / 25), 0);
+        const fp = cost(top.m + d0) <= cost(top.m - d0) ? top.m + d0 : top.m - d0;
+        const sorted = vals.slice().sort((a, b) => a - b);
+        const pwr = sorted[Math.max(0, Math.floor(sorted.length * (1 - powerPct / 100)))];
+        const fzl = fp - 1.5 * std, hst = fp - 2.0 * std;
+        (v.sheets || []).forEach(sh => (sh.rows || []).forEach(r => {
+          const m = getMetric(r.scores || {}); if(m == null) return;
+          out[norm(r.t || '') + '|||' + norm(r.a || '')] = computeQuadrant(m, fitRetroGetBurn(r.scores || {}) || 0, fp, fzl, hst, burnPct, pwr);
+        }));
+      }
+    }
+  }catch(e){}
+  fpaWaveQuadCache.set(ck, out);
+  return out;
+}
 
 /** Recalcule le Fit Score ET le Quadrant de toutes les lignes d'UNE vague
  *  (Call Out sur Pot Score, OMT sur Fam Score), à partir de ce qui est déjà
@@ -13782,7 +13828,7 @@ function histBestRowsRef(rows, qT, qA, nA){
 }
 function getTitleVagueSeries(title, artist){
   const hist = histLoad().filter(isHistFixedRadio); // cohérent avec le reste de l'appli : Europe 2 uniquement
-  const raw = { potTous:[], potP1:[], incTous:[], incP1:[], burnTous:[], burnP1:[], loveTous:[], fit:[] };
+  const raw = { potTous:[], potP1:[], incTous:[], incP1:[], burnTous:[], burnP1:[], loveTous:[], fit:[], quad:[] };
 
   // Comparaison tolérante directement contre l'historique (et non contre la
   // vague actuellement chargée, qui peut très bien ne pas contenir ce titre
@@ -13815,6 +13861,7 @@ function getTitleVagueSeries(title, artist){
         if(burnEntry) (isP1 ? raw.burnP1 : raw.burnTous).push({...point, val: burnEntry[1]});
         if(loveEntry && !isP1) raw.loveTous.push({...point, val: loveEntry[1]}); // Love : cible Ensemble uniquement
         if(fitEntry && !isP1) raw.fit.push({...point, val: fitEntry[1]}); // Fit Score : indépendant de la cible
+        if(!isP1){ const qv = scores['Quadrant'] || fpaWaveQuadrantMap(v)[norm(r.t || '') + '|||' + norm(r.a || '')]; if(qv) raw.quad.push({...point, val: qv}); } // v30.350 : quadrant de la vague
       });
     });
   });
@@ -13847,7 +13894,7 @@ function getTitleVagueSeries(title, artist){
  *  on se rabat sur isP1Sheet() pour savoir à quelle cible elle appartient. */
 function getTitleFamScoreSeries(title, artist){
   const hist = histLoad().filter(v => isHistFixedRadio(v) && /\bOMT\b/i.test(v.type || ''));
-  const raw = { famTous:[], famP1:[], burnTous:[], burnP1:[], fit:[] };
+  const raw = { famTous:[], famP1:[], burnTous:[], burnP1:[], fit:[], quad:[] };
   const nT = norm(title||''), nA = norm(artist||'');
   const qT = simPrep(nT), qA = simPrep(nA);
   hist.forEach(v => {
@@ -13879,6 +13926,7 @@ function getTitleFamScoreSeries(title, artist){
         // l'archive à l'enregistrement — voir confirmSaveVague)
         const fitKeyOmt = (scores['Fit Score'] !== undefined && scores['Fit Score'] !== null && scores['Fit Score'] !== '') ? 'Fit Score' : keys.find(k => isFitScoreLike(k));
         if(fitKeyOmt && scores[fitKeyOmt] !== null && scores[fitKeyOmt] !== '' && !isNaN(parseFloat(scores[fitKeyOmt]))) raw.fit.push({...point, val: scores[fitKeyOmt]});
+        { const qv = scores['Quadrant'] || fpaWaveQuadrantMap(v)[norm(r.t || '') + '|||' + norm(r.a || '')]; if(qv) raw.quad.push({...point, val: qv}); }
         if(famTotalKey)  raw.famTous.push({...point, val: scores[famTotalKey]});
         if(famP1Key)     raw.famP1.push({...point, val: scores[famP1Key]});
         if(burnTotalKey) raw.burnTous.push({...point, val: scores[burnTotalKey]});
@@ -14410,7 +14458,7 @@ async function analyseRecalculateAllArchives(onProgress){
         const oldFam = row.search ? row.search.famTous : null;
         row.search = analyseGetSearchScores(row.title, row.artist, refDate);
         row.fpa = analyseGetFpaScores(row.title, row.artist);
-        analyseApplyDatedFit(row);
+        analyseApplyDatedFit(row, refDate);
         // Renseigne la décennie depuis le cache (songAttributes) pour les
         // lignes archivées avant l'introduction de cette fonctionnalité —
         // sans ça, decadeDistribution recalculerait sur des lignes sans
@@ -23126,11 +23174,63 @@ function analyseBulkProcessNext(){
  *  analyseGetSearchScores.fit). Si aucune vague Call Out datée ne fournit ce
  *  titre (ex. titre trop récent, jamais testé), on conserve le repli
  *  build360Rows plutôt que de perdre la valeur. */
-function analyseApplyDatedFit(row){
+/** v30.350 — Fit Score, Quadrant et Burn d'un titre À LA DATE d'une semaine
+ *  de programmation : ceux de la dernière vague Call Out antérieure ou égale
+ *  à la date où le titre a un Fit (à défaut la dernière vague OMT) — Fit et
+ *  Quadrant viennent toujours de la MÊME vague. null si aucune vague ne
+ *  précède la semaine (comme les Pot/Fam Scores). */
+function analyseDatedWaveScores(title, artist, refDate){
+  const { co, omt } = analyseSeriesCached(title, artist);
+  const from = (ser, isOmt) => {
+    const e = analyseNearestPriorEntry(ser.fit, refDate);
+    if(!e) return null;
+    const fit = parseFloat(e.val);
+    const q = (ser.quad || []).find(p => p.name === e.name);
+    const b = (ser.burnTous || []).find(p => p.name === e.name);
+    return { fit: isNaN(fit) ? null : Math.round(fit * 10) / 10, quadrant: q ? q.val : null, burn: b ? analyseNormPct(b.val) : null, vague: e.name, src: isOmt ? 'omt' : 'co' };
+  };
+  return from(co, false) || from(omt, true);
+}
+function analyseApplyDatedFit(row, refDate){
+  if(refDate){
+    // Semaine de programmation datée : tout à la date de la semaine
+    const d = analyseDatedWaveScores(row.title, row.artist, refDate);
+    if(!row.fpa) row.fpa = { fit:null, spu:null, burn:null, quadrant:null, globalScore:null };
+    row.fpa.fit = d ? d.fit : null;
+    row.fpa.quadrant = d ? d.quadrant : null;
+    row.fpa.burn = d ? d.burn : null;
+    row.fpa.vague = d ? d.vague : null;
+    if(row.search) row.search.fit = row.fpa.fit;
+    return;
+  }
   if(row.search && row.search.fit != null){
     if(!row.fpa) row.fpa = { fit:null, spu:null, burn:null, quadrant:null, globalScore:null };
     row.fpa.fit = row.search.fit;
   }
+}
+
+/** v30.350 — Réimport d'une semaine déjà archivée : les scores déjà
+ *  enregistrés pour chaque titre sont CONSERVÉS (seuls l'ISRC, le genre, le
+ *  label… sont mis à jour). Pour les recalculer, utiliser « Recalculer les
+ *  scores (semaines archivées) ». */
+async function analyseReuseArchivedScores(stKey, labels, rows){
+  const prev = new Map();
+  for(const l of labels){
+    try{
+      const d = await analyseLoadWeekDetail(stKey, l);
+      (d && d.rows || []).forEach(r => { const k = comiteKey(r.title, r.artist); if(!prev.has(k)) prev.set(k, r); });
+    }catch(e){}
+  }
+  if(!prev.size) return 0;
+  let n = 0;
+  rows.forEach(r => {
+    const p = prev.get(comiteKey(r.title, r.artist));
+    if(!p) return;
+    if(p.search) r.search = Object.assign({}, p.search);
+    if(p.fpa) r.fpa = Object.assign({}, p.fpa);
+    n++;
+  });
+  return n;
 }
 
 function analyseEnrichRowsForBulk(rows, stKey, importedDateStr, refDate){
@@ -23139,7 +23239,7 @@ function analyseEnrichRowsForBulk(rows, stKey, importedDateStr, refDate){
   rows.forEach(row => {
     row.search = analyseGetSearchScores(row.title, row.artist, refDate !== undefined ? refDate : importedDateStr);
     row.fpa = analyseGetFpaScores(row.title, row.artist);
-    analyseApplyDatedFit(row);
+    analyseApplyDatedFit(row, refDate !== undefined ? refDate : importedDateStr);
     const attrs = getSongAttributes(row.title, row.artist);
     let changed = false;
     if(!attrs.label && row.label){ attrs.label = row.label; changed = true; }
@@ -23206,8 +23306,13 @@ async function analyseBulkArchive(preview, silent){
   // les scores Call Out/OMT contemporains effectivement archivés.
   const refDate = preview.weekEnd || preview.weekStart || null;
   analyseEnrichRowsForBulk(preview.rows, preview.stKey, preview.weekStart, refDate);
-  preview.stats = analyseComputeStats(preview.rows);
   await analyseHistoryCacheLoad(); // travaille toujours sur l'historique réel du poste
+  {
+    const hl = analyseLoadHistory()[preview.stKey] || [];
+    const prevLabels = hl.filter(e => e.weekLabel === preview.label || (preview.file && e.fileName === preview.file.name)).map(e => e.weekLabel);
+    preview.reused = prevLabels.length ? await analyseReuseArchivedScores(preview.stKey, prevLabels, preview.rows) : 0;
+  }
+  preview.stats = analyseComputeStats(preview.rows);
 
   const history = analyseLoadHistory();
   if(!history[preview.stKey]) history[preview.stKey] = [];
@@ -23239,7 +23344,7 @@ async function analyseBulkArchive(preview, silent){
 
   analyseBulkResults.archived++;
   if(!silent){
-    showToast('✓ Semaine ' + preview.label + ' archivée (' + STATION_LABELS[preview.stKey] + ')', 'success');
+    showToast('✓ Semaine ' + preview.label + ' archivée (' + STATION_LABELS[preview.stKey] + ')' + (preview.reused ? ' — scores déjà enregistrés conservés pour ' + preview.reused + ' titres' : ''), 'success');
   }
   analyseBulkProcessNext();
 }
@@ -23662,7 +23767,7 @@ function analyseEnrichOneRow(row, stationField, refDate, markDirty){
   {
     row.search = analyseGetSearchScores(row.title, row.artist, refDate);
     row.fpa = analyseGetFpaScores(row.title, row.artist);
-    analyseApplyDatedFit(row);
+    analyseApplyDatedFit(row, refDate);
     const attrs = getSongAttributes(row.title, row.artist);
     let changed = false;
     if(!attrs.label && row.label){ attrs.label = row.label; changed = true; }
@@ -23821,6 +23926,12 @@ async function analyseSaveWeekToHistory(){
   //    synchronisé sur Drive (petit payload, fiable).
   const history = analyseLoadHistory();
   if(!history[stKey]) history[stKey] = [];
+  {
+    const fnm = analyseWeekMeta ? analyseWeekMeta.fileName : '';
+    const prevLabels = history[stKey].filter(e => e.weekLabel === label || (fnm && e.fileName === fnm)).map(e => e.weekLabel);
+    const reused = prevLabels.length ? await analyseReuseArchivedScores(stKey, prevLabels, analyseRows) : 0;
+    if(reused) showToast('Semaine déjà archivée : scores conservés pour ' + reused + ' titres (ISRC, genre, label mis à jour)', 'success');
+  }
   const stats = analyseComputeStats(analyseRows);
   { const l2 = analyseUniqueWeekLabel(history[stKey], label, weekStart); if(l2 !== label){ label = l2; if(analyseWeekMeta) analyseWeekMeta.weekLabel = label; const inp = document.getElementById('analyseWeekLabelInput'); if(inp) inp.value = label; } }
   { const olds = analyseSameFileOtherLabel(history[stKey], analyseWeekMeta ? analyseWeekMeta.fileName : '', label);
