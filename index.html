@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.348';
-const FPA_BUILD_ISO = '2026-12-20T08:33:13Z';
+const FPA_VERSION   = 'v30.349';
+const FPA_BUILD_ISO = '2026-12-20T08:40:20Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -23169,6 +23169,7 @@ function analyseBulkShowReview(preview, total){
       <div style="font-size:11px;color:var(--muted)">${analyseBulkQueue.length} fichier(s) restant(s) après celui-ci</div>
     </div>
     ${statusBanner}
+    ${analyseRelabelNoticeHtml(preview.stKey, preview.label, preview.file.name)}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
       <div><label style="font-size:10px;color:var(--muted);display:block;margin-bottom:3px">Radio</label><select id="bulkStationSelect" style="font-size:12px;padding:7px 10px;border-radius:8px">${stationOptions}</select></div>
       <div><label style="font-size:10px;color:var(--muted);display:block;margin-bottom:3px">Libellé</label><input type="text" id="bulkLabelInput" value="${escHtml(preview.label||'')}" placeholder="Ex. S32" style="width:70px;font-size:12px;padding:7px 10px;border-radius:8px"></div>
@@ -23211,6 +23212,7 @@ async function analyseBulkArchive(preview, silent){
   const history = analyseLoadHistory();
   if(!history[preview.stKey]) history[preview.stKey] = [];
   preview.label = analyseUniqueWeekLabel(history[preview.stKey], preview.label, preview.weekStart);
+  await analyseDropRelabeled(history, preview.stKey, analyseSameFileOtherLabel(history[preview.stKey], preview.file.name, preview.label));
   const entry = {
     weekLabel: preview.label, weekStart: preview.weekStart, weekEnd: preview.weekEnd,
     savedAt: new Date().toISOString(), fileName: preview.file.name, stats: preview.stats
@@ -23326,20 +23328,26 @@ function analyseUniqueWeekLabel(list, label, weekStart){
 }
 
 /** Bornes (lundi→dimanche) de la semaine ISO `week` de l'année `year`. */
+/** v30.349 — Date locale AAAA-MM-JJ. toISOString() convertit en UTC : à
+ *  l'heure de Paris, minuit local devenait la veille (lundi → dimanche),
+ *  ce qui décalait le libellé de semaine d'un cran. */
+function analyseLocalIso(d){
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function analyseIsoWeekBoundsFor(year, week){
   const jan4 = new Date(year, 0, 4);
   const jan4Dow = (jan4.getDay() + 6) % 7;
   const week1Monday = new Date(jan4); week1Monday.setDate(jan4.getDate() - jan4Dow);
   const monday = new Date(week1Monday); monday.setDate(week1Monday.getDate() + (week-1)*7);
   const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
-  return { weekStart: monday.toISOString().slice(0,10), weekEnd: sunday.toISOString().slice(0,10) };
+  return { weekStart: analyseLocalIso(monday), weekEnd: analyseLocalIso(sunday) };
 }
 /** Bornes (lundi→dimanche) de la semaine calendaire contenant une date. */
 function analyseIsoWeekBoundsForDate(d){
   const dow = (d.getDay() + 6) % 7;
   const monday = new Date(d); monday.setDate(d.getDate() - dow);
   const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
-  return { weekStart: monday.toISOString().slice(0,10), weekEnd: sunday.toISOString().slice(0,10) };
+  return { weekStart: analyseLocalIso(monday), weekEnd: analyseLocalIso(sunday) };
 }
 
 /** Devine des dates calendaires (lundi→dimanche) à partir du nom de fichier
@@ -23391,8 +23399,26 @@ function analyseParseDMYDate(str){
  *  2) à défaut, un numéro de semaine imprimé ("Semaine 32", "S32", "S 32")
  *  Retourne null si rien de fiable n'est trouvé — mieux vaut des champs
  *  vides à remplir à la main qu'une date plausible mais fausse. */
+const ANALYSE_FR_MONTHS = { janvier:1, fevrier:2, février:2, mars:3, avril:4, mai:5, juin:6, juillet:7, aout:8, août:8, septembre:9, octobre:10, novembre:11, decembre:12, décembre:12 };
+/** v30.349 — En-tête Muzicast : « Sem. 50 : Du 4 décembre 2026 au 10 décembre 2026 ».
+ *  La semaine Muzicast (vendredi → jeudi) ne suit pas le calendrier ISO :
+ *  numéro ET dates sont repris tels quels du fichier. */
+function analyseParseMuzicastPeriod(text){
+  const D = '(\\d{1,2})(?:er)?\\s+([a-zéèûô]+)\\s+(\\d{4})';
+  const m = String(text || '').match(new RegExp('Sem(?:aine)?\\.?\\s*(\\d{1,2})\\s*:?\\s*du\\s+' + D + '\\s+au\\s+' + D, 'i'));
+  if(!m) return null;
+  const toIso = (d, mo, y) => { const n = ANALYSE_FR_MONTHS[String(mo).toLowerCase()]; return n ? y + '-' + String(n).padStart(2, '0') + '-' + String(d).padStart(2, '0') : null; };
+  const wk = parseInt(m[1], 10);
+  const ws = toIso(m[2], m[3], m[4]), we = toIso(m[5], m[6], m[7]);
+  if(!ws || !we || wk < 1 || wk > 53) return null;
+  // année de la semaine : début d'année → année de fin, fin d'année → année de début
+  const year = wk <= 26 ? parseInt(m[7], 10) : parseInt(m[4], 10);
+  return { weekStart: ws, weekEnd: we, weekLabel: analyseWeekLabelFor(wk, year), weekNum: wk, weekYear: year };
+}
 function analyseExtractPeriodFromSheet(raw){
   const text = raw.slice(0, 20).map(r => (r||[]).filter(v=>v!=null).join(' ')).join(' \n ');
+  const muz = analyseParseMuzicastPeriod(text);
+  if(muz) return muz;
   const rangeMatch = text.match(/(\d{2}\/\d{2}\/\d{4})[^\d]{1,15}(\d{2}\/\d{2}\/\d{4})/);
   if(rangeMatch){
     const d1 = analyseParseDMYDate(rangeMatch[1]);
@@ -23414,6 +23440,9 @@ function analyseExtractPeriodFromSheet(raw){
  *  qu'une saisie manuelle est nécessaire. */
 function analyseDetectWeekInfo(period, fileName){
   if(period){
+    if(period.weekStart && period.weekEnd && period.weekLabel){
+      return { weekStart: period.weekStart, weekEnd: period.weekEnd, weekLabel: period.weekLabel, detected: true, source: 'en-tête du fichier (semaine ' + period.weekLabel + ' du ' + digitalAudienceFmtDate(period.weekStart) + ' au ' + digitalAudienceFmtDate(period.weekEnd) + ')' };
+    }
     if(period.weekStart && period.weekEnd){
       return { weekStart: period.weekStart, weekEnd: period.weekEnd, weekLabel: analyseGuessWeekLabelFromDate(period.weekStart, fileName), detected: true, source: 'contenu du fichier' };
     }
@@ -23794,6 +23823,8 @@ async function analyseSaveWeekToHistory(){
   if(!history[stKey]) history[stKey] = [];
   const stats = analyseComputeStats(analyseRows);
   { const l2 = analyseUniqueWeekLabel(history[stKey], label, weekStart); if(l2 !== label){ label = l2; if(analyseWeekMeta) analyseWeekMeta.weekLabel = label; const inp = document.getElementById('analyseWeekLabelInput'); if(inp) inp.value = label; } }
+  { const olds = analyseSameFileOtherLabel(history[stKey], analyseWeekMeta ? analyseWeekMeta.fileName : '', label);
+    if(olds.length){ await analyseDropRelabeled(history, stKey, olds); showToast('↻ Ancienne entrée ' + olds.map(e => e.weekLabel).join(', ') + ' de ce fichier remplacée par ' + label, 'success'); } }
   const entry = { weekLabel: label, weekStart, weekEnd, savedAt: new Date().toISOString(), fileName: analyseWeekMeta ? analyseWeekMeta.fileName : '', stats };
   const idx = history[stKey].findIndex(e => e.weekLabel === label);
   if(idx >= 0) history[stKey][idx] = entry; else history[stKey].push(entry);
@@ -23863,6 +23894,37 @@ async function analyseViewArchivedWeek(stKey, weekLabel){
   showToast('✓ Semaine ' + weekLabel + ' affichée (' + STATION_LABELS[stKey] + ')', 'success');
   const table = document.getElementById('analyseTableArea');
   if(table) table.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/** v30.349 — Semaines déjà archivées depuis le MÊME fichier sous un autre
+ *  libellé (ancien calcul décalé d'une semaine) : elles seront remplacées. */
+function analyseSameFileOtherLabel(list, fileName, label){
+  if(!fileName) return [];
+  return (list || []).filter(e => e.fileName === fileName && e.weekLabel !== label);
+}
+/** Retire ces anciennes entrées (index, détail local et Drive). */
+async function analyseDropRelabeled(history, stKey, olds){
+  if(!olds.length) return;
+  const labels = olds.map(e => e.weekLabel);
+  history[stKey] = (history[stKey] || []).filter(e => !labels.includes(e.weekLabel));
+  const delPending = analyseDeletedPendingLoad();
+  for(const l of labels){
+    if(!delPending.includes(stKey + '|' + l)) delPending.push(stKey + '|' + l);
+    try{ await analyseDeleteWeekDetailLocal(stKey, l); }catch(e){}
+    try{ analyseDetailDequeue(stKey, l); }catch(e){}
+    if(DRIVE_SYNC_URL) driveCall('delete', analyseDetailDriveKey(stKey, l)).catch(() => {});
+  }
+  analyseDeletedPendingSave(delPending);
+}
+/** Avertissement affiché avant validation (import unitaire et en masse). */
+function analyseRelabelNoticeHtml(stKey, label, fileName){
+  const list = (analyseLoadHistory()[stKey] || []);
+  const olds = analyseSameFileOtherLabel(list, fileName, label);
+  const same = list.find(e => e.weekLabel === label);
+  let h = '';
+  if(olds.length) h += `<div style="padding:7px 12px;border:1.5px solid #E07B00;border-radius:8px;color:#8A4B00;background:#FFF4E5;font-size:11px;margin-bottom:8px">↻ Ce fichier avait été archivé sous <b>${escHtml(olds.map(e => e.weekLabel).join(', '))}</b> (ancien calcul de semaine décalé) : cette entrée sera remplacée par <b>${escHtml(label)}</b>.</div>`;
+  if(same && same.fileName && same.fileName !== fileName) h += `<div style="padding:7px 12px;border:1.5px solid #E07B00;border-radius:8px;color:#8A4B00;background:#FFF4E5;font-size:11px;margin-bottom:8px">⚠ ${escHtml(label)} est déjà archivée depuis « ${escHtml(same.fileName)} » : elle sera remplacée par ce fichier.</div>`;
+  return h;
 }
 
 async function analyseDeleteWeekFromHistory(stKey, weekLabel){
