@@ -4785,8 +4785,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.356';
-const FPA_BUILD_ISO = '2026-12-21T12:09:57Z';
+const FPA_VERSION   = 'v30.357';
+const FPA_BUILD_ISO = '2026-12-21T13:03:00Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -29879,6 +29879,17 @@ function plDraftClose(){
   plDraft = null;
   try{ updatePlaylistDraftBtn(); }catch(e){}
 }
+/* v30.357 — Tri du Draft d'un clic sur l'en-tête (dans chaque catégorie).
+ * Par défaut : Fit décroissant (comme avant). Mémorisé sur le poste. */
+const PLD_SORT_KEY = 'fpa_pld_sort_v1';
+let plDraftSort = (() => { try{ return JSON.parse(localStorage.getItem(PLD_SORT_KEY) || 'null') || { id:'fit', dir:'desc' }; }catch(e){ return { id:'fit', dir:'desc' }; } })();
+function plDraftSetSort(id){
+  const first = id === 'title' ? 'asc' : 'desc';
+  if(plDraftSort.id !== id) plDraftSort = { id, dir: first };
+  else plDraftSort = { id, dir: plDraftSort.dir === 'desc' ? 'asc' : 'desc' };
+  try{ localStorage.setItem(PLD_SORT_KEY, JSON.stringify(plDraftSort)); }catch(e){}
+  plDraftRender();
+}
 function plDraftFmt(v, d){ return (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d || 0); }
 function plDraftColumn(side){
   const cats = plDraftCats();
@@ -29892,7 +29903,9 @@ function plDraftColumn(side){
     const other = plDraft.items.filter(it => it[side === 'draft' ? 'cur' : 'draft'] === g.cat).length;
     const delta = g.items.length - other;
     const deltaHtml = side === 'draft' && delta ? `<span style="font-size:10.5px;font-weight:800;color:${delta > 0 ? 'var(--green-text)' : '#CC2222'}">${delta > 0 ? '+' : ''}${delta}</span>` : '';
-    const rows = g.items.sort((a,b) => (b.fit ?? -1) - (a.fit ?? -1)).map(it => {
+    const S = plDraftSort, sdir = S.dir === 'desc' ? -1 : 1;
+    const sval = it => S.id === 'title' ? titleCaseDisplay(it.title || '') : S.id === 'artist' ? titleCaseDisplay(it.artist || '') : (it[S.id] == null || isNaN(it[S.id]) ? null : it[S.id]);
+    const rows = g.items.sort((a,b) => playlistCmpVals(sval(a), sval(b), sdir, a, b)).map(it => {
       const moved = it.draft !== it.cur;
       const fitCol = (typeof fpaScoreColor === 'function' && it.fit != null && fpaScoreColor('fit', it.fit)) || 'var(--navy)';
       const catCell = side === 'draft'
@@ -29920,7 +29933,8 @@ function plDraftRender(){
   const scrollL = document.getElementById('pldLeft')?.scrollTop || 0, scrollR = document.getElementById('pldRight')?.scrollTop || 0;
   document.getElementById('playlistDraftModal')?.remove();
   const moves = plDraft.items.filter(it => it.draft !== it.cur);
-  const head = `<div class="pld-colhead"><span>Titre</span><span>Fit</span><span>Passages</span><span>Pot Ens.</span><span>Pot P1</span><span>Catégorie</span></div>`;
+  const hc = (id, l) => { const on = plDraftSort.id === id; return `<span onclick="plDraftSetSort('${id}')" title="Trier les titres de chaque catégorie${on ? ' — cliquer pour inverser' : ''}" style="cursor:pointer;user-select:none;${on ? 'color:var(--navy)' : ''}">${l}${on ? `<span style="color:var(--cyan)">${plDraftSort.dir === 'desc' ? ' ▼' : ' ▲'}</span>` : ''}</span>`; };
+  const head = `<div class="pld-colhead">${hc('title', 'Titre')}${hc('fit', 'Fit')}${hc('diff', 'Passages')}${hc('pot', 'Pot Ens.')}${hc('potP1', 'Pot P1')}<span>Catégorie</span></div>`;
   const ov = document.createElement('div');
   ov.id = 'playlistDraftModal';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(11,29,58,.45);z-index:1150;display:flex;align-items:center;justify-content:center;padding:14px';
@@ -30665,6 +30679,16 @@ function playlistSortValue(t, mode, rows360, cache){
   if(mode === 'fit') return num(fpaRefFitValue(t.title, t.artist, c.row360 && c.row360.fit != null ? c.row360.fit : null));
   if(mode === 'potTous') return num(c.metrics.potTous);
   if(mode === 'potP1') return num(c.metrics.potP1);
+  // v30.357 : tous les critères du tableau sont triables (clic sur l'en-tête)
+  if(mode === 'burnTous') return num(c.metrics.burnTous);
+  if(mode === 'burnP1') return num(c.metrics.burnP1);
+  if(mode === 'incTous') return num(c.metrics.incTous);
+  if(mode === 'incP1') return num(c.metrics.incP1);
+  if(mode === 'quad'){ const q = c.row360 && c.row360.fpQuad; return q && QUAD[q] ? 100 - QUAD[q].order : null; }   // Power Song en tête
+  if(mode === 'artist') return titleCaseDisplay(t.artist || '');
+  if(mode === 'title') return titleCaseDisplay(t.title || '');
+  if(mode === 'anccat') return (t.ancienneCategorie || '').toUpperCase().trim() || null;
+  if(mode === 'label'){ const a = getSongAttributes(t.title, t.artist); return (a.label || t.label || '').trim() || null; }
   if(mode === 'plays'){
     if(c.row360 && c.row360.cumPlays != null) return num(c.row360.cumPlays);
     const d = getSongDiffusion(t.title, t.artist);
@@ -30677,17 +30701,42 @@ function playlistSortValue(t, mode, rows360, cache){
   }
   return null;
 }
+function playlistCmpVals(av, bv, dir, at, bt){
+  if(av === null && bv === null) return (at.title || '').localeCompare(bt.title || '');
+  if(av === null) return 1;
+  if(bv === null) return -1;
+  if(typeof av === 'string' || typeof bv === 'string') return String(av).localeCompare(String(bv), 'fr', { sensitivity:'base' }) * dir;
+  return (av - bv) * dir;
+}
+/* v30.357 — Tri d'un clic sur l'en-tête de colonne, À L'INTÉRIEUR de chaque
+ * catégorie. 1er clic : ordre décroissant (alphabétique pour les textes),
+ * 2e clic : inverse, 3e clic : retour à l'ordre habituel. Mémorisé. */
+const PL_COL_SORT_KEY = 'fpa_pl_colsort_v1';
+const PLAYLIST_HEADER_SORT = { 1:'artist', 2:'title', 4:'anccat', 5:'fit', 6:'quad', 7:'plays', 8:'potTous', 9:'potP1', 10:'burnTous', 11:'burnP1', 12:'incTous', 13:'incP1', 16:'date', 17:'label' };
+const PL_TEXT_SORTS = ['artist', 'title', 'anccat', 'label'];
+let playlistColSort = (() => { try{ return JSON.parse(localStorage.getItem(PL_COL_SORT_KEY) || 'null'); }catch(e){ return null; } })();
+function playlistHeaderSort(id){
+  if(playlistSortMode !== 'cat'){ playlistSetSort(id); return; }   // vue triée globale : même logique
+  const first = PL_TEXT_SORTS.includes(id) ? 'asc' : 'desc';
+  if(!playlistColSort || playlistColSort.id !== id) playlistColSort = { id, dir: first };
+  else if(playlistColSort.dir === first) playlistColSort = { id, dir: first === 'asc' ? 'desc' : 'asc' };
+  else playlistColSort = null;
+  try{ localStorage.setItem(PL_COL_SORT_KEY, JSON.stringify(playlistColSort)); }catch(e){}
+  renderPlaylistPage();
+}
+function playlistSortWithinCat(items, rows360){
+  if(!playlistColSort) return items;
+  const cache = {}, dir = playlistColSort.dir === 'desc' ? -1 : 1;
+  const L = items.map(t => ({ t, v: playlistSortValue(t, playlistColSort.id, rows360, cache) }));
+  L.sort((a, b) => playlistCmpVals(a.v, b.v, dir, a.t, b.t));
+  return L.map(x => x.t);
+}
 function playlistSortedListHtml(stationTitles, rows360){
   const cache = {};
-  const def = PLAYLIST_SORTS.find(s => s.id === playlistSortMode) || PLAYLIST_SORTS[0];
+  const def = PLAYLIST_SORTS.find(s => s.id === playlistSortMode) || { id: playlistSortMode, label: (PLAYLIST_HEADER_LABELS[Object.keys(PLAYLIST_HEADER_SORT).find(i => PLAYLIST_HEADER_SORT[i] === playlistSortMode)] || ['Tri']).filter(Boolean).join(' ') };
   const list = stationTitles.map(t => ({ t, v: playlistSortValue(t, playlistSortMode, rows360, cache) }));
   const dir = playlistSortDir === 'desc' ? -1 : 1;
-  list.sort((a, b) => {
-    if(a.v === null && b.v === null) return (a.t.title || '').localeCompare(b.t.title || '');
-    if(a.v === null) return 1;
-    if(b.v === null) return -1;
-    return (a.v - b.v) * dir;
-  });
+  list.sort((a, b) => playlistCmpVals(a.v, b.v, dir, a.t, b.t));
   const missing = list.filter(x => x.v === null).length;
   const rowsHtml = list.map(({ t }) => {
     try{ return buildPlaylistRow(t, cache[t.key].metrics, cache[t.key].row360); }
@@ -31129,9 +31178,15 @@ const PLAYLIST_HEADER_LABELS = [
 ];
 
 function playlistTableHeader(){
+  const cur = playlistSortMode !== 'cat' ? { id: playlistSortMode, dir: playlistSortDir } : playlistColSort;
   const cells = PLAYLIST_HEADER_LABELS.map(([l1,l2], i) => {
     const align = i <= 2 ? 'left' : (i>=16 ? 'left' : 'center');
-    return `<div style="padding:6px 4px;text-align:${align};font-size:8.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;line-height:1.2">${l1}${l2?'<br>'+l2:''}</div>`;
+    const sid = PLAYLIST_HEADER_SORT[i];
+    if(!sid) return `<div style="padding:6px 4px;text-align:${align};font-size:8.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;line-height:1.2">${l1}${l2?'<br>'+l2:''}</div>`;
+    const on = cur && cur.id === sid;
+    const arrow = on ? (cur.dir === 'desc' ? ' ▼' : ' ▲') : '';
+    const tip = playlistSortMode !== 'cat' ? 'Trier la liste' : (on ? (cur.dir === (PL_TEXT_SORTS.includes(sid) ? 'asc' : 'desc') ? 'Cliquer pour inverser' : 'Cliquer pour revenir à l\'ordre habituel') : 'Trier les titres de chaque catégorie');
+    return `<div onclick="playlistHeaderSort('${sid}')" title="${escHtml(tip)}" class="pl-sorth" style="padding:6px 4px;text-align:${align};font-size:8.5px;font-weight:800;color:${on ? 'var(--navy)' : 'var(--muted)'};text-transform:uppercase;letter-spacing:.03em;line-height:1.2;cursor:pointer;user-select:none${on ? ';background:var(--cyan-light)' : ''}">${l1}${l2?'<br>'+l2:''}${arrow ? `<span style="color:var(--cyan)">${arrow}</span>` : ''}</div>`;
   }).join('');
   return `<div style="display:grid;grid-template-columns:${PLAYLIST_ROW_GRID};gap:0;background:var(--bg);border-bottom:2px solid var(--border);border-left:3px solid transparent">${cells}</div>`;
 }
@@ -31169,7 +31224,7 @@ async function renderPlaylistPage(){
   const catAvgsByCat = {};
   const groupsHtml = groups.map(group => {
     const avgAcc = plCatAvgNew();
-    const rowsHtml = playlistReorderBundles(group.items).map(t => {
+    const rowsHtml = playlistReorderBundles(playlistSortWithinCat(group.items, rows360)).map(t => {
       try{
         const metrics = getPlaylistCallOutMetrics(t.title, t.artist);
         const row360  = findRow360Match(rows360, t.title, t.artist);
