@@ -824,8 +824,9 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 
     <!-- Date début terrain (optionnelle) -->
     <div style="margin-bottom:16px">
-      <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:6px">Date de début du terrain <span style="font-weight:400;text-transform:none;letter-spacing:0">(optionnelle)</span></label>
+      <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:6px">Valable à partir du <span style="font-weight:400;text-transform:none;letter-spacing:0">(optionnelle)</span></label>
       <input id="vagueDateInput" type="date" style="width:100%;font-size:13px;padding:9px 12px;border-radius:8px">
+      <div style="font-size:11px;color:var(--muted);line-height:1.45;margin-top:5px">Les scores s'appliquent à partir de cette date. Chaque titre garde son dernier score jusqu'à ce qu'une vague plus récente le teste à nouveau. Obligatoire pour un OMT.</div>
     </div>
 
     <!-- Numéro de vague (optionnel) -->
@@ -4789,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.361';
-const FPA_BUILD_ISO = '2026-12-22T12:01:29Z';
+const FPA_VERSION   = 'v30.364';
+const FPA_BUILD_ISO = '2026-12-22T18:28:11Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -5747,16 +5748,13 @@ function removeHomePendingFile(kind){
  *  Retourne {vague, idx} (idx = position dans histLoad(), pour
  *  loadVagueForAnalysis) ou null si aucune vague ne correspond. */
 function getLatestVague(kind){
-  const stationLabel = (STATION_LABELS[ACTIVE_STATION] || '').toLowerCase();
-  const needle = kind === 'callout' ? 'call out' : 'omt';
   const history = histLoad();
-  let best = null, bestIdx = -1, bestTime = -Infinity;
+  let best = null, bestIdx = -1;
+  // v30.363 : la plus récente par sa DATE (et non par son jour d'enregistrement)
   history.forEach((v, idx) => {
-    const type = (v.type || '').toLowerCase();
-    if(!type.includes(needle)) return;
-    if(stationLabel && !type.includes(stationLabel)) return;
-    const t = v.savedAt ? new Date(v.savedAt).getTime() : (v.date ? new Date(v.date).getTime() : 0);
-    if(t >= bestTime){ bestTime = t; best = v; bestIdx = idx; }
+    if(fpaWaveIsOmt(v) !== (kind !== 'callout')) return;
+    if(!isHistFixedRadio(v)) return;
+    if(!best || sortVagues(best, v) <= 0){ best = v; bestIdx = idx; }
   });
   return best ? {vague: best, idx: bestIdx} : null;
 }
@@ -5803,7 +5801,7 @@ function renderHomePendingCard(kind){
   if(found){
     const v = found.vague;
     const count = (v.sheets||[]).reduce((s,sh)=>s+(sh.count||0),0);
-    const dateInfo = v.date ? ' — semaine du ' + escHtml(v.date) : '';
+    const dateInfo = v.date ? ' — semaine du ' + escHtml(formatDateFr(v.date)) : '';
     parts.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:rgba(255,255,255,.75);margin-top:4px">
       <span>Dernière vague dans l'historique : « ${escHtml(v.name)} »${dateInfo} (${count} titres)</span>
       <button onclick="resumeFromHistory('${kind}')" style="background:var(--cyan);color:var(--navy);border:none;border-radius:8px;padding:7px 13px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0">Recharger et calculer</button>
@@ -11695,6 +11693,40 @@ function histSyncSchedule(delayMs){
   clearTimeout(histSyncTimer);
   histSyncTimer = setTimeout(() => histSyncRun(false), delayMs == null ? 4000 : delayMs);
 }
+/* v30.364 — Les autres postes : l'index Drive (léger) est relu au retour sur
+ * l'onglet, à l'ouverture de l'Historique et toutes les 3 minutes ; la synchro
+ * complète ne part que s'il a changé. Avant, un poste resté ouvert ne voyait
+ * jamais les vagues importées ailleurs. */
+let histSyncLastIndex = null, histSyncPollAt = 0, histSyncDirty = false, histSyncUploading = false;
+async function histSyncPoll(minGapMs){
+  if(typeof DRIVE_SYNC_URL === 'undefined' || !DRIVE_SYNC_URL || !historyLoaded || histSyncBusy) return;
+  if(document.visibilityState === 'hidden' || histSyncLastIndex === null) return;   // 1re synchro pas encore faite
+  if(Date.now() - histSyncPollAt < (minGapMs == null ? 45000 : minGapMs)) return;
+  histSyncPollAt = Date.now();
+  try{ const r = await driveCall('load', HIST_SYNC_INDEX_KEY); if(r && r.data && analyseFnv1a(r.data) !== histSyncLastIndex) await histSyncRun(false); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') histSyncPoll(); });
+window.addEventListener('focus', () => histSyncPoll());
+setInterval(() => histSyncPoll(170000), 180000);
+/** Fermer l'onglet avant la fin de l'envoi laisserait la vague sur ce seul poste. */
+window.addEventListener('beforeunload', e => { if((histSyncDirty || histSyncUploading) && typeof DRIVE_SYNC_URL !== 'undefined' && DRIVE_SYNC_URL && isAdmin()){ e.preventDefault(); e.returnValue = ''; } });
+/** Publie l'index en repartant de sa version Drive ACTUELLE : une vague envoyée
+ *  entre-temps par un autre poste n'est plus effacée de la liste. */
+async function histSyncSaveIndex(index, mine){
+  let cur = null;
+  try{ const r = await driveCall('load', HIST_SYNC_INDEX_KEY); if(r && r.data) cur = JSON.parse(r.data); }
+  catch(e){ if(!/ntrouvable/i.test(e.message || '')) throw e; }
+  if(cur){
+    Object.entries(cur.deleted || {}).forEach(([n, d]) => { if(!index.deleted[n] || d > index.deleted[n]) index.deleted[n] = d; });
+    Object.entries(cur.vagues || {}).forEach(([n, e]) => { if(!mine.has(n) || e.mtime > index.vagues[n].mtime) index.vagues[n] = e; });
+    Object.keys(index.vagues).forEach(n => { if(index.deleted[n] && index.deleted[n] >= index.vagues[n].mtime) delete index.vagues[n]; });
+  }
+  const raw = JSON.stringify(index);
+  await driveCall('save', HIST_SYNC_INDEX_KEY, raw);
+  // une vague ajoutée ailleurs pendant l'envoi reste à recevoir : l'index n'est « connu » que si rien n'a bougé
+  const known = cur && Object.keys(cur.vagues || {}).some(n => !mine.has(n) && !(index.__seen || {})[n]);
+  histSyncLastIndex = known ? '' : analyseFnv1a(raw);
+}
 function histSyncMarkDeleted(name){
   const del = histSyncLoad(HIST_SYNC_DELETED_KEY);
   del[name] = new Date().toISOString();
@@ -11706,14 +11738,16 @@ async function histSyncRun(manual){
   if(histSyncBusy){ histSyncAgain = true; return; }
   histSyncBusy = true;
   histSyncSetStatus('busy', 'synchronisation…');
-  let up = 0, down = 0, removed = 0;
+  let up = 0, down = 0, removed = 0, dlFailed = [];
+  const wasDirty = histSyncDirty; histSyncDirty = false;
   try{
     // 1. Index distant
     let remote = { vagues:{}, deleted:{} };
     try{
       const r = await driveCall('load', HIST_SYNC_INDEX_KEY);
+      histSyncPollAt = Date.now(); histSyncLastIndex = r && r.data ? analyseFnv1a(r.data) : '';
       if(r && r.data){ const p = JSON.parse(r.data); remote = { vagues: p.vagues || {}, deleted: p.deleted || {} }; }
-    }catch(e){ if(!/ntrouvable/i.test(e.message || '')) throw e; }
+    }catch(e){ if(!/ntrouvable/i.test(e.message || '')) throw e; histSyncLastIndex = ''; }
     const state = histSyncLoad(HIST_SYNC_STATE_KEY);
     const localDel = histSyncLoad(HIST_SYNC_DELETED_KEY);
     const now = new Date().toISOString();
@@ -11744,19 +11778,19 @@ async function histSyncRun(manual){
       if(lv && (lv.hash === e.hash || lv.mtime > e.mtime)) continue; // à égalité de date, la version Drive fait foi
       try{
         const r = await driveCall('load', e.key);
-        if(!r || !r.data) continue;
-        const v = JSON.parse(await fpaGunzipString(r.data));
-        if(!v || !v.name || !v.sheets) continue;
+        const v = r && r.data ? JSON.parse(await fpaGunzipString(r.data)) : null;
+        if(!v || !v.name || !v.sheets) throw new Error('fichier vide ou illisible');
         history = history.filter(x => x.name !== n);
         history.push(v);
         local[n] = { hash: histVagueHash(v), mtime: e.mtime };
         byName.set(n, v);
         changedLocal = true; down++;
         histSyncSetStatus('busy', 'réception des vagues… (' + down + ')');
-      }catch(err){ console.warn('[FPA] Synchro vagues — réception de « ' + n + ' »', err); }
+      }catch(err){ dlFailed.push(n); console.warn('[FPA] Synchro vagues — réception de « ' + n + ' »', err); }
     }
     // 5. Envois (admin uniquement) : vagues absentes de Drive ou modifiées localement après
-    const index = { vagues: Object.assign({}, remote.vagues), deleted };
+    const index = { vagues: Object.assign({}, remote.vagues), deleted }, mine = new Set();
+    Object.defineProperty(index, '__seen', { value: remote.vagues, enumerable: false });
     Object.keys(index.vagues).forEach(n => { if(deleted[n] && deleted[n] >= index.vagues[n].mtime) delete index.vagues[n]; });
     let failed = 0;
     if(isAdmin()){
@@ -11767,7 +11801,8 @@ async function histSyncRun(manual){
       const todo = Object.entries(local).filter(([n, lv]) => { const e = index.vagues[n]; return !(e && (e.hash === lv.hash || e.mtime >= lv.mtime)) && byName.get(n); });
       // Suppressions à publier d'abord (index léger)
       if(JSON.stringify(Object.keys(deleted).sort()) !== JSON.stringify(Object.keys(remote.deleted).sort()))
-        await driveCall('save', HIST_SYNC_INDEX_KEY, JSON.stringify(index));
+        await histSyncSaveIndex(index, mine);
+      histSyncUploading = todo.length > 0;
       for(let i=0;i<todo.length;i++){
         const [n, lv] = todo[i];
         const v = byName.get(n);
@@ -11776,10 +11811,10 @@ async function histSyncRun(manual){
         try{
           await driveCall('save', key, await fpaGzipString(JSON.stringify(v)));
           index.vagues[n] = { key, hash: lv.hash, mtime: lv.mtime, savedAt: v.savedAt || null, type: v.type || null, gz: true };
-          up++;
+          mine.add(n); up++;
           // Index publié toutes les 3 vagues (et à la fin) : reprise possible
           // sans alourdir chaque envoi.
-          if(up % 3 === 0 || i === todo.length - 1) await driveCall('save', HIST_SYNC_INDEX_KEY, JSON.stringify(index));
+          if(up % 3 === 0 || i === todo.length - 1) await histSyncSaveIndex(index, mine);
           // Progression mémorisée localement aussi
           const st2 = histSyncLoad(HIST_SYNC_STATE_KEY); st2[n] = { hash: lv.hash, mtime: lv.mtime }; histSyncSaveLS(HIST_SYNC_STATE_KEY, st2);
         }catch(err){
@@ -11787,7 +11822,7 @@ async function histSyncRun(manual){
           console.warn('[FPA] Synchro vagues — envoi de « ' + n + ' » en échec :', err && err.message);
         }
       }
-      if(failed && up % 3 !== 0){ try{ await driveCall('save', HIST_SYNC_INDEX_KEY, JSON.stringify(index)); }catch(e){} }
+      if(failed && up % 3 !== 0){ try{ await histSyncSaveIndex(index, mine); }catch(e){} }
     }
     // 7. État local mémorisé, puis historique local mis à jour si besoin
     const newState = {};
@@ -11801,17 +11836,23 @@ async function histSyncRun(manual){
     }
     const n = Object.keys(local).length;
     if(failed){
+      histSyncDirty = true;
       histSyncSetStatus('err', failed + ' vague(s) non envoyée(s) — nouvel essai dans 2 min');
+      if(wasDirty) showToast('⚠️ ' + failed + ' vague(s) enregistrée(s) sur ce poste mais pas encore sur Drive — laissez FPA ouvert, nouvel essai dans 2 min', 'err');
       histSyncSchedule(120000);
+    } else if(dlFailed.length){
+      histSyncSetStatus('err', dlFailed.length + ' vague(s) présente(s) sur Drive mais non reçue(s) : ' + dlFailed.join(', ') + ' — nouvel essai dans 1 min');
+      histSyncSchedule(60000);
     } else histSyncSetStatus('ok', 'Drive à jour · ' + n + ' vague' + (n > 1 ? 's' : ''));
-    if(manual || down || removed) showToast('☁️ Vagues Call Out / OMT : ' + [up ? up + ' envoyée(s)' : '', down ? down + ' reçue(s)' : '', removed ? removed + ' retirée(s)' : ''].filter(Boolean).join(', ') + (up || down || removed ? '' : 'déjà à jour'), 'success');
+    if(manual || down || removed || (up && wasDirty)) showToast('☁️ Vagues Call Out / OMT : ' + [up ? up + ' envoyée(s)' : '', down ? down + ' reçue(s)' : '', removed ? removed + ' retirée(s)' : ''].filter(Boolean).join(', ') + (up || down || removed ? '' : dlFailed.length ? dlFailed.length + ' non reçue(s)' : failed ? '' : 'déjà à jour'), 'success');
   }catch(e){
     console.warn('[FPA] Synchro Drive des vagues', e);
+    if(wasDirty) histSyncDirty = true;
     histSyncSetStatus('err', 'synchro Drive en échec — nouvel essai plus tard');
     if(manual) showToast('Synchro Drive des vagues : ' + (e.message || e), 'err');
     histSyncSchedule(120000);
   }finally{
-    histSyncBusy = false;
+    histSyncBusy = false; histSyncUploading = false;
     if(histSyncAgain){ histSyncAgain = false; histSyncSchedule(1500); }
   }
 }
@@ -11822,7 +11863,7 @@ function histLoad(){
 }
 function histSave(data, fromSync){
   historyCache = data;
-  if(!fromSync && typeof histSyncSchedule === 'function') histSyncSchedule();
+  if(!fromSync && typeof histSyncSchedule === 'function'){ histSyncDirty = true; histSyncSchedule(); }
   if(typeof analyseSeriesCacheClear === 'function') analyseSeriesCacheClear();
   idbSet(IDB_HISTORY_KEY, data).catch(e => {
     // Repli si IndexedDB échoue pour une raison quelconque
@@ -12004,7 +12045,7 @@ function extractVagueMetaFromSheet(raw, hrIdx, fileName){
     const dateMatch = joined.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
     if(dateMatch) date = `${dateMatch[3]}-${dateMatch[2].padStart(2,'0')}-${dateMatch[1].padStart(2,'0')}`;
   }
-  const isOMT = /\bOMT\b/i.test(joined);
+  const isOMT = fpaSaysOmt(joined);
   return {num, date, isOMT};
 }
 
@@ -12069,6 +12110,7 @@ async function bulkImportFiles(fileList){
 
       if(sheetsForVague.length === 0){ skipped.push(file.name + ' (aucun onglet exploitable)'); continue; }
 
+      if(!metaIsOMT) metaIsOMT = sheetsForVague.some(sh => sh.rows.length >= OMT_TITLE_THRESHOLD && (sh.headers || []).some(hd => normHistColKey(hd || '').includes('FAM SCORE')));   // v30.362
       const type = `${station} ${metaIsOMT ? 'OMT' : 'Call Out'}`;
       const name = buildAutoVagueName(type, metaDate, metaNum);
       if(!name){ skipped.push(file.name + ' (numéro/date de vague introuvables)'); continue; }
@@ -12157,6 +12199,10 @@ function confirmSaveVague(){
   const type  = document.getElementById('vagueTypeCustom').value.trim() || selectedVagueType || 'Non précisé';
   const num   = document.getElementById('vagueNumInput').value.trim();
 
+  if(fpaSaysOmt(type) && !date){
+    showToast('Indiquez à partir de quelle date cet OMT est valable', 'err');
+    const di = document.getElementById('vagueDateInput'); di.focus(); di.style.borderColor = '#D92D20'; return;
+  }
   // Construire le snapshot : un enregistrement par onglet/cible
   const history = histLoad();
 
@@ -12407,6 +12453,22 @@ function datasDropdownOutsideClick(ev){
 /* Seuil de détection OMT : vague avec au moins un onglet ≥ 80 titres */
 const OMT_TITLE_THRESHOLD = 80;
 
+/** v30.362 : « OMT » écrit dans un texte, y compris « RFM_OMT_dec.xlsx ». */
+function fpaSaysOmt(t){ return /(^|[^a-z])omt([^a-z]|$)/i.test(String(t || '')); }
+/** v30.362 — Vague OMT ? Le type l'indique, ou (type « Call Out » mis par
+ *  erreur, par exemple à l'import en masse) le contenu : au moins 80 titres
+ *  ET une colonne Fam Score. */
+const __waveOmt = new WeakMap();
+function fpaWaveIsOmt(v){
+  if(!v) return false;
+  if(fpaSaysOmt(v.type)) return true;
+  const c = __waveOmt.get(v);
+  if(c && c.type === v.type && c.sheets === v.sheets) return c.r;
+  const typedCo = /CALL\s*-?\s*OUT/i.test(v.type || '');
+  const r = !!isOmtVague(v) && (!typedCo || (v.sheets || []).some(sh => (sh.rows || []).slice(0, 5).some(x => Object.keys(x.scores || {}).some(k => normHistColKey(k).includes('FAM SCORE')))));
+  __waveOmt.set(v, { type: v.type, sheets: v.sheets, r });
+  return r;
+}
 function isOmtVague(v){
   return v.sheets && v.sheets.some(sh => sh.count >= OMT_TITLE_THRESHOLD);
 }
@@ -12463,7 +12525,62 @@ function vagueFitStatusHtml(v){
   }
   return `<div title="Fit Score FPA présent (${st.nFpa} titres) — enregistré avant le suivi des anchors : relancez un recalcul ou une analyse pour l'afficher" style="font-size:10px;font-weight:700;color:#1E7A3C;background:#E6F6EC;border:1px solid #A8DDB9;border-radius:6px;padding:3px 7px">✓ Fit FPA · anchors non mémorisés</div>`;
 }
+/* v30.364 — Semaines archivées à remettre en accord avec les dates des vagues :
+ * un seul bouton dans l'Historique, affiché seulement quand c'est utile. */
+const HIST_WEEKS_OK_KEY = 'fpa_weeks_scores_ok_v364';
+let histWeeksBusy = '';
+function histWeeksBannerHtml(){
+  let ok = null; try{ ok = localStorage.getItem(HIST_WEEKS_OK_KEY); }catch(e){}
+  if(!histWeeksBusy){
+    if(ok || !isAdmin()) return '';
+    let n = 0; try{ const h = analyseLoadHistory(); n = ['EUROPE2', 'RFM'].reduce((t, k) => t + ((h[k] || []).length), 0); }catch(e){}
+    if(!n) return '';
+  }
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF7E6;border:1.5px solid #F3C677;border-radius:10px;padding:10px 14px;margin:4px 0 12px;font-size:12px;line-height:1.5;color:var(--navy)">
+    <span style="flex:1;min-width:220px" id="histWeeksMsg">${histWeeksBusy || '<b>Semaines archivées à mettre à jour.</b> Vérifiez d\'abord les dates de validité ci-dessous, puis appliquez-les aux semaines déjà enregistrées.'}</span>
+    ${histWeeksBusy ? '' : '<button class="btn-primary" onclick="histWeeksUpdate()" style="font-size:12px;padding:8px 14px;border-radius:8px">Mettre à jour les semaines</button>'}
+  </div>`;
+}
+async function histWeeksUpdate(){
+  if(!requireAdmin() || histWeeksBusy) return;
+  if(!analyseHasSearchHistory()){ showToast('Aucune vague Call Out / OMT sur ce poste', 'err'); return; }
+  const show = t => { histWeeksBusy = t; const el = document.getElementById('histWeeksMsg'); if(el) el.textContent = t; };
+  histWeeksBusy = '⏳ Mise à jour des semaines…'; renderHistoryPage();
+  try{
+    const r = await analyseRecalculateAllArchives((i, n) => show(i < n ? '⏳ Mise à jour des semaines : ' + i + ' / ' + n : '☁️ Scores mis à jour — envoi sur Drive…'));
+    try{ localStorage.setItem(HIST_WEEKS_OK_KEY, new Date().toISOString()); }catch(e){}
+    const skip = r.skippedNoDate + r.skippedNoDetail;
+    showToast('✓ ' + r.recalculated + ' semaine(s) à jour, ' + r.weeksWithChanges + ' avec des scores modifiés' + (skip ? ' · ' + skip + ' ignorée(s) (sans date ou sans détail)' : ''), 'success');
+  }catch(e){ showToast('Mise à jour interrompue : ' + (e.message || e), 'err'); }
+  histWeeksBusy = '';
+  renderHistoryPage();
+}
+/** v30.363 — Saisie / correction de la date d'une vague déjà enregistrée. */
+function histEditDate(el, idx){
+  if(!requireAdmin()) return;
+  const v = histLoad()[idx]; if(!v) return;
+  const i = document.createElement('input');
+  i.type = 'date'; i.value = fpaVagueDate(v); i.style.cssText = 'font-size:11px;padding:2px 4px;border-radius:6px;max-width:130px';
+  let done = false;
+  const end = save => {
+    if(done) return; done = true;
+    if(save && i.value !== (v.date || '') && (i.value || v.date) && !(i.value === fpaVagueDate(v) && !v.date && !i.dataset.touched)){
+      v.date = i.value; v.savedAt = v.savedAt || new Date().toISOString();
+      _fpaRefFitIdx = null; mktSuggCache = null;
+      histSave(histLoad());
+      try{ invalidate360RowsCache(); }catch(e){}
+      try{ localStorage.removeItem(HIST_WEEKS_OK_KEY); }catch(e){}
+      showToast(i.value ? '✓ « ' + v.name + ' » valable à partir du ' + formatDateFr(i.value) : '✓ Date retirée', 'success');
+    }
+    renderHistoryPage();
+  };
+  i.addEventListener('input', () => { i.dataset.touched = '1'; });
+  i.addEventListener('keydown', e => { if(e.key === 'Enter') end(true); if(e.key === 'Escape') end(false); });
+  i.addEventListener('blur', () => end(true));
+  el.replaceWith(i); i.focus();
+}
 function renderHistoryPage(){
+  histSyncPoll(20000);   // v30.364 : vagues importées sur un autre poste
   const history = histLoad();
   const listEl  = document.getElementById('histVagueList');
   const emptyEl = document.getElementById('histBrowseEmpty');
@@ -12478,8 +12595,9 @@ function renderHistoryPage(){
   if(emptyEl) emptyEl.style.display = 'none';
 
   // Séparer OMT / Call Out en conservant l'index global pour les actions
-  const omtVagues      = history.map((v,idx) => ({v,idx})).filter(({v}) =>  isOmtVague(v));
-  const calloutVagues  = history.map((v,idx) => ({v,idx})).filter(({v}) => !isOmtVague(v));
+  const recentFirst    = (x, y) => sortVagues(y.v, x.v);   // v30.363 : par date, la plus récente en premier
+  const omtVagues      = history.map((v,idx) => ({v,idx})).filter(({v}) =>  isOmtVague(v)).sort(recentFirst);
+  const calloutVagues  = history.map((v,idx) => ({v,idx})).filter(({v}) => !isOmtVague(v)).sort(recentFirst);
 
   if(subEl){
     const parts = [];
@@ -12495,13 +12613,15 @@ function renderHistoryPage(){
     const radioKey = detectVagueRadio(v) || 'none';
     const meta = VAGUE_RADIO_META[radioKey];
     const totalTitles = v.sheets.reduce((s,sh) => s+sh.count, 0);
-    const dateStr = v.date ? new Date(v.date+'T00:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'2-digit'}) : '–';
+    const di = fpaVagueDateInfo(v), dObj = di.date ? new Date(di.date + 'T00:00:00') : null;
+    const dateStr = !dObj ? 'Date de validité à saisir' : 'Valable depuis ' + (di.src === 'mois' ? dObj.toLocaleDateString('fr-FR', { month:'long', year:'numeric' }) : 'le ' + dObj.toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric' }));
+    const dateTip = (di.src === 'mois' ? 'Mois lu dans le nom (compté à partir du 15). ' : di.date ? '' : 'Sans date, FPA ne sait pas quand ces scores s\'appliquent. ') + 'Cliquer pour changer la date.';
     return `<div style="background:${meta.bg};border:1.5px solid ${meta.color}55;border-left:4px solid ${meta.color};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
         <span style="font-size:12px;font-weight:800;color:var(--navy);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" title="${escHtml(v.name)}">${escHtml(v.name)}</span>
         <span style="font-size:9px;font-weight:800;color:#fff;background:${meta.color};padding:2px 6px;border-radius:5px;white-space:nowrap;flex-shrink:0">${meta.short}</span>
       </div>
-      <div style="font-size:10px;color:var(--text2)">${totalTitles} titres · 📅 ${dateStr}</div>
+      <div style="font-size:10px;color:var(--text2)">${totalTitles} titres<br><span onclick="histEditDate(this, ${idx})" title="${escHtml(dateTip)}" style="cursor:pointer;border-bottom:1px dashed currentColor;${di.date ? '' : 'color:#C2410C;font-weight:800'}">📅 ${dateStr}</span></div>
       ${vagueFitStatusHtml(v)}
       <div style="display:flex;align-items:center;gap:4px;margin-top:2px">
         <button onclick="loadVagueForAnalysis(${idx})" title="Calculer le Fit Score sur cette vague (sans réimporter de fichier)"
@@ -12537,7 +12657,7 @@ function renderHistoryPage(){
   const cardGridOpen  = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">';
   const cardGridClose = '</div>';
 
-  let html = '';
+  let html = histWeeksBannerHtml();
 
   // Groupe OMT
   if(omtVagues.length > 0){
@@ -12961,7 +13081,7 @@ async function fitRetroRunUI(){
     const stKey = radioKey === 'rfm' ? 'rfm' : (radioKey === 'e2' ? 'e2' : null);
     if(!stKey){ skipped++; report.push({ name:v.name, date:v.date, status:'skip', reason:'Station non identifiée' }); continue; }
     const typeKey = isOmt ? 'omt' : 'co';
-    const anchors = fitRetroFindAnchorsForDate(stKey, v.date, typeKey);
+    const anchors = fitRetroFindAnchorsForDate(stKey, fpaVagueDate(v), typeKey);
     if(!anchors){ skipped++; report.push({ name:v.name, date:v.date, status:'skip', reason:'Aucune période d\'anchors ' + (isOmt?'OMT':'Call Out') + ' configurée pour ' + (stKey==='rfm'?'RFM':'Europe 2') }); continue; }
     const result = fitRetroRecalcVague(v, anchors);
     if(!result.ok){ skipped++; report.push({ name:v.name, date:v.date, status:'skip', reason:result.reason }); continue; }
@@ -13330,28 +13450,55 @@ function extractVagueNum(name){
 /** Clé année + semaine d'une vague, quelle que soit l'écriture du numéro ou
  *  du nom : « 2026-43 », « 2026 43 », « v2026 43 », « V42 2026 », « S43/2026 »…
  *  → 202643. null si aucune année (20xx) + semaine (1-53) n'est lisible. */
-function vagueYearWeekKey(v){
-  const srcs = [v && v.num != null ? String(v.num) : '', v && (v.vagueName || v.name) || ''];
-  for(const s of srcs){
-    if(!s) continue;
-    const ym = s.match(/(?:^|[^0-9])(20\d{2})(?:[^0-9]|$)/);
-    if(!ym) continue;
-    const rest = s.replace(ym[1], ' ');
-    const wm = rest.match(/(?:^|[^0-9])(\d{1,2})(?:[^0-9]|$)/);
-    if(wm){ const w = parseInt(wm[1], 10); if(w >= 1 && w <= 53) return parseInt(ym[1], 10) * 100 + w; }
-  }
-  return null;
+/* v30.363 — DATE D'UNE VAGUE, une seule règle pour toute la plateforme :
+ *  1. la date saisie ; 2. une date écrite dans le numéro ou le nom ;
+ *  3. mois + année (« Oct 2026 », « vmars 2026 », « juin 26 ») → le 15 du mois ;
+ *  4. année + semaine (« 2026-43 », « V42 2026 ») → le lundi de la semaine ;
+ *  5. mois seul (« octobre ») → le dernier mois d'octobre avant l'enregistrement.
+ *  Avant, « Oct 2026 » et « mars 2026 » étaient classés par ordre ALPHABÉTIQUE. */
+const VAGUE_MONTH_RE = [/^v?(jan|janv|janvier|january)$/, /^v?(fev|fevr|fevrier|feb|february)$/, /^v?(mar|mars|march)$/, /^v?(avr|avril|apr|april)$/, /^v?(mai|may)$/, /^v?(jun|juin|june)$/, /^v?(jul|juil|juillet|july)$/, /^v?(aou|aout|aug|august)$/, /^v?(sep|sept|septembre|september)$/, /^v?(oct|octobre|october)$/, /^v?(nov|novembre|november)$/, /^v?(dec|decembre|december)$/];
+const __vagueDates = new Map();
+function fpaVagueDateInfo(v){
+  if(!v) return { date:'', src:'' };
+  const own = String(v.vagueDate || v.date || '');
+  if(/^\d{4}-\d{2}-\d{2}/.test(own)) return { date: own.slice(0, 10), src: 'saisie' };
+  const num = v.num != null ? String(v.num) : '', name = String(v.vagueName || v.name || ''), saved = String(v.savedAt || '').slice(0, 10);
+  const k = own + '\u0001' + num + '\u0001' + name + '\u0001' + saved;
+  let r = __vagueDates.get(k);
+  if(!r){ r = fpaVagueDateRead([own, num, name].filter(Boolean), saved); if(__vagueDates.size > 5000) __vagueDates.clear(); __vagueDates.set(k, r); }
+  return r;
 }
+function fpaVagueDateRead(txts, saved){
+  const iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const monthOf = t => { for(const w of plain(t).split(/[^a-z]+/)){ const i = VAGUE_MONTH_RE.findIndex(re => re.test(w)); if(i >= 0) return i + 1; } return 0; };
+  for(const t of txts){
+    let m = t.match(/(20\d{2})[-\/.](\d{2})[-\/.](\d{2})(?!\d)/); if(m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return { date: iso(m[1], +m[2], +m[3]), src: 'nom' };
+    m = t.match(/(?:^|\D)(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d{2})/); if(m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return { date: iso(m[3], +m[2], +m[1]), src: 'nom' };
+  }
+  for(const t of txts){
+    const mo = monthOf(t); if(!mo) continue;
+    const y = t.match(/(?:^|\D)(20\d{2})(?!\d)/) || t.match(/(?:^|\D)(2\d)(?!\d)/);
+    if(y) return { date: iso(y[1].length === 2 ? '20' + y[1] : y[1], mo, 15), src: 'mois' };
+  }
+  for(const t of txts){
+    const y = t.match(/(?:^|\D)(20\d{2})(?!\d)/); if(!y) continue;
+    const w = t.replace(y[1], ' ').match(/(?:^|\D)(\d{1,2})(?!\d)/);
+    if(w && +w[1] >= 1 && +w[1] <= 53){
+      const j4 = new Date(Date.UTC(+y[1], 0, 4));
+      return { date: new Date(j4.getTime() - ((j4.getUTCDay() + 6) % 7) * 864e5 + (+w[1] - 1) * 7 * 864e5).toISOString().slice(0, 10), src: 'semaine' };
+    }
+  }
+  if(saved) for(const t of txts){
+    const mo = monthOf(t); if(!mo) continue;
+    const y = +saved.slice(0, 4); return { date: iso(iso(y, mo, 1) <= saved ? y : y - 1, mo, 15), src: 'mois' };
+  }
+  return { date: '', src: '' };
+}
+function fpaVagueDate(v){ return fpaVagueDateInfo(v).date; }
 function sortVagues(a, b){
-  const da = a.vagueDate || a.date || '';
-  const db = b.vagueDate || b.date || '';
+  const da = fpaVagueDate(a), db = fpaVagueDate(b);
   if(da && db && da !== db) return da < db ? -1 : 1;
-
-  // Année + semaine, insensible à la façon d'écrire le numéro (« 2026-43 »,
-  // « 2026 43 », « V42 2026 »…) — une vague nommée différemment des autres
-  // ne doit pas se retrouver en tête ou en queue de l'historique.
-  const ka = vagueYearWeekKey(a), kb = vagueYearWeekKey(b);
-  if(ka !== null && kb !== null && ka !== kb) return ka - kb;
 
   const rawA = a.num != null && a.num !== '' ? String(a.num) : null;
   const rawB = b.num != null && b.num !== '' ? String(b.num) : null;
@@ -13363,6 +13510,8 @@ function sortVagues(a, b){
     } else if(rawA !== rawB){
       return rawA < rawB ? -1 : 1;
     }
+  } else if(!da !== !db && a.savedAt && b.savedAt && a.savedAt !== b.savedAt){
+    return a.savedAt < b.savedAt ? -1 : 1;   // v30.362 : une des deux n'a ni date ni numéro lisible → ordre d'enregistrement
   } else {
     const na = extractVagueNum(a.vagueName||a.name);
     const nb = extractVagueNum(b.vagueName||b.name);
@@ -13536,6 +13685,8 @@ const fpaTypeKey = fpaMemoStr(x => x.toUpperCase().normalize('NFD').replace(/[\u
 function isHistFixedRadio(vague){
   if(!vague || !vague.type) return false;
   const norm = fpaTypeKey(vague.type);
+  // v30.362 : nom personnalisé (« OMT RFM décembre ») → radio lue dans le type ou le nom
+  if(!/^(RFM|EUROPE [12])/.test(norm)) return detectVagueRadio(vague) === (ACTIVE_STATION === 'RFM' ? 'rfm' : 'e2');
   if(ACTIVE_STATION === 'RFM') return norm.startsWith('RFM');
   return norm.startsWith('EUROPE 2');
 }
@@ -13911,7 +14062,7 @@ function getTitleVagueSeries(title, artist){
       if(!isHistFixedSheet(sh.sheetName)) return;
       const isP1 = isP1Sheet(sh);
       histBestRows(sh.rows, qT, qA, nA).forEach(r => {
-        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name };
+        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '' };
         const scores = r.scores || {};
         const potEntry  = Object.entries(scores).find(([k]) => isPotScoreLike(k));
         const incEntry  = Object.entries(scores).find(([k]) => isHistFixedInc(k));
@@ -13959,7 +14110,7 @@ function getTitleVagueSeries(title, artist){
  *  colonne Fam Score/Burn existe (repli feuilles séparées à la Call Out),
  *  on se rabat sur isP1Sheet() pour savoir à quelle cible elle appartient. */
 function getTitleFamScoreSeries(title, artist){
-  const hist = histLoad().filter(v => isHistFixedRadio(v) && /\bOMT\b/i.test(v.type || ''));
+  const hist = histLoad().filter(v => isHistFixedRadio(v) && fpaWaveIsOmt(v));
   const raw = { famTous:[], famP1:[], burnTous:[], burnP1:[], fit:[], quad:[] };
   const nT = norm(title||''), nA = norm(artist||'');
   const qT = simPrep(nT), qA = simPrep(nA);
@@ -13968,7 +14119,7 @@ function getTitleFamScoreSeries(title, artist){
     const targetSheets = matchingSheets.length ? matchingSheets : (v.sheets[0] ? [v.sheets[0]] : []);
     targetSheets.forEach(sh => {
       histBestRows(sh.rows, qT, qA, nA).forEach(r => {
-        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name };
+        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '' };
         const scores = r.scores || {};
         const keys = Object.keys(scores);
         const famKeys  = keys.filter(k => normHistColKey(k).includes('FAM SCORE'));
@@ -14039,18 +14190,8 @@ function analyseNormPct(v){
  *  historique (dernière vague connue), pour ne pas perdre toute donnée sur
  *  un simple défaut de saisie de date. Sans referenceDate (semaine de
  *  programmation elle-même non datée — cas des anciens imports), même repli. */
-/** Date effective d'une vague : sa date saisie, sinon le lundi de la
- *  semaine lue dans son numéro (« 2026-43 », « V42 2026 »…). Une vague sans
- *  date n'est ainsi plus ignorée. */
-function analyseVagueEffDate(p){
-  if(p && p.date) return String(p.date).slice(0, 10);
-  const k = typeof vagueYearWeekKey === 'function' ? vagueYearWeekKey(p) : null;
-  if(!k) return '';
-  const y = Math.floor(k / 100), w = k % 100;
-  const jan4 = new Date(Date.UTC(y, 0, 4));
-  const monday = new Date(jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86400000 + (w - 1) * 7 * 86400000);
-  return monday.toISOString().slice(0, 10);
-}
+/** Date effective d'une vague (voir fpaVagueDateInfo). */
+function analyseVagueEffDate(p){ return fpaVagueDate(p); }
 function analyseNearestPriorEntry(series, referenceDate){
   if(!series || !series.length) return null;
   if(!referenceDate) return series[series.length - 1];
@@ -14597,7 +14738,7 @@ async function analyseRecalculateAllArchives(onProgress){
       }
       const refDate = entry.weekEnd || entry.weekStart;
       let titresModifies = 0;
-      detail.rows.forEach(row => {
+      fpaWithStation(stKey, () => detail.rows.forEach(row => {
         const oldFit = row.fpa ? row.fpa.fit : null;
         const oldPot = row.search ? row.search.potTous : null;
         const oldFam = row.search ? row.search.famTous : null;
@@ -14615,7 +14756,7 @@ async function analyseRecalculateAllArchives(onProgress){
         row.decade = attrs.decade || null;
         const newFit = row.fpa ? row.fpa.fit : null;
         if(oldFit !== newFit || oldPot !== row.search.potTous || oldFam !== row.search.famTous) titresModifies++;
-      });
+      }));
       if(typeof analyseQueueDecadeEnrichment === 'function') analyseQueueDecadeEnrichment(detail.rows);
       
       const newStats = analyseComputeStats(detail.rows);
@@ -23378,7 +23519,19 @@ async function analyseReuseArchivedScores(stKey, labels, rows){
   return n;
 }
 
-function analyseEnrichRowsForBulk(rows, stKey, importedDateStr, refDate){
+/** v30.363 — Exécute un calcul (synchrone) comme si « st » était la radio
+ *  affichée : les scores d'une semaine RFM viennent des recherches RFM, même
+ *  si Europe 2 est à l'écran (et inversement). */
+function fpaWithStation(st, fn){
+  if(!st || st === ACTIVE_STATION) return fn();
+  const prev = ACTIVE_STATION, prevAna = analysisResult;
+  ACTIVE_STATION = st; analysisResult = [];          // l'analyse ouverte concerne l'autre radio
+  try{ invalidate360RowsCache(); }catch(e){}
+  try{ return fn(); }
+  finally{ ACTIVE_STATION = prev; analysisResult = prevAna; try{ invalidate360RowsCache(); }catch(e){} }
+}
+function analyseEnrichRowsForBulk(rows, stKey, importedDateStr, refDate){ return fpaWithStation(stKey, () => analyseEnrichRowsForBulkIn(rows, stKey, importedDateStr, refDate)); }
+function analyseEnrichRowsForBulkIn(rows, stKey, importedDateStr, refDate){
   const stationField = stKey === 'RFM' ? 'dateEntreeRFM' : 'dateEntreeEurope2';
   let attrsDirty = false; // une seule écriture du store en fin de boucle
   rows.forEach(row => {
@@ -23800,7 +23953,7 @@ function fpaRefFit(title, artist){
       const exact = e.byTitle[nT];
       if(exact) row = exact.find(r => !fa || norm(r.a || '').includes(fa) || fa.includes(norm(r.a || '').split(' ')[0] || '~')) || (exact.length === 1 ? exact[0] : null);
       if(!row){ const best = histBestRows(fpaRefFitRows(e), qT, qA, nA); row = best[0] || null; }
-      if(row) return { value: Math.round(parseFloat(row.scores[e.key]) * 10) / 10, vague: e.v.name, date: e.v.date || '' };
+      if(row) return { value: Math.round(parseFloat(row.scores[e.key]) * 10) / 10, vague: e.v.name, date: fpaVagueDate(e.v) };
     }
     return null;
   };
@@ -23810,7 +23963,7 @@ function fpaRefFit(title, artist){
   const cur = fpaCurrentAnalysisRef();
   const fromCurrent = () => {
     const r = histBestRows(fpaRefFitCurRows(idx), qT, qA, nA)[0];
-    return r ? { value: Math.round(r.x.fit * 10) / 10, vague: cur.wave ? cur.wave.name : 'analyse en cours (' + (sourceFileName || 'fichier chargé') + ')', date: cur.wave ? (cur.wave.date || '') : '' } : null;
+    return r ? { value: Math.round(r.x.fit * 10) / 10, vague: cur.wave ? cur.wave.name : 'analyse en cours (' + (sourceFileName || 'fichier chargé') + ')', date: cur.wave ? fpaVagueDate(cur.wave) : '' } : null;
   };
   const curLatest = list => cur && (!cur.wave || !list.length || list[0].v === cur.wave || sortVagues(cur.wave, list[0].v) >= 0);
   let res = null;
@@ -23837,7 +23990,7 @@ function fpaAutoFitVague(v){
   const rk = detectVagueRadio(v);
   const stKey = rk === 'rfm' ? 'rfm' : (rk === 'e2' ? 'e2' : null);
   if(!stKey) return false;
-  const anchors = fitRetroFindAnchorsForDate(stKey, v.date, isOmtVague(v) ? 'omt' : 'co');
+  const anchors = fitRetroFindAnchorsForDate(stKey, fpaVagueDate(v), isOmtVague(v) ? 'omt' : 'co');
   if(!anchors) return false;
   const res = fitRetroRecalcVague(v, anchors);
   if(res && res.ok && v.fitMeta) v.fitMeta.method = 'auto';
@@ -25401,7 +25554,7 @@ function buildEvoCard(label, icon, points, opts={}){
         // (ex. "V2026-25") plutôt qu'au nom complet ("Europe 2 Call Out
         // (v2026-25)"), qui provoquait un chevauchement illisible sur les
         // séries Call Out. Le nom complet reste disponible au survol (full).
-        const shortLbl = p.label || (p.num != null && p.num !== '' ? 'V' + p.num : null) || p.vagueName || p.name || p.date || '';
+        const shortLbl = p.label || (p.num != null && p.num !== '' ? (/^\d/.test(String(p.num)) ? 'V' : '') + p.num : null) || p.vagueName || p.name || p.date || '';
         const fullName = p.vagueName || p.name || p.label || p.date || '';
         return {
           label : shortLbl,
@@ -33854,12 +34007,12 @@ function buildDecisionRows(){
           const potScore = Object.entries(r.scores||{}).find(([k]) => isHistFixedScore(k));
           if(!potScore) return;
           const val = potScore[1];
-          if(!titleMap[key] || (v.date||'') > (titleMap[key].date||'')){
+          if(!titleMap[key] || fpaVagueDate(v) > (titleMap[key].date||'')){
             const diffEntry = Object.entries(r.scores||{}).find(([k]) => isHistFixedDiffusion(k));
             titleMap[key] = {title:r.t||'', artist:r.a||'', cat:r.cat||'', score:val,
               burn:null, love:null, fam:null, fit:null, q:null, airplayE2:0, totalAirplay:0,
               cumPlays: diffEntry ? diffEntry[1] : null,
-              date:v.date||'', source:'history'};
+              date:fpaVagueDate(v), source:'history'};
           }
         });
       });
@@ -42830,11 +42983,11 @@ function getPolarData(){
         const cleavage = Math.abs(loveN - hateN);
         const signature = potScore != null ? polar * (potScore / 100) : null;
 
-        if(!titleMap[key] || (v.date||'') > (titleMap[key].date||'')){
+        if(!titleMap[key] || fpaVagueDate(v) > (titleMap[key].date||'')){
           titleMap[key] = {
             title:r.t||'', artist:r.a||'', cat:r.cat||'', score:potScore,
             love:loveN, like:norm(like), dislike:norm(dislike), hate:hateN,
-            polar, cleavage, signature, date:v.date||'', source:'history'
+            polar, cleavage, signature, date:fpaVagueDate(v), source:'history'
           };
         }
       });
@@ -51801,23 +51954,18 @@ const MKT_SUGG_COLS = [
 ];
 let mktSugg = { src:'', sort:null, hideIn:true, n:30 };
 let mktSuggCache = null;
-function mktWaveKind(v){
-  const t = String((v && v.type) || '');
-  if(/\bOMT\b/i.test(t)) return 'omt';
-  if(/CALL\s*-?\s*OUT/i.test(t)) return 'co';
-  try{ return isOmtVague(v) ? 'omt' : 'co'; }catch(e){ return 'co'; }
-}
+function mktWaveKind(v){ try{ return fpaWaveIsOmt(v) ? 'omt' : 'co'; }catch(e){ return 'co'; } }
 function mktSuggNum(x){ if(x === null || x === undefined || x === '') return null; const n = parseFloat(String(x).replace(',', '.')); return isNaN(n) ? null : n; }
 /** Index de tous les titres des vagues : dernières valeurs connues + valeurs par vague. */
 function mktSuggIndex(){
   const hist = (typeof histLoad === 'function' && histLoad()) || [];
-  const sig = mktSt() + '|' + hist.length + '|' + hist.map(v => (v.name || '') + (v.sheets || []).reduce((n, sh) => n + (sh.rows || []).length, 0)).join(',');
+  const sig = mktSt() + '|' + hist.length + '|' + hist.map(v => (v.name || '') + '~' + (v.type || '') + '~' + (v.date || '') + (v.sheets || []).reduce((n, sh) => n + (sh.rows || []).length, 0)).join(',');
   if(mktSuggCache && mktSuggCache.sig === sig) return mktSuggCache;
   const waves = hist.filter(v => { try{ return isHistFixedRadio(v); }catch(e){ return false; } }).slice().sort(sortVagues);
-  const idx = { sig, last: { co:null, omt:null }, n: { co:0, omt:0 }, titles: {} };
+  const idx = { sig, last: { co:null, omt:null }, n: { co:0, omt:0 }, list: { co:[], omt:[] }, titles: {} };
   waves.forEach(v => {
     const kind = mktWaveKind(v);
-    idx.last[kind] = v; idx.n[kind]++;
+    idx.last[kind] = v; idx.n[kind]++; idx.list[kind].unshift(v);   // plus récente en premier
     const fixed = (v.sheets || []).filter(sh => isHistFixedSheet(sh.sheetName));
     const sheets = fixed.length ? fixed : ((v.sheets || [])[0] ? [v.sheets[0]] : []);
     sheets.forEach(sh => {
@@ -51863,7 +52011,7 @@ function mktSuggList(srcId){
   const src = MKT_SUGG_SOURCES.find(x => x.id === srcId);
   if(!src) return { rows: [], src: null };
   const idx = mktSuggIndex();
-  const lastW = src.scope === 'last' ? idx.last[src.kind] : null;
+  const lastW = src.scope === 'last' ? (idx.list[src.kind].find(v => v.name === mktSugg.wave) || idx.last[src.kind]) : null;
   if(src.scope === 'last' && !lastW) return { rows: [], src, empty: 'Aucun ' + (src.kind === 'omt' ? 'OMT' : 'Call Out') + ' archivé pour cette station.' };
   let list = Object.values(idx.titles).filter(e => src.kind === 'all' ? true : lastW ? e.waves[src.kind].has(lastW.name) : e.waves[src.kind].size > 0);
   const rows = list.map(e => {
@@ -51879,7 +52027,8 @@ function mktSuggList(srcId){
 }
 function mktSuggSet(field, value){
   mktSugg[field] = value;
-  if(field === 'src'){ mktSugg.sort = null; mktSugg.n = 30; }
+  if(field === 'src'){ mktSugg.sort = null; mktSugg.n = 30; mktSugg.wave = ''; }
+  if(field === 'wave') mktSugg.n = 30;
   renderMarketingPage();
 }
 function mktSuggAdd(k){
@@ -51920,7 +52069,7 @@ function mktSuggHtml(d){
   rows = rows.slice(0, mktSugg.n);
   rows.forEach(r => { if(r.v.fit === null) r.v.fit = mktSuggFit(r.e); });
   const cols = '26px 22px minmax(0,1fr) repeat(5,42px)';
-  const info = L.wave ? `Vague « ${escHtml(L.wave.name)} »${L.wave.date ? ' du ' + escHtml(formatDateFr(String(L.wave.date).slice(0, 10))) : ''} · ` : (L.src.kind !== 'all' ? (L.src.kind === 'omt' ? mktSuggIndex().n.omt + ' OMT' : mktSuggIndex().n.co + ' Call Out') + ' · dernières valeurs connues · ' : 'Toutes vagues · ');
+  const info = L.wave ? `<select onchange="mktSuggSet('wave', this.value)" title="Changer de vague" style="font-size:11px;padding:3px 6px;border-radius:6px;max-width:100%">${mktSuggIndex().list[L.src.kind].map(v => `<option value="${escHtml(v.name)}" ${v === L.wave ? 'selected' : ''}>${escHtml(v.name)}${v.date && !v.name.includes(v.date.split('-').reverse().join('/')) ? ' — ' + escHtml(formatDateFr(String(v.date).slice(0, 10))) : ''}</option>`).join('')}</select> · ` : (L.src.kind !== 'all' ? (L.src.kind === 'omt' ? mktSuggIndex().n.omt + ' OMT' : mktSuggIndex().n.co + ' Call Out') + ' · dernières valeurs connues · ' : 'Toutes vagues · ');
   return `<div class="mkt-sugg">${head}
     <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">${info}${total} titre${total > 1 ? 's' : ''}${nIn ? ' · ' + nIn + ' déjà dans la liste' + (mktSugg.hideIn ? ' (masqués)' : '') : ''} · cliquez un en-tête pour trier</div>
     <div class="mkt-row" style="grid-template-columns:${cols};${MKT_H};padding-bottom:4px"><div>#</div><div></div><div>Titre / Artiste</div>
