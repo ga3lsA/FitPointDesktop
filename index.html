@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.370';
-const FPA_BUILD_ISO = '2026-12-23T09:44:26Z';
+const FPA_VERSION   = 'v30.371';
+const FPA_BUILD_ISO = '2026-12-23T10:28:25Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48463,29 +48463,26 @@ function renderAnalyseRefTargetBar(){
 .evo-play,.evo-full{height:34px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;padding:0 14px;white-space:nowrap}
 .evo-play{background:#00B8C8;color:#06233A;border:0;min-width:104px}
 .evo-full{background:transparent;color:#fff;border:1px solid #3A5688}
-.evo-plot{position:relative}
-.evo-plot canvas{position:absolute;left:0;top:0}
-#evoRows{position:absolute;right:0;top:0;width:var(--lw);bottom:0;overflow:hidden}
-.evo-row{position:absolute;left:0;top:0;width:100%;height:var(--rh);display:flex;align-items:center;gap:8px;padding:0 6px 0 2px;background:none;border:0;color:#fff;text-align:left;cursor:pointer;will-change:transform;font:inherit}
-.evo-row:hover,.evo-row:focus-visible{background:rgba(255,255,255,.09);outline:0}
-.evo-rk{width:22px;text-align:right;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
-.evo-cov{width:calc(var(--rh) - 3px);height:calc(var(--rh) - 3px);max-width:50px;max-height:50px;border-radius:4px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#0B1D3A;font-size:11px;font-weight:800;box-shadow:0 0 0 1.5px var(--c)}
+.evo-stage #evoRows{position:relative;overflow:hidden}
+.evo-row{position:absolute;left:0;top:0;width:var(--cw);height:calc(var(--rh) - 6px);display:flex;align-items:center;gap:12px;padding:0 14px 0 0;background:color-mix(in srgb,var(--c) 26%,#0B1D3A);border:0;border-radius:10px;color:#fff;text-align:left;cursor:pointer;will-change:transform;font:inherit;overflow:hidden}
+.evo-row:hover,.evo-row:focus-visible{background:color-mix(in srgb,var(--c) 40%,#0B1D3A);outline:0}
+.evo-rk{width:44px;text-align:right;font-family:var(--font-display);font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
+.evo-cov{width:calc(var(--rh) - 6px);height:100%;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#0B1D3A;font-size:24px;font-weight:800}
 .evo-cov img{width:100%;height:100%;object-fit:cover;display:block}
-.evo-tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.25}
-.evo-tx strong{color:var(--c);font-weight:800}
-.evo-tx em{font-style:normal;color:#D3DDF0;margin-left:6px}
-.evo-tall .evo-tx{font-size:13px}
-.evo-tall .evo-tx strong,.evo-tall .evo-tx em{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
-.evo-tall .evo-tx em{font-size:12px}
-.evo-mv{width:30px;font-size:10.5px;font-weight:800;text-align:right;flex-shrink:0}
-.evo-mv.up{color:#5FE3A8}.evo-mv.dn{color:#FF9C92}.evo-mv.nw{color:#FFD866}
-.evo-n{width:26px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0}
+.evo-tx{flex:1;min-width:0;line-height:1.3}
+.evo-tx strong,.evo-tx em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evo-tx strong{font-size:16px;font-weight:800}
+.evo-tx em{font-style:normal;font-size:13.5px;color:#DCE5F4}
+.evo-mv{font-size:13px;font-weight:800;text-align:right;flex-shrink:0;white-space:nowrap}
+.evo-mv.up{color:#7BF0BC}.evo-mv.dn{color:#FFB3AB}.evo-mv.nw{color:#FFE08A}
+.evo-n{width:82px;text-align:right;font-size:12px;color:#DCE5F4;font-variant-numeric:tabular-nums;flex-shrink:0;white-space:nowrap}
+.evo-n b{font-size:15px;color:#fff}
 .evo-end{display:flex;gap:8px 28px;flex-wrap:wrap;font-size:13.5px;color:#D3DDF0;min-height:22px;margin-top:10px}
 .evo-end b{color:#fff}
 .evo-note{font-size:12px;line-height:1.5;color:var(--text2);margin:10px 4px}
 .evo-msg{background:#0B1D3A;color:#fff;border-radius:16px;padding:70px 24px;text-align:center;font-size:14.5px;line-height:1.6;font-weight:600}
 .evo-bar{height:6px;max-width:320px;margin:16px auto 0;border-radius:6px;background:#1D3863;overflow:hidden}.evo-bar i{display:block;height:100%;background:#00B8C8}
-@media(max-width:640px){.evo-stage{padding:16px 12px}.evo-h,.evo-week b{font-size:20px}.evo-week{text-align:left}.evo-mv{display:none}.evo-ctl input[type=range]{order:9;flex-basis:100%}}
+@media(max-width:640px){.evo-stage{padding:16px 12px}.evo-h,.evo-week b{font-size:20px}.evo-week{text-align:left}.evo-row{gap:9px;padding-right:9px}.evo-rk{width:30px;font-size:20px}.evo-tx strong{font-size:14.5px}.evo-tx em{font-size:12.5px}.evo-n{display:none}.evo-ctl input[type=range]{order:9;flex-basis:100%}}
 /* v30.367 — Historique : cartes des vagues */
 .hv-sec{margin-top:22px}
 .hv-sec h3{font-family:var(--font-display);font-size:19px;font-weight:800;color:var(--navy);margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
@@ -52435,9 +52432,9 @@ function mktInitTabs(){
 /* ══════════════════════════════════════════════════════════════════════════
    ÉVOLUTION (v30.370) — animation du classement des titres, semaine par semaine
    Source : semaines de programmation archivées (passages par titre). Chaque
-   titre = une ligne de couleur ; pochette, titre et artiste en tête de ligne.
+   titre = une carte de couleur qui glisse vers sa nouvelle position (top 20).
    ══════════════════════════════════════════════════════════════════════════ */
-const evo = { st: null, scope: 'playlist', top: 40, speed: 1, weeks: [], songs: new Map(), t: 0, win: 0, playing: false, raf: 0, last: 0, token: 0, hot: null, els: new Map(), rowH: 24, raw: null };
+const evo = { st: null, scope: 'playlist', top: 20, speed: 1, weeks: [], songs: new Map(), t: 0, playing: false, raf: 0, last: 0, token: 0, els: new Map(), rowH: 72, cols: 1, raw: null };
 const EVO_WEEKS = 52, EVO_MS = 1150;
 const evoReduced = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
 const evoEase = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
@@ -52488,7 +52485,7 @@ function evoCompute(){
     prev = rank;
     return { w, rank, plays };
   });
-  evo.t = 0; evo.win = 0;
+  evo.t = 0;
 }
 function evoWeekText(w){
   const p = analyseParseWeekLabel(w.weekLabel), d = x => new Date(x + 'T00:00:00');
@@ -52499,20 +52496,19 @@ function evoBuild(){
   const view = document.getElementById('evolutionView'), n = evo.weeks.length;
   const sel = (id, label, opts, cur) => `<label>${label}<select onchange="evoSet('${id}', this.value)">${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
   view.innerHTML = `<div id="evoStage" class="evo-stage">
-    <div class="evo-top"><div><div class="evo-h">Évolution <span>${escHtml(STATION_LABELS[evo.st])}</span></div></div><div class="evo-week"><b id="evoWeek"></b><span id="evoDates"></span></div></div>
+    <div class="evo-top"><div><div class="evo-h">Évolution <span>Top ${evo.top} ${escHtml(STATION_LABELS[evo.st])}</span></div></div><div class="evo-week"><b id="evoWeek"></b><span id="evoDates"></span></div></div>
     <div class="evo-ctl">
       <button type="button" id="evoPlayBtn" class="evo-play" onclick="evoToggle()"></button>
       <input type="range" id="evoRange" min="0" max="${n - 1}" step="0.01" value="0" aria-label="Semaine affichée" oninput="evoSeek(+this.value)">
-      ${sel('top', 'Titres', [[10, 'Top 10'], [20, 'Top 20'], [40, 'Top 40']], evo.top)}
       ${sel('speed', 'Vitesse', [[0.5, 'Lente'], [1, 'Normale'], [2, 'Rapide']], evo.speed)}
       ${sel('scope', 'Afficher', [['playlist', 'Currents et nouveautés'], ['all', 'Toute la programmation']], evo.scope)}
       ${document.fullscreenEnabled ? '<button type="button" class="evo-full" onclick="evoFullscreen()">Plein écran</button>' : ''}
     </div>
-    <div id="evoPlot" class="evo-plot"><canvas id="evoCanvas"></canvas><div id="evoRows"></div></div>
+    <div id="evoRows"></div>
     <div id="evoEnd" class="evo-end"></div>
   </div>
-  <div class="evo-note">${n} semaine${n > 1 ? 's' : ''} archivée${n > 1 ? 's' : ''}${n < EVO_WEEKS ? ' sur ' + EVO_WEEKS + ' possibles' : ''} · classement selon le nombre de passages dans la semaine. Survolez un titre pour isoler sa ligne, cliquez pour ouvrir sa fiche.</div>`;
-  evo.els = new Map(); evo.hot = null;
+  <div class="evo-note">${n} semaine${n > 1 ? 's' : ''} archivée${n > 1 ? 's' : ''}${n < EVO_WEEKS ? ' sur ' + EVO_WEEKS + ' possibles' : ''} · classement selon le nombre de passages dans la semaine. Cliquez sur un titre pour ouvrir sa fiche.</div>`;
+  evo.els = new Map();
   evoResize(); evoPreloadCovers();
 }
 /** Pochettes demandées dans l'ordre d'apparition à l'écran. */
@@ -52531,67 +52527,38 @@ function evoRowEl(k){
   el.type = 'button'; el.className = 'evo-row'; el.style.setProperty('--c', s.color);
   el.innerHTML = `<b class="evo-rk"></b><span class="evo-cov"></span><span class="evo-tx"><strong>${escHtml(s.title)}</strong><em>${escHtml(s.artist)}</em></span><span class="evo-mv"></span><span class="evo-n"></span>`;
   el.title = s.title + ' — ' + s.artist;
-  el.onmouseenter = el.onfocus = () => { evo.hot = k; evoDraw(); };
-  el.onmouseleave = el.onblur = () => { if(evo.hot === k){ evo.hot = null; evoDraw(); } };
   el.onclick = () => { evoPause(); if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); openTevByInfo({ title: s.title, artist: s.artist }); };
   evoCover(el, s); evo.els.set(k, el); document.getElementById('evoRows').appendChild(el);
   return el;
 }
 function evoResize(){
-  const plot = document.getElementById('evoPlot'), cv = document.getElementById('evoCanvas'); if(!plot || !plot.clientWidth) return;
-  const full = !!document.fullscreenElement, avail = full ? innerHeight - plot.getBoundingClientRect().top - 60 : innerHeight - 260;
-  evo.rowH = Math.max(22, Math.min(evo.top <= 10 ? 56 : evo.top <= 20 ? 40 : 34, Math.floor(avail / evo.top)));
-  const W = plot.clientWidth, H = evo.rowH * evo.top + 26, dpr = Math.min(2, devicePixelRatio || 1);
-  evo.listW = W < 640 ? Math.min(250, W * 0.68) : Math.min(430, Math.max(330, W * 0.36)); evo.cw = W - evo.listW; evo.ch = H;
-  plot.style.height = H + 'px'; plot.style.setProperty('--rh', evo.rowH + 'px'); plot.style.setProperty('--lw', evo.listW + 'px'); plot.classList.toggle('evo-tall', evo.rowH >= 32);
-  cv.width = evo.cw * dpr; cv.height = H * dpr; cv.style.width = evo.cw + 'px'; cv.style.height = H + 'px'; cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  const box = document.getElementById('evoRows'); if(!box || !box.clientWidth) return;
+  const W = box.clientWidth, full = !!document.fullscreenElement, avail = full ? innerHeight - box.getBoundingClientRect().top - 56 : innerHeight - 250;
+  evo.cols = W >= 820 ? 2 : 1;   // ordinateur : 1-10 à gauche, 11-20 à droite ; téléphone : une seule colonne
+  evo.per = evo.top / evo.cols; evo.rowH = Math.round(Math.max(full && evo.cols > 1 ? 56 : 72, Math.min(96, avail / evo.per)));
+  evo.gap = 20; evo.colW = (W - evo.gap * (evo.cols - 1)) / evo.cols;
+  box.style.height = evo.rowH * evo.per + 'px'; box.style.setProperty('--rh', evo.rowH + 'px'); box.style.setProperty('--cw', evo.colW + 'px');
   evoDraw();
 }
-/** Rang (décimal) d'un titre à l'instant t, et présence de 0 à 1. */
-function evoPos(k, t){
-  const n = evo.weeks.length, i = Math.min(n - 1, Math.floor(t)), j = Math.min(n - 1, i + 1), a = evo.weeks[i].rank.get(k), b = evo.weeks[j].rank.get(k), f = evoSlide(t - i), out = evo.top + 1.6;
-  if(!a && !b) return null;
-  return { r: (a || out) + ((b || out) - (a || out)) * f, o: a && b ? 1 : a ? 1 - f : f };
+/** Emplacement (x, y) d'un rang ; hors classement = sous la dernière place. */
+function evoSlot(r){
+  if(!r) return { x: (evo.cols - 1) * (evo.colW + evo.gap), y: evo.per * evo.rowH };
+  const c = Math.floor((r - 1) / evo.per); return { x: c * (evo.colW + evo.gap), y: ((r - 1) % evo.per) * evo.rowH };
 }
 function evoDraw(){
-  const cv = document.getElementById('evoCanvas'); if(!cv || !evo.weeks.length) return;
-  const g = cv.getContext('2d'), n = evo.weeks.length, t = evo.t, w = evo.cw, top = 26, rh = evo.rowH, base = w < 260 ? 4 : Math.max(8, Math.round(w / 62));
-  const win = base + (Math.max(base, n - 1) - base) * evo.win, dx = (w - 14) / win, X = u => w - 8 - (t - u) * dx, Y = r => top + (r - 0.5) * rh;
-  g.clearRect(0, 0, w, evo.ch);
-  // repères des semaines
-  g.font = '600 11px Inter, sans-serif'; g.textAlign = 'center'; const every = Math.max(1, Math.ceil(44 / dx));
-  for(let u = Math.max(0, Math.ceil(t - win)); u <= Math.floor(t + 0.001); u++){
-    const x = X(u); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, evo.ch); g.stroke();
-    if((n - 1 - u) % every === 0 && x > 16){ const p = analyseParseWeekLabel(evo.weeks[u].w.weekLabel); g.fillStyle = 'rgba(214,226,245,.75)'; g.fillText(p ? 'S' + p.week : evo.weeks[u].w.weekLabel, Math.min(x, w - 14), 13); }
-  }
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  const from = Math.max(0, Math.floor(t - win)), last = Math.min(n - 1, Math.floor(t) + (t % 1 > 0.0001 ? 1 : 0)), steps = evo.win > 0.3 ? 8 : 18, seen = new Set();
-  for(let u = from; u <= last; u++) evo.weeks[u].rank.forEach((_, k) => seen.add(k));
-  const line = k => {
-    const s = evo.songs.get(k), hot = evo.hot === k; g.strokeStyle = s.color; g.lineWidth = hot ? 4.5 : Math.max(1.6, Math.min(3, rh / 10)); const back = evo.win > 0 && !((evo.weeks[n - 1].rank.get(k) || 99) <= 10); g.globalAlpha = evo.hot ? (hot ? 1 : 0.09) : back ? 0.9 - 0.74 * evo.win : 0.9;
-    let open = false; g.beginPath();
-    for(let u = from; u < last || u === from; u++){
-      if(u >= n - 1 && u !== from) break;
-      const a = evo.weeks[u].rank.get(k), b = u + 1 < n ? evo.weeks[u + 1].rank.get(k) : a;
-      if(!a && !b){ open = false; continue; }
-      const end = Math.min(1, t - u); if(end <= 0) break;
-      for(let q = 0; q <= steps; q++){ const f = end * q / steps, p = evoPos(k, u + f); if(!p) continue; const x = X(u + f), y = Math.min(Y(p.r), evo.ch + 20); if(open) g.lineTo(x, y); else { g.moveTo(x, y); open = true; } }
-      if(!b) open = false;
-    }
-    g.stroke();
-    const p = evoPos(k, t); if(p && p.o > 0.02){ g.globalAlpha *= p.o; g.fillStyle = s.color; g.beginPath(); g.arc(w - 8, Y(p.r), hot ? 6 : Math.min(5, rh / 5), 0, 7); g.fill(); }
-  };
-  seen.forEach(k => { if(k !== evo.hot) line(k); }); if(evo.hot && seen.has(evo.hot)) line(evo.hot);
-  g.globalAlpha = 1;
-  // têtes de ligne
-  const wi = Math.min(n - 1, Math.round(t)), cur = evo.weeks[wi], prv = wi > 0 ? evo.weeks[wi - 1] : null, shown = new Set();
-  [evo.weeks[Math.min(n - 1, Math.floor(t))], evo.weeks[Math.min(n - 1, Math.floor(t) + 1)]].forEach(x => x.rank.forEach((_, k) => {
-    if(shown.has(k)) return; const p = evoPos(k, t); if(!p || p.o < 0.01) return; shown.add(k);
-    const el = evoRowEl(k); el.style.display = ''; el.style.transform = `translate3d(0,${(top + (p.r - 1) * rh).toFixed(2)}px,0)`; el.style.opacity = (p.o * (evo.hot && evo.hot !== k ? 0.3 : 1)).toFixed(3);
-    if(el.__w !== wi){ el.__w = wi; const r = cur.rank.get(k), o = prv && prv.rank.get(k), d = r && o ? o - r : 0;
-      el.children[0].textContent = r || ''; const m = el.children[3]; m.textContent = !r ? '' : prv && !o ? 'new' : d > 0 ? '▲' + d : d < 0 ? '▼' + -d : ''; m.className = 'evo-mv ' + (!r ? '' : prv && !o ? 'nw' : d > 0 ? 'up' : d < 0 ? 'dn' : ''); el.children[4].textContent = r ? cur.plays.get(k) : ''; }
-  }));
-  evo.els.forEach((el, k) => { if(!shown.has(k) && el.style.display !== 'none') el.style.display = 'none'; });
+  const box = document.getElementById('evoRows'); if(!box || !evo.weeks.length || !evo.colW) return;
+  const n = evo.weeks.length, t = evo.t, i = Math.min(n - 1, Math.floor(t)), j = Math.min(n - 1, i + 1), A = evo.weeks[i], B = evo.weeks[j], f = evoSlide(t - i);
+  const wi = Math.min(n - 1, Math.round(t)), cur = evo.weeks[wi], prv = wi > 0 ? evo.weeks[wi - 1] : null;
+  new Set([...A.rank.keys(), ...B.rank.keys()]).forEach(k => {
+    const a = A.rank.get(k), b = B.rank.get(k), p = evoSlot(a), q = evoSlot(b), o = a && b ? 1 : a ? 1 - f : f, el = evoRowEl(k);
+    el.style.display = o < 0.01 ? 'none' : ''; el.style.opacity = o.toFixed(3);
+    el.style.transform = `translate3d(${(p.x + (q.x - p.x) * f).toFixed(2)}px,${(p.y + (q.y - p.y) * f).toFixed(2)}px,0)`;
+    el.style.zIndex = 50 + (a || evo.top + 1) - (b || evo.top + 1);   // ceux qui montent passent devant
+    if(el.__w !== wi){ el.__w = wi; const r = cur.rank.get(k), old = prv && prv.rank.get(k), d = r && old ? old - r : 0;
+      el.children[0].textContent = r || ''; const m = el.children[3]; m.textContent = !r ? '' : prv && !old ? 'Entrée' : d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + -d : ''; m.className = 'evo-mv ' + (!r ? '' : prv && !old ? 'nw' : d > 0 ? 'up' : d < 0 ? 'dn' : '');
+      el.children[4].innerHTML = r ? `<b>${cur.plays.get(k)}</b> passages` : ''; }
+  });
+  evo.els.forEach((el, k) => { if(!A.rank.has(k) && !B.rank.has(k) && el.style.display !== 'none') el.style.display = 'none'; });
   const tx = evoWeekText(cur.w), wk = document.getElementById('evoWeek'); if(wk.textContent !== tx[0]){ wk.textContent = tx[0]; document.getElementById('evoDates').textContent = tx[1]; }
   const rg = document.getElementById('evoRange'); if(document.activeElement !== rg || evo.playing) rg.value = t;
   const pb = document.getElementById('evoPlayBtn'), lab = evo.playing ? '❚❚ Pause' : t >= n - 1 ? '↻ Revoir' : '▶ Lire'; if(pb.textContent !== lab) pb.textContent = lab;
@@ -52606,18 +52573,18 @@ function evoTick(now){
   if(!evo.playing) return;
   if(!evoVisible()){ evoPause(); return; }
   const dt = Math.max(0, Math.min(60, now - evo.last)), n = evo.weeks.length; evo.last = now;
-  if(evo.t < n - 1){ evo.win = 0; if(evoReduced()){ evo.acc = (evo.acc || 0) + dt; if(evo.acc > EVO_MS / evo.speed){ evo.acc = 0; evo.t = Math.min(n - 1, Math.floor(evo.t) + 1); } } else evo.t = Math.min(n - 1, evo.t + dt * evo.speed / EVO_MS); }
-  else { evo.zoom = evo.cw < 260 ? 1 : Math.min(1, (evo.zoom || 0) + dt / 1600); evo.win = evo.cw < 260 ? 0 : evoEase(evo.zoom); if(evo.zoom >= 1){ evo.playing = false; } }   // final : les semaines entières d'un coup d'œil
+  if(evo.t < n - 1){ if(evoReduced()){ evo.acc = (evo.acc || 0) + dt; if(evo.acc > EVO_MS / evo.speed){ evo.acc = 0; evo.t = Math.min(n - 1, Math.floor(evo.t) + 1); } } else evo.t = Math.min(n - 1, evo.t + dt * evo.speed / EVO_MS); }
+  if(evo.t >= n - 1) evo.playing = false;
   evoDraw();
   if(evo.playing) evo.raf = requestAnimationFrame(evoTick);
 }
-function evoPlay(){ if(!evo.weeks.length) return; if(evo.t >= evo.weeks.length - 1) evo.t = 0; evo.win = 0; evo.zoom = 0; evo.playing = true; evo.last = performance.now(); cancelAnimationFrame(evo.raf); evo.raf = requestAnimationFrame(evoTick); }
-function evoPause(){ evo.playing = false; cancelAnimationFrame(evo.raf); if(document.getElementById('evoCanvas') && evo.weeks.length) evoDraw(); }
+function evoPlay(){ if(!evo.weeks.length) return; if(evo.t >= evo.weeks.length - 1) evo.t = 0; evo.playing = true; evo.last = performance.now(); cancelAnimationFrame(evo.raf); evo.raf = requestAnimationFrame(evoTick); }
+function evoPause(){ evo.playing = false; cancelAnimationFrame(evo.raf); if(evo.weeks.length) evoDraw(); }
 function evoToggle(){ if(evo.playing) evoPause(); else evoPlay(); }
-function evoSeek(v){ evo.playing = false; cancelAnimationFrame(evo.raf); evo.win = 0; evo.t = Math.max(0, Math.min(evo.weeks.length - 1, v)); evoDraw(); }
+function evoSeek(v){ evo.playing = false; cancelAnimationFrame(evo.raf); evo.t = Math.max(0, Math.min(evo.weeks.length - 1, v)); evoDraw(); }
 function evoSet(id, v){
   if(id === 'speed'){ evo.speed = +v; return; }
-  const t = evo.t, was = evo.playing; evo[id] = id === 'top' ? +v : v;
+  const t = evo.t, was = evo.playing; evo[id] = v;
   evoPause(); evoCompute(); evo.t = t; evo.done = null; evoBuild(); if(was) evoPlay();
 }
 function evoFullscreen(){ const s = document.getElementById('evoStage'); if(document.fullscreenElement) document.exitFullscreen(); else if(s && s.requestFullscreen) s.requestFullscreen().catch(() => {}); }
