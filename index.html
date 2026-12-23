@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.364';
-const FPA_BUILD_ISO = '2026-12-22T18:28:11Z';
+const FPA_VERSION   = 'v30.370';
+const FPA_BUILD_ISO = '2026-12-23T09:44:26Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -7806,7 +7806,7 @@ function findE2RankRaw(e2RankMap, title, artist){
     const parts = k.split('|||');
     const ka = parts[0] || '', kt = parts[1] || '';
     const score = similarity(nt, kt) * 0.6 + similarity(na, ka) * 0.4;
-    if(score > bestScore && score >= 0.55){ bestScore = score; best = rank; }
+    if(score > bestScore && score >= 0.55 && similarity(nt, kt) >= 0.75 && fpaArtistOk(na, ka) && fpaTitleOk(title, kt)){ bestScore = score; best = rank; }
   }
   return best;
 }
@@ -8304,6 +8304,60 @@ function simPrep(s){
   if(__simPrepCache.size > 300000) __simPrepCache.clear();
   __simPrepCache.set(key, p);
   return p;
+}
+/* v30.369 — Deux artistes peuvent-ils être le même ? Un titre identique ne suffit
+ * plus : « Hello » de Lionel Richie prenait le score de « Hello » d'Adele quand
+ * lui-même n'était pas testé dans la vague. Toléré : artiste absent, feat., ordre
+ * des noms, fautes de frappe, ponctuation (P!nk / Pink, AC/DC / ACDC). */
+const FPA_VERSION_WORDS = new Set(['remix', 'edit', 'radio', 'version', 'mix', 'live', 'remaster', 'remastered', 'extended', 'original', 'single', 'album', 'acoustic', 'acoustique', 'feat', 'ft', 'featuring', 'the', 'club', 'video', 'official', 'reprise', 'sped', 'up', 'slowed', 'new', 'edition', 'mono', 'stereo', 'vf', 'vo']);
+/** Deux titres (du même artiste) sont-ils la même chanson ? « Golden » ≠ « Golden Hour »,
+ *  « Part 1 » ≠ « Part 2 », mais « Hello » = « Hello (Radio Edit) » = « Helo ». */
+const __titleOk = new Map();
+function fpaTitleOk(a, b){
+  const x = norm(a || ''), y = norm(b || '');
+  if(x === y) return true;
+  const k = (a || '') + '\u0001' + (b || '');
+  let r = __titleOk.get(k);
+  if(r === undefined){ r = fpaTitleOkRaw(a, b, x, y); if(__titleOk.size > 200000) __titleOk.clear(); __titleOk.set(k, r); }
+  return r;
+}
+function fpaTitleOkRaw(a, b, x, y){
+  const cut = t => t.replace(/\s(feat|ft|featuring)\s.*$/, '').trim() || t, kx = cut(isrcTitleKey(a) || x), ky = cut(isrcTitleKey(b) || y);
+  if(kx.replace(/ /g, '') === ky.replace(/ /g, '')) return true;
+  const nums = t => t.split(' ').filter(w => /^\d+$/.test(w) && !/^(19|20)\d\d$/.test(w)).sort().join();
+  if(nums(kx) !== nums(ky)) return false;
+  if(fpaTitleSim(a, b) >= 0.8) return true;
+  const wx = kx.split(' '), wy = ky.split(' '), S = wx.length <= wy.length ? wx : wy, L = S === wx ? wy : wx, rest = L.filter(w => !S.includes(w));
+  if(S.every(w => L.includes(w))){
+    if(rest.every(w => FPA_VERSION_WORDS.has(w) || /^(19|20)\d\d$/.test(w))) return true;
+    return S.length >= 3 && S.join('').length / L.join('').length >= 0.6;   // titre abrégé : « Don't You Want Me (Baby) »
+  }
+  const inter = S.filter(w => L.includes(w)).length;
+  return inter / (S.length + L.length - inter) >= 0.75;
+}
+const FPA_ARTIST_STOP = new Set(['the', 'les', 'los', 'las', 'des', 'feat', 'featuring', 'and', 'avec', 'with', 'dj', 'mc', 'lil', 'band', 'vs', 'von', 'van']);
+const __artistOk = new Map();
+function fpaArtistOk(a, b){
+  const x = norm(a || ''), y = norm(b || '');
+  if(!x || !y || x === y) return true;
+  const k = x < y ? x + '\u0001' + y : y + '\u0001' + x;
+  let r = __artistOk.get(k);
+  if(r === undefined){ r = fpaArtistOkRaw(x, y); if(__artistOk.size > 200000) __artistOk.clear(); __artistOk.set(k, r); }
+  return r;
+}
+function fpaArtistOkRaw(x, y){
+  const cx = x.replace(/ /g, ''), cy = y.replace(/ /g, '');
+  if(cx === cy) return true;
+  if(Math.min(cx.length, cy.length) >= 4 && (cx.includes(cy) || cy.includes(cx))) return true;
+  const wx = x.split(' '), wy = y.split(' '), sig = w => w.length >= 2 && !FPA_ARTIST_STOP.has(w), X = wx.filter(sig), Y = wy.filter(sig);
+  if(X.some(w => Y.includes(w))) return true;
+  const near = (p, q) => {                                   // faute de frappe : au plus 1 écart pour 4 lettres
+    if(Math.abs(p.length - q.length) > 2 || Math.min(p.length, q.length) < 3) return false;
+    let prev = Array.from({ length: q.length + 1 }, (_, j) => j);
+    for(let i = 1; i <= p.length; i++){ const c = [i]; for(let j = 1; j <= q.length; j++) c[j] = Math.min(prev[j] + 1, c[j - 1] + 1, prev[j - 1] + (p[i - 1] === q[j - 1] ? 0 : 1)); prev = c; }
+    return prev[q.length] <= Math.max(1, Math.floor(Math.max(p.length, q.length) / 4));
+  };
+  return near(cx, cy) || X.some(w => w.length >= 5 && Y.some(z => z.length >= 5 && near(w, z)));
 }
 function similarityPrep(pa, pb){
   if(pa.raw0 || pb.raw0) return 0;
@@ -11670,13 +11724,49 @@ histInit();
    vagues mais n'en envoie pas (seul l'admin peut en créer ou en modifier).
    Déclenchement : au démarrage (après la lecture locale), puis quelques
    secondes après chaque enregistrement / modification / suppression. */
-const HIST_SYNC_INDEX_KEY = 'hist_vagues_index';
+/* v30.366 — Envoi SÛR des vagues : une seule requête, taille et empreinte
+ * vérifiées par le script Drive (clés analyse_*, script v6). L'ancien envoi en
+ * centaines de morceaux pouvait en perdre : le script assemblait quand même, la
+ * vague était annoncée « envoyée » et restait illisible sur les autres postes.
+ * Les vagues de l'ancien format sont renvoyées une fois par un poste qui les a. */
+const HIST_SYNC_INDEX_KEY = 'analyse_vagues_index', HIST_SYNC_OLD_INDEX_KEY = 'hist_vagues_index', HIST_VAGUE_PREFIX = 'analyse_vague_';
+async function histDriveSave(key, json){
+  for(let i = 0; ; i++){
+    try{ return await analyseDrivePost(key, json); }
+    catch(e){
+      if(/v6 requise/i.test(e.message || '')) return await driveCall('save', key, json);   // script Drive plus ancien
+      if(i >= 1) throw e;
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+/** Lecture d'un fichier : 90 s (20 s ne suffisaient pas pour un gros OMT). null = absent. */
+async function histDriveLoad(key){
+  try{ const r = await driveCallJSONPWithRetry({ action: 'load', key }, 90000, 1); return r && typeof r.data === 'string' && r.data ? r.data : null; }
+  catch(e){ if(/ntrouvable/i.test(e.message || '')) return null; throw e; }
+}
+/** Index complet : le nouveau, complété par l'ancien (postes pas encore à jour). */
+async function histIndexLoad(){
+  const raw = await histDriveLoad(HIST_SYNC_INDEX_KEY), idx = { vagues: {}, deleted: {} };
+  const add = t => { const p = JSON.parse(t);
+    Object.entries(p.vagues || {}).forEach(([n, e]) => { const c = idx.vagues[n]; if(!c || e.mtime > c.mtime) idx.vagues[n] = e; });
+    Object.entries(p.deleted || {}).forEach(([n, d]) => { if(!idx.deleted[n] || d > idx.deleted[n]) idx.deleted[n] = d; }); };
+  if(raw) add(raw);
+  const old = await histDriveLoad(HIST_SYNC_OLD_INDEX_KEY);
+  if(old) try{ add(old); }catch(e){ console.warn('[FPA] Ancien index des vagues illisible, ignoré', e); }
+  return { raw, idx };
+}
+async function histVagueUnpack(raw){
+  let t = raw;
+  if(t && !t.startsWith('FPAGZ1:')){ const o = JSON.parse(t); if(o && o.gz) t = o.gz; else return o; }
+  return t ? JSON.parse(await fpaGunzipString(t)) : null;
+}
 const HIST_SYNC_STATE_KEY = 'fpa_hist_sync_state_v1';   // { name: { hash, mtime } } — dernier état connu
 const HIST_SYNC_DELETED_KEY = 'fpa_hist_deleted_v1';    // { name: dateISO } — suppressions locales
 let histSyncBusy = false, histSyncAgain = false, histSyncTimer = null, histSyncStatus = { state:'idle', msg:'' };
 function histSyncLoad(k){ try{ return JSON.parse(localStorage.getItem(k) || '{}') || {}; }catch(e){ return {}; } }
 function histSyncSaveLS(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-function histVagueKey(name){ return 'hist_vague_' + analyseFnv1a(String(name)) + analyseFnv1a('§' + String(name)); }
+function histVagueKey(name){ return HIST_VAGUE_PREFIX + analyseFnv1a(String(name)) + analyseFnv1a('§' + String(name)); }
 function histVagueHash(v){ try{ return analyseFnv1a(JSON.stringify(v)); }catch(e){ return ''; } }
 function histSyncSetStatus(state, msg){
   histSyncStatus = { state, msg, at: new Date() };
@@ -11703,7 +11793,7 @@ async function histSyncPoll(minGapMs){
   if(document.visibilityState === 'hidden' || histSyncLastIndex === null) return;   // 1re synchro pas encore faite
   if(Date.now() - histSyncPollAt < (minGapMs == null ? 45000 : minGapMs)) return;
   histSyncPollAt = Date.now();
-  try{ const r = await driveCall('load', HIST_SYNC_INDEX_KEY); if(r && r.data && analyseFnv1a(r.data) !== histSyncLastIndex) await histSyncRun(false); }catch(e){}
+  try{ const raw = await histDriveLoad(HIST_SYNC_INDEX_KEY); if(raw && analyseFnv1a(raw) !== histSyncLastIndex) await histSyncRun(false); }catch(e){}
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') histSyncPoll(); });
 window.addEventListener('focus', () => histSyncPoll());
@@ -11713,16 +11803,14 @@ window.addEventListener('beforeunload', e => { if((histSyncDirty || histSyncUplo
 /** Publie l'index en repartant de sa version Drive ACTUELLE : une vague envoyée
  *  entre-temps par un autre poste n'est plus effacée de la liste. */
 async function histSyncSaveIndex(index, mine){
-  let cur = null;
-  try{ const r = await driveCall('load', HIST_SYNC_INDEX_KEY); if(r && r.data) cur = JSON.parse(r.data); }
-  catch(e){ if(!/ntrouvable/i.test(e.message || '')) throw e; }
+  const cur = (await histIndexLoad()).idx;
   if(cur){
     Object.entries(cur.deleted || {}).forEach(([n, d]) => { if(!index.deleted[n] || d > index.deleted[n]) index.deleted[n] = d; });
     Object.entries(cur.vagues || {}).forEach(([n, e]) => { if(!mine.has(n) || e.mtime > index.vagues[n].mtime) index.vagues[n] = e; });
     Object.keys(index.vagues).forEach(n => { if(index.deleted[n] && index.deleted[n] >= index.vagues[n].mtime) delete index.vagues[n]; });
   }
   const raw = JSON.stringify(index);
-  await driveCall('save', HIST_SYNC_INDEX_KEY, raw);
+  await histDriveSave(HIST_SYNC_INDEX_KEY, raw);
   // une vague ajoutée ailleurs pendant l'envoi reste à recevoir : l'index n'est « connu » que si rien n'a bougé
   const known = cur && Object.keys(cur.vagues || {}).some(n => !mine.has(n) && !(index.__seen || {})[n]);
   histSyncLastIndex = known ? '' : analyseFnv1a(raw);
@@ -11738,16 +11826,12 @@ async function histSyncRun(manual){
   if(histSyncBusy){ histSyncAgain = true; return; }
   histSyncBusy = true;
   histSyncSetStatus('busy', 'synchronisation…');
-  let up = 0, down = 0, removed = 0, dlFailed = [];
+  let up = 0, down = 0, removed = 0, dlFailed = [], dlDamaged = [], renewLeft = 0, sent = 0;
   const wasDirty = histSyncDirty; histSyncDirty = false;
   try{
     // 1. Index distant
-    let remote = { vagues:{}, deleted:{} };
-    try{
-      const r = await driveCall('load', HIST_SYNC_INDEX_KEY);
-      histSyncPollAt = Date.now(); histSyncLastIndex = r && r.data ? analyseFnv1a(r.data) : '';
-      if(r && r.data){ const p = JSON.parse(r.data); remote = { vagues: p.vagues || {}, deleted: p.deleted || {} }; }
-    }catch(e){ if(!/ntrouvable/i.test(e.message || '')) throw e; histSyncLastIndex = ''; }
+    const got = await histIndexLoad(), remote = got.idx;
+    histSyncPollAt = Date.now(); histSyncLastIndex = got.raw ? analyseFnv1a(got.raw) : '';
     const state = histSyncLoad(HIST_SYNC_STATE_KEY);
     const localDel = histSyncLoad(HIST_SYNC_DELETED_KEY);
     const now = new Date().toISOString();
@@ -11777,16 +11861,16 @@ async function histSyncRun(manual){
       const lv = local[n];
       if(lv && (lv.hash === e.hash || lv.mtime > e.mtime)) continue; // à égalité de date, la version Drive fait foi
       try{
-        const r = await driveCall('load', e.key);
-        const v = r && r.data ? JSON.parse(await fpaGunzipString(r.data)) : null;
-        if(!v || !v.name || !v.sheets) throw new Error('fichier vide ou illisible');
+        const raw = await histDriveLoad(e.key);
+        let v = null; try{ v = await histVagueUnpack(raw); }catch(x){}
+        if(!v || !v.name || !v.sheets) throw Object.assign(new Error('fichier abîmé sur Drive'), { damaged: true });
         history = history.filter(x => x.name !== n);
         history.push(v);
         local[n] = { hash: histVagueHash(v), mtime: e.mtime };
         byName.set(n, v);
         changedLocal = true; down++;
         histSyncSetStatus('busy', 'réception des vagues… (' + down + ')');
-      }catch(err){ dlFailed.push(n); console.warn('[FPA] Synchro vagues — réception de « ' + n + ' »', err); }
+      }catch(err){ dlFailed.push(n); if(err.damaged) dlDamaged.push(n); console.warn('[FPA] Synchro vagues — réception de « ' + n + ' »', err); }
     }
     // 5. Envois (admin uniquement) : vagues absentes de Drive ou modifiées localement après
     const index = { vagues: Object.assign({}, remote.vagues), deleted }, mine = new Set();
@@ -11799,6 +11883,12 @@ async function histSyncRun(manual){
       // reprend là où elle s'était arrêtée au lieu de tout renvoyer. Une
       // vague en échec n'arrête plus les suivantes.
       const todo = Object.entries(local).filter(([n, lv]) => { const e = index.vagues[n]; return !(e && (e.hash === lv.hash || e.mtime >= lv.mtime)) && byName.get(n); });
+      const nNew = todo.length;
+      // Vagues restées à l'ancien format : renvoyées par la voie sûre, les plus récentes d'abord, 8 par passage
+      const renew = Object.entries(local).filter(([n, lv]) => { const e = index.vagues[n]; return e && e.hash === lv.hash && !String(e.key || '').startsWith(HIST_VAGUE_PREFIX) && byName.get(n); })
+        .sort((x, y) => sortVagues(byName.get(y[0]), byName.get(x[0])));
+      renewLeft = Math.max(0, renew.length - 8);
+      renew.slice(0, 8).forEach(x => todo.push(x));
       // Suppressions à publier d'abord (index léger)
       if(JSON.stringify(Object.keys(deleted).sort()) !== JSON.stringify(Object.keys(remote.deleted).sort()))
         await histSyncSaveIndex(index, mine);
@@ -11807,11 +11897,12 @@ async function histSyncRun(manual){
         const [n, lv] = todo[i];
         const v = byName.get(n);
         const key = histVagueKey(n);
-        histSyncSetStatus('busy', 'envoi des vagues… ' + (i + 1) + ' / ' + todo.length);
+        histSyncUploading = i < nNew;
+        histSyncSetStatus('busy', i < nNew ? 'envoi des vagues… ' + (i + 1) + ' / ' + nNew : 'copie Drive vérifiée : ' + (i - nNew + 1) + ' / ' + (todo.length - nNew) + (renewLeft ? ' (puis ' + renewLeft + ')' : ''));
         try{
-          await driveCall('save', key, await fpaGzipString(JSON.stringify(v)));
+          await histDriveSave(key, JSON.stringify({ fpaVague: 1, name: n, gz: await fpaGzipString(JSON.stringify(v)) }));
           index.vagues[n] = { key, hash: lv.hash, mtime: lv.mtime, savedAt: v.savedAt || null, type: v.type || null, gz: true };
-          mine.add(n); up++;
+          mine.add(n); up++; if(i < nNew) sent++;
           // Index publié toutes les 3 vagues (et à la fin) : reprise possible
           // sans alourdir chaque envoi.
           if(up % 3 === 0 || i === todo.length - 1) await histSyncSaveIndex(index, mine);
@@ -11841,10 +11932,13 @@ async function histSyncRun(manual){
       if(wasDirty) showToast('⚠️ ' + failed + ' vague(s) enregistrée(s) sur ce poste mais pas encore sur Drive — laissez FPA ouvert, nouvel essai dans 2 min', 'err');
       histSyncSchedule(120000);
     } else if(dlFailed.length){
-      histSyncSetStatus('err', dlFailed.length + ' vague(s) présente(s) sur Drive mais non reçue(s) : ' + dlFailed.join(', ') + ' — nouvel essai dans 1 min');
+      const lst = dlFailed.map(n => '« ' + n + ' »').join(', ');
+      histSyncSetStatus('err', dlDamaged.length ? lst + ' : copie abîmée sur Drive. Ouvrez FPA à jour sur le poste où elle a été importée, elle sera renvoyée toute seule' : lst + ' : réception interrompue — nouvel essai dans 1 min');
       histSyncSchedule(60000);
+    } else if(renewLeft){
+      histSyncSetStatus('busy', 'encore ' + renewLeft + ' vague(s) à copier par la voie vérifiée…'); histSyncSchedule(15000);
     } else histSyncSetStatus('ok', 'Drive à jour · ' + n + ' vague' + (n > 1 ? 's' : ''));
-    if(manual || down || removed || (up && wasDirty)) showToast('☁️ Vagues Call Out / OMT : ' + [up ? up + ' envoyée(s)' : '', down ? down + ' reçue(s)' : '', removed ? removed + ' retirée(s)' : ''].filter(Boolean).join(', ') + (up || down || removed ? '' : dlFailed.length ? dlFailed.length + ' non reçue(s)' : failed ? '' : 'déjà à jour'), 'success');
+    if(manual || down || removed || (sent && wasDirty)) showToast('☁️ Vagues Call Out / OMT : ' + [sent ? sent + ' envoyée(s)' : '', down ? down + ' reçue(s)' : '', removed ? removed + ' retirée(s)' : ''].filter(Boolean).join(', ') + (sent || down || removed ? '' : dlFailed.length ? dlFailed.length + ' non reçue(s)' : failed ? '' : 'déjà à jour'), 'success');
   }catch(e){
     console.warn('[FPA] Synchro Drive des vagues', e);
     if(wasDirty) histSyncDirty = true;
@@ -11886,11 +11980,11 @@ function histFixedIndex(){
   const hist = histLoad() || [];
   let nRows = 0;
   hist.forEach(v => (v.sheets || []).forEach(sh => { nRows += (sh.rows || []).length; }));
-  const sig = ACTIVE_STATION + '|' + hist.length + '|' + nRows;
+  const sig = ACTIVE_STATION + '|' + hist.length + '|' + nRows + '|' + fpaToday() + '|' + __analyseSeriesEpoch;
   if(histFixedIndexCache && histFixedIndexCache.hist === hist && histFixedIndexCache.sig === sig) return histFixedIndexCache.map;
   const map = new Map();
   hist.forEach(v => {
-    if(!isHistFixedRadio(v)) return;
+    if(!isHistFixedRadio(v) || !fpaVagueActive(v)) return;
     (v.sheets || []).forEach(sh => {
       if(!isHistFixedSheet(sh.sheetName)) return;
       (sh.rows || []).forEach(r => {
@@ -12484,10 +12578,10 @@ function detectVagueRadio(v){
 }
 
 const VAGUE_RADIO_META = {
-  e2:   { label:'Europe 2', short:'E2',  color:'#00B8C8', bg:'#E0F7FA' },
-  rfm:  { label:'RFM',      short:'RFM', color:'#E07B00', bg:'#FFF4E0' },
-  e1:   { label:'Europe 1', short:'E1',  color:'#5B21B6', bg:'#F3E8FF' },
-  none: { label:'Autre',    short:'?',   color:'#94A3B8', bg:'#F1F5F9' },
+  e2:   { label:'Europe 2', short:'E2',  color:'#00B8C8', bg:'#E0F7FA', dark:'#00707C' },
+  rfm:  { label:'RFM',      short:'RFM', color:'#E07B00', bg:'#FFF1DC', dark:'#B4500B' },
+  e1:   { label:'Europe 1', short:'E1',  color:'#5B21B6', bg:'#F3E8FF', dark:'#5B21B6' },
+  none: { label:'Autre',    short:'?',   color:'#94A3B8', bg:'#F1F5F9', dark:'#475569' },
 };
 
 /** État du Fit Score d'une vague archivée : calculé par FPA (avec quels
@@ -12529,10 +12623,16 @@ function vagueFitStatusHtml(v){
  * un seul bouton dans l'Historique, affiché seulement quand c'est utile. */
 const HIST_WEEKS_OK_KEY = 'fpa_weeks_scores_ok_v364';
 let histWeeksBusy = '';
+/** Empreinte des vagues qui touchent des semaines déjà archivées. */
+function histWeeksSig(){
+  let last = '';
+  try{ const h = analyseLoadHistory(); ['EUROPE2', 'RFM'].forEach(k => (h[k] || []).forEach(e => { const d = e.weekEnd || e.weekStart || ''; if(d > last) last = d; })); }catch(e){}
+  return 'v369|' + analyseFnv1a((histLoad() || []).filter(v => { const d = fpaVagueDate(v); return d && d <= last; }).map(v => v.name + '~' + fpaVagueDate(v)).sort().join('|'));
+}
 function histWeeksBannerHtml(){
   let ok = null; try{ ok = localStorage.getItem(HIST_WEEKS_OK_KEY); }catch(e){}
   if(!histWeeksBusy){
-    if(ok || !isAdmin()) return '';
+    if(!isAdmin() || ok === histWeeksSig()) return '';
     let n = 0; try{ const h = analyseLoadHistory(); n = ['EUROPE2', 'RFM'].reduce((t, k) => t + ((h[k] || []).length), 0); }catch(e){}
     if(!n) return '';
   }
@@ -12548,7 +12648,7 @@ async function histWeeksUpdate(){
   histWeeksBusy = '⏳ Mise à jour des semaines…'; renderHistoryPage();
   try{
     const r = await analyseRecalculateAllArchives((i, n) => show(i < n ? '⏳ Mise à jour des semaines : ' + i + ' / ' + n : '☁️ Scores mis à jour — envoi sur Drive…'));
-    try{ localStorage.setItem(HIST_WEEKS_OK_KEY, new Date().toISOString()); }catch(e){}
+    try{ localStorage.setItem(HIST_WEEKS_OK_KEY, histWeeksSig()); }catch(e){}
     const skip = r.skippedNoDate + r.skippedNoDetail;
     showToast('✓ ' + r.recalculated + ' semaine(s) à jour, ' + r.weeksWithChanges + ' avec des scores modifiés' + (skip ? ' · ' + skip + ' ignorée(s) (sans date ou sans détail)' : ''), 'success');
   }catch(e){ showToast('Mise à jour interrompue : ' + (e.message || e), 'err'); }
@@ -12579,6 +12679,26 @@ function histEditDate(el, idx){
   i.addEventListener('blur', () => end(true));
   el.replaceWith(i); i.focus();
 }
+/** Titre court d'une vague : la période (« Octobre 2026 », « Semaine 43 · 2026 »),
+ *  la radio et l'étude étant déjà dans l'en-tête de la carte. */
+function histCardTitle(v){
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1), num = v.num != null ? String(v.num).trim() : '';
+  const own = fpaVagueDateInfo({ num: v.num, name: v.name, savedAt: v.savedAt });
+  const d = (own.date || v.date) ? new Date((own.date || v.date) + 'T00:00:00') : null;
+  if(own.src === 'mois') return cap(d.toLocaleDateString('fr-FR', { month:'long', year:'numeric' }));
+  if(own.src === 'semaine'){ const m = (num || v.name).match(/20\d{2}/), w = m && (num || v.name).replace(m[0], ' ').match(/\d{1,2}/); if(w) return 'Semaine ' + +w[0] + ' · ' + m[0]; }
+  if(num) return (/^\d/.test(num) ? 'Vague ' : '') + num;
+  if(d) return cap(d.toLocaleDateString('fr-FR', fpaWaveIsOmt(v) ? { month:'long', year:'numeric' } : { day:'numeric', month:'long', year:'numeric' }));
+  return v.name || 'Sans nom';
+}
+/** État du Fit Score, en deux infos simples pour la carte : calculé ou non, et anchor. */
+function histCardFit(v){
+  const st = vagueFitStatus(v), m = st.meta, anc = m && (m.anchors || []).length ? m.anchors.join(', ') : '';
+  if(!st.nFpa) return { warn: true, txt: st.nNative ? 'Du fichier, non FPA' : 'Non calculé', anchor: '—', tip: 'Utilisez « Analyser » pour calculer le Fit Score de cette vague avec ses anchors, puis enregistrez-la' };
+  const how = !m ? '' : m.method === 'recalcul' ? 'recalcul par période' : m.method === 'auto' ? 'calcul automatique (import)' : 'analyse';
+  return { warn: !!(m && m.anchorFallback), txt: m && m.anchorFallback ? 'Calculé sans anchor' : 'Calculé', anchor: anc || (m && m.anchorFallback ? 'aucun retrouvé' : 'non mémorisé'),
+    tip: 'Fit Score calculé par FPA' + (how ? ' — ' + how : '') + (m && m.at ? ' le ' + new Date(m.at).toLocaleDateString('fr-FR') : '') + (m && m.fitPoint ? '\nFit Point : ' + m.fitPoint + ' · écart-type : ' + m.stdDev : '') + '\n' + st.nFpa + ' titre(s) avec un Fit Score' };
+}
 function renderHistoryPage(){
   histSyncPoll(20000);   // v30.364 : vagues importées sur un autre poste
   const history = histLoad();
@@ -12596,8 +12716,8 @@ function renderHistoryPage(){
 
   // Séparer OMT / Call Out en conservant l'index global pour les actions
   const recentFirst    = (x, y) => sortVagues(y.v, x.v);   // v30.363 : par date, la plus récente en premier
-  const omtVagues      = history.map((v,idx) => ({v,idx})).filter(({v}) =>  isOmtVague(v)).sort(recentFirst);
-  const calloutVagues  = history.map((v,idx) => ({v,idx})).filter(({v}) => !isOmtVague(v)).sort(recentFirst);
+  const omtVagues      = history.map((v,idx) => ({v,idx})).filter(({v}) =>  fpaWaveIsOmt(v)).sort(recentFirst);
+  const calloutVagues  = history.map((v,idx) => ({v,idx})).filter(({v}) => !fpaWaveIsOmt(v)).sort(recentFirst);
 
   if(subEl){
     const parts = [];
@@ -12607,70 +12727,55 @@ function renderHistoryPage(){
       + (parts.length ? ' · ' + parts.join(' · ') : '');
   }
 
-  /* ── Fabrique une carte compacte de vague, colorée selon la radio détectée ── */
-  const iconBtn = 'display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;flex-shrink:0;background:var(--white);border:1.5px solid var(--border);border-radius:5px;font-size:10px;color:var(--text2);cursor:pointer;transition:all .15s';
-  function vagueCard({v, idx}){
-    const radioKey = detectVagueRadio(v) || 'none';
-    const meta = VAGUE_RADIO_META[radioKey];
-    const totalTitles = v.sheets.reduce((s,sh) => s+sh.count, 0);
-    const di = fpaVagueDateInfo(v), dObj = di.date ? new Date(di.date + 'T00:00:00') : null;
-    const dateStr = !dObj ? 'Date de validité à saisir' : 'Valable depuis ' + (di.src === 'mois' ? dObj.toLocaleDateString('fr-FR', { month:'long', year:'numeric' }) : 'le ' + dObj.toLocaleDateString('fr-FR', { day:'2-digit', month:'short', year:'numeric' }));
+  /* ── v30.367 — Carte d'une vague. Couleur = radio ; en-tête plein = OMT,
+   *    en-tête clair = Call Out ; puis une ligne « libellé : valeur » par info. ── */
+  const svg = d => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const act = (fn, idx, label, icon, cls) => `<button type="button" class="hv-btn${cls ? ' ' + cls : ''}" onclick="${fn}(${idx})" title="${label}" aria-label="${label}">${svg(icon)}</button>`;
+  function vagueCard({v, idx}, omt, current, live){
+    const meta = VAGUE_RADIO_META[detectVagueRadio(v) || 'none'];
+    const di = fpaVagueDateInfo(v), dObj = di.date ? new Date(di.date + 'T00:00:00') : null, future = di.date > fpaToday();
+    const dateStr = !dObj ? 'date à saisir' : di.src === 'mois' ? dObj.toLocaleDateString('fr-FR', { month:'long', year:'numeric' }) : dObj.toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' });
     const dateTip = (di.src === 'mois' ? 'Mois lu dans le nom (compté à partir du 15). ' : di.date ? '' : 'Sans date, FPA ne sait pas quand ces scores s\'appliquent. ') + 'Cliquer pour changer la date.';
-    return `<div style="background:${meta.bg};border:1.5px solid ${meta.color}55;border-left:4px solid ${meta.color};border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;min-width:0">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
-        <span style="font-size:12px;font-weight:800;color:var(--navy);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" title="${escHtml(v.name)}">${escHtml(v.name)}</span>
-        <span style="font-size:9px;font-weight:800;color:#fff;background:${meta.color};padding:2px 6px;border-radius:5px;white-space:nowrap;flex-shrink:0">${meta.short}</span>
+    const n = new Set((v.sheets || []).flatMap(sh => (sh.rows || []).map(r => histKey(r.a || '', r.t || '')))).size;
+    const fit = histCardFit(v);
+    return `<article class="hv-card ${omt ? 'hv-omt' : 'hv-co'}" style="--rc:${meta.color};--rd:${meta.dark};--rb:${meta.bg}" title="${escHtml(v.name)}">
+      <div class="hv-head"><span class="hv-radio">${meta.label}</span><span class="hv-kind">${omt ? 'OMT' : 'Call Out'}</span></div>
+      <div class="hv-body">
+        <div class="hv-title">${escHtml(histCardTitle(v))}${future ? '<span class="hv-tag hv-soon">À venir</span>' : current ? `<span class="hv-tag">Le plus récent</span>` : ''}</div>
+        <dl class="hv-info">
+          <dt>${future ? 'Valable dès' : 'Valable depuis'}</dt><dd><span class="hv-date${di.date ? '' : ' hv-warn'}" onclick="histEditDate(this, ${idx})" title="${escHtml(dateTip)}">${dateStr}</span></dd>
+          <dt>Titres testés</dt><dd>${n.toLocaleString('fr-FR')}</dd>
+          ${future ? '' : `<dt title="Titres dont cette vague est le résultat le plus récent : FPA utilise encore ces scores">Scores utilisés</dt><dd${live ? '' : ' class="hv-none"'} title="Un titre garde son dernier score tant qu'une vague plus récente ne l'a pas testé à nouveau">${live ? live.toLocaleString('fr-FR') + (live === 1 ? ' titre' : ' titres') : 'aucun'}</dd>`}
+          <dt>Fit Score</dt><dd class="${fit.warn ? 'hv-warn' : 'hv-ok'}" title="${escHtml(fit.tip)}">${fit.txt}</dd>
+          <dt>Anchor</dt><dd${/^(—|non mémorisé|aucun retrouvé)$/.test(fit.anchor) ? ' class="hv-none"' : ''} title="${escHtml(fit.anchor)}">${escHtml(fit.anchor)}</dd>
+        </dl>
+        <div class="hv-actions">
+          <button type="button" class="hv-btn hv-main" onclick="loadVagueForAnalysis(${idx})" title="Calculer le Fit Score sur cette vague (sans réimporter de fichier)">${svg('<polygon points="6 4 19 12 6 20 6 4"/>')}Analyser</button>
+          ${act('loadVagueIntoData', idx, 'Voir les données', '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/>')}
+          ${act('loadVagueAndSearch', idx, 'Rechercher un titre', '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/>')}
+          ${act('exportSingleVagueJSON', idx, 'Exporter en JSON', '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>')}
+          ${act('deleteVague', idx, 'Supprimer cette vague', '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 'hv-del')}
+        </div>
       </div>
-      <div style="font-size:10px;color:var(--text2)">${totalTitles} titres<br><span onclick="histEditDate(this, ${idx})" title="${escHtml(dateTip)}" style="cursor:pointer;border-bottom:1px dashed currentColor;${di.date ? '' : 'color:#C2410C;font-weight:800'}">📅 ${dateStr}</span></div>
-      ${vagueFitStatusHtml(v)}
-      <div style="display:flex;align-items:center;gap:4px;margin-top:2px">
-        <button onclick="loadVagueForAnalysis(${idx})" title="Calculer le Fit Score sur cette vague (sans réimporter de fichier)"
-          style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;flex-shrink:0;background:var(--navy);border:1.5px solid var(--navy);border-radius:5px;cursor:pointer;transition:all .15s" onmouseenter="this.style.background='var(--navy2)'" onmouseleave="this.style.background='var(--navy)'">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        </button>
-        <button onclick="loadVagueIntoData(${idx})" title="Afficher les données dans la page Données brutes"
-          style="${iconBtn}" onmouseenter="this.style.borderColor='var(--cyan)';this.style.color='#007B87'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
-        </button>
-        <button onclick="loadVagueAndSearch(${idx})" title="Rechercher un titre dans cette vague"
-          style="${iconBtn}" onmouseenter="this.style.borderColor='var(--navy)';this.style.color='var(--navy)'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </button>
-        <button onclick="exportSingleVagueJSON(${idx})" title="Exporter cette vague en JSON"
-          style="${iconBtn}" onmouseenter="this.style.borderColor='var(--cyan)';this.style.color='#007B87'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">↓</button>
-        <button onclick="deleteVague(${idx})" title="Supprimer cette vague"
-          style="${iconBtn}" onmouseenter="this.style.borderColor='#CC2222';this.style.color='#CC2222'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">✕</button>
-      </div>
-    </div>`;
+    </article>`;
+  }
+  /* ── Une section par étude, une rangée par radio ── */
+  function section(title, sub, list, omt){
+    if(!list.length) return '';
+    const by = {}; list.forEach(x => { const k = detectVagueRadio(x.v) || 'none'; (by[k] = by[k] || []).push(x); });
+    return `<section class="hv-sec"><h3>${title}<small>${sub}</small></h3>` + ['e2', 'rfm', 'e1', 'none'].filter(k => by[k]).map(k => {
+      const cur = by[k].find(x => fpaVagueDate(x.v) && fpaVagueActive(x.v));
+      // Pour chaque titre, la vague qui porte son dernier résultat (de la plus récente à la plus ancienne)
+      const seen = new Set(), live = new Map();
+      by[k].slice().filter(x => fpaVagueActive(x.v)).forEach(x => { let c = 0; const mine = new Set((x.v.sheets || []).flatMap(sh => (sh.rows || []).map(r => fpaCanonKey(fpaRawKey(r.t || '', r.a || '')))));
+        mine.forEach(key => { if(!seen.has(key)){ seen.add(key); c++; } }); live.set(x, c); });
+      return `<div class="hv-row"><div class="hv-rowh" style="color:${VAGUE_RADIO_META[k].dark}">${VAGUE_RADIO_META[k].label}<span>${by[k].length} vague${by[k].length > 1 ? 's' : ''} · ${seen.size.toLocaleString('fr-FR')} titres avec un résultat</span></div>
+        <div class="hv-grid">${by[k].map(x => vagueCard(x, omt, x === cur, live.get(x))).join('')}</div></div>`; }).join('') + '</section>';
   }
 
-  /* ── Fabrique un séparateur de groupe ── */
-  function groupHeader(label, count, accent){
-    return `<div style="display:flex;align-items:center;gap:10px;margin:16px 0 8px">
-      <div style="width:3px;height:14px;border-radius:3px;background:${accent};flex-shrink:0"></div>
-      <span style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)">${label}</span>
-      <span style="font-size:10px;font-weight:700;color:var(--muted)">${count} vague${count>1?'s':''}</span>
-      <div style="flex:1;height:1px;background:var(--border)"></div>
-    </div>`;
-  }
-
-  const cardGridOpen  = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">';
-  const cardGridClose = '</div>';
-
-  let html = histWeeksBannerHtml();
-
-  // Groupe OMT
-  if(omtVagues.length > 0){
-    html += groupHeader('Auditorium Music Test (OMT / AMT)', omtVagues.length, 'var(--cyan)');
-    html += cardGridOpen + omtVagues.map(vagueCard).join('') + cardGridClose;
-  }
-
-  // Groupe Call Out
-  if(calloutVagues.length > 0){
-    html += groupHeader('Call Out', calloutVagues.length, 'var(--purple)');
-    html += cardGridOpen + calloutVagues.map(vagueCard).join('') + cardGridClose;
-  }
-
+  const html = histWeeksBannerHtml()
+    + section('OMT', 'catalogue · Fam Score', omtVagues, true)
+    + section('Call Out', 'playlist · Pot Score', calloutVagues, false);
   listEl.innerHTML = html;
 }
 
@@ -13479,7 +13584,11 @@ function fpaVagueDateRead(txts, saved){
   for(const t of txts){
     const mo = monthOf(t); if(!mo) continue;
     const y = t.match(/(?:^|\D)(20\d{2})(?!\d)/) || t.match(/(?:^|\D)(2\d)(?!\d)/);
-    if(y) return { date: iso(y[1].length === 2 ? '20' + y[1] : y[1], mo, 15), src: 'mois' };
+    if(y){
+      const Y = y[1].length === 2 ? '20' + y[1] : y[1]; let d = iso(Y, mo, 15);
+      if(saved && d > saved) d = saved > iso(Y, mo, 1) ? saved : iso(Y, mo, 1);   // OMT du mois en cours, déjà enregistré : valable tout de suite
+      return { date: d, src: 'mois' };
+    }
   }
   for(const t of txts){
     const y = t.match(/(?:^|\D)(20\d{2})(?!\d)/); if(!y) continue;
@@ -13496,6 +13605,21 @@ function fpaVagueDateRead(txts, saved){
   return { date: '', src: '' };
 }
 function fpaVagueDate(v){ return fpaVagueDateInfo(v).date; }
+/* ═══ v30.365 — RÈGLES DE DATE DES RECHERCHES (Call Out / OMT) ═══
+ *  · À une date donnée, un titre a le score de la dernière vague valable à
+ *    cette date où il a été testé (chaque titre a sa propre histoire).
+ *  · « Aujourd'hui » : même règle, donc une vague valable à partir d'une date
+ *    future n'est pas encore prise en compte.
+ *  · Fit, Quadrant et Burn, mesurés dans les deux études : Call Out d'abord
+ *    (playlist), sauf si l'OMT est plus récent de plus de 6 mois — le titre
+ *    n'est alors plus testé en Call Out, il est passé au catalogue. */
+const FPA_CO_PRIORITY_DAYS = 183;
+function fpaToday(){ return analyseLocalIso(new Date()); }
+function fpaVagueActive(v){ const d = fpaVagueDate(v); return !d || d <= fpaToday(); }
+/** Vrai si la mesure OMT doit primer sur la mesure Call Out. */
+function fpaOmtWins(coDate, omtDate){
+  return !!coDate && !!omtDate && (new Date(omtDate) - new Date(coDate)) / 864e5 > FPA_CO_PRIORITY_DAYS;
+}
 function sortVagues(a, b){
   const da = fpaVagueDate(a), db = fpaVagueDate(b);
   if(da && db && da !== db) return da < db ? -1 : 1;
@@ -13927,7 +14051,7 @@ function renderTitleHistory(){
  *  série plutôt que tout l'historique. */
 function getPlaylistCallOutMetrics(title, artist){
   const s = analyseSeriesCached(title, artist).co;   // mis en cache (lecture seule)
-  const last = arr => (arr && arr.length) ? arr[arr.length - 1].val : null;
+  const last = arr => { const e = analyseNearestPriorEntry(arr); return e ? e.val : null; };
   return {
     potTous:  last(s.potTous),
     potP1:    last(s.potP1),
@@ -14005,24 +14129,29 @@ function histIndexWave(v){ (v.sheets || []).forEach(sh => { if(sh.rows && sh.row
  *  plus haut dans la feuille pouvait être retenu (ex. un autre titre d'Ariana
  *  Grande à la place de « Hate That I Made You Love Me ») — d'où des Pot /
  *  Fit / Fam Scores d'un autre titre. */
-function histBestRows(rows, qT, qA, nA){
-  const r = histBestRowsCore(rows, qT, qA, nA);
+function histBestRows(rows, qT, qA, nA, rawT){
+  const r = histBestRowsCore(rows, qT, qA, nA, rawT);
   if(r.length || !qT || qT.raw0) return r;
   for(const al of fpaAliasPrepFor(qT.n)){ const x = histBestRowsCore(rows, al.qT, al.qA, nA); if(x.length) return x; }
   return r;
 }
-function histBestRowsCore(rows, qT, qA, nA){
+function histBestRowsCore(rows, qT, qA, nA, rawT){
   if(!rows || !rows.length || qT.raw0) return [];
   const ix = histRowsIndex(rows);
-  if(!ix) return histBestRowsRef(rows, qT, qA, nA);
+  if(!ix) return histBestRowsRef(rows, qT, qA, nA, rawT);
   const P = ix.preps, cand = [];
   for(const n of fpaTitleIndexMatches(__histTitles, qT)){ const e = ix.exact.get(n); if(e) for(const i of e) cand.push(i); }
-  if(!cand.length) return [];
+  if(!cand.length){                                          // « Baby Doll » = « Babydoll »
+    if(!ix.compact){ ix.compact = new Map(); P.forEach((p, i) => { const c = p.n.replace(/ /g, ''); if(c.length >= 4){ const e = ix.compact.get(c); if(e) e.push(i); else ix.compact.set(c, [i]); } }); }
+    const hit = (ix.compact.get(qT.n.replace(/ /g, '')) || []).find(i => !nA || fpaArtistOk(qA.n, rows[i].a));
+    return hit === undefined ? [] : [rows[hit]];
+  }
   let best = null, bestScore = 0;
   (cand.length > 1 ? cand.sort((a, b) => a - b) : cand).forEach(i => {   // ordre d'origine : même départage qu'avant
     const r = rows[i];
     const ts = similarityPrep(qT, P[i]);
     if(ts < 0.75) return;                       // le titre doit vraiment correspondre
+    if((nA && !fpaArtistOk(qA.n, r.a)) || !fpaTitleOk(rawT || qT.n, r.t)) return;   // même chanson, même artiste
     const as = nA ? similarityPrep(qA, simPrep(r.a || '')) : 0.5;
     const score = ts * 0.6 + as * 0.4;
     if(score < 0.55) return;
@@ -14031,11 +14160,13 @@ function histBestRowsCore(rows, qT, qA, nA){
   return best ? [best] : [];
 }
 /** Ancienne version (référence pour les tests d'équivalence). */
-function histBestRowsRef(rows, qT, qA, nA){
+function histBestRowsRef(rows, qT, qA, nA, rawT){
   let best = null, bestScore = 0;
   (rows || []).forEach(r => {
-    const ts = similarityPrep(qT, simPrep(r.t || ''));
+    let ts = similarityPrep(qT, simPrep(r.t || ''));
+    if(ts < 0.75 && qT.n.length >= 4 && simPrep(r.t || '').n.replace(/ /g, '') === qT.n.replace(/ /g, '')) ts = 0.76;
     if(ts < 0.75) return;
+    if((nA && !fpaArtistOk(qA.n, r.a)) || !fpaTitleOk(rawT || qT.n, r.t)) return;
     const as = nA ? similarityPrep(qA, simPrep(r.a || '')) : 0.5;
     const score = ts * 0.6 + as * 0.4;
     if(score < 0.55) return;
@@ -14061,8 +14192,8 @@ function getTitleVagueSeries(title, artist){
     v.sheets.forEach(sh => {
       if(!isHistFixedSheet(sh.sheetName)) return;
       const isP1 = isP1Sheet(sh);
-      histBestRows(sh.rows, qT, qA, nA).forEach(r => {
-        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '' };
+      histBestRows(sh.rows, qT, qA, nA, title).forEach(r => {
+        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '', omt: fpaWaveIsOmt(v) };
         const scores = r.scores || {};
         const potEntry  = Object.entries(scores).find(([k]) => isPotScoreLike(k));
         const incEntry  = Object.entries(scores).find(([k]) => isHistFixedInc(k));
@@ -14071,7 +14202,7 @@ function getTitleVagueSeries(title, artist){
         // Fit Score : celui calculé par FPA (clé exacte « Fit Score », injectée à
         // l'enregistrement de la vague) PRIME sur une éventuelle colonne « FIT
         // SCORE » d'origine du fichier, qui n'a pas la même définition
-        const fitEntry  = (scores['Fit Score'] !== undefined && scores['Fit Score'] !== null && scores['Fit Score'] !== '')
+        const fk = fpaTrustedFitKeyMemo(v), fitEntry = fk ? (scores[fk] != null && scores[fk] !== '' ? [fk, scores[fk]] : null) : (scores['Fit Score'] !== undefined && scores['Fit Score'] !== null && scores['Fit Score'] !== '')
           ? ['Fit Score', scores['Fit Score']] : Object.entries(scores).find(([k]) => isFitScoreLike(k));
         if(potEntry)  (isP1 ? raw.potP1  : raw.potTous ).push({...point, val: potEntry[1]});
         if(incEntry)  (isP1 ? raw.incP1  : raw.incTous ).push({...point, val: incEntry[1]});
@@ -14118,8 +14249,8 @@ function getTitleFamScoreSeries(title, artist){
     const matchingSheets = v.sheets.filter(sh => isHistFixedSheet(sh.sheetName));
     const targetSheets = matchingSheets.length ? matchingSheets : (v.sheets[0] ? [v.sheets[0]] : []);
     targetSheets.forEach(sh => {
-      histBestRows(sh.rows, qT, qA, nA).forEach(r => {
-        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '' };
+      histBestRows(sh.rows, qT, qA, nA, title).forEach(r => {
+        const point = { num: v.num || null, date: v.date || '', name: v.name, vagueName: v.name, savedAt: v.savedAt || '', omt: fpaWaveIsOmt(v) };
         const scores = r.scores || {};
         const keys = Object.keys(scores);
         const famKeys  = keys.filter(k => normHistColKey(k).includes('FAM SCORE'));
@@ -14141,8 +14272,8 @@ function getTitleFamScoreSeries(title, artist){
 
         // Fit Score calculé par FPA à l'analyse de la vague OMT (injecté dans
         // l'archive à l'enregistrement — voir confirmSaveVague)
-        const fitKeyOmt = (scores['Fit Score'] !== undefined && scores['Fit Score'] !== null && scores['Fit Score'] !== '') ? 'Fit Score' : keys.find(k => isFitScoreLike(k));
-        if(fitKeyOmt && scores[fitKeyOmt] !== null && scores[fitKeyOmt] !== '' && !isNaN(parseFloat(scores[fitKeyOmt]))) raw.fit.push({...point, val: scores[fitKeyOmt]});
+        const fkT = fpaTrustedFitKeyMemo(v), fitKeyOmt = fkT ? fkT : (scores['Fit Score'] !== undefined && scores['Fit Score'] !== null && scores['Fit Score'] !== '') ? 'Fit Score' : keys.find(k => isFitScoreLike(k));
+        if(fitKeyOmt && scores[fitKeyOmt] != null && scores[fitKeyOmt] !== '' && !isNaN(parseFloat(scores[fitKeyOmt]))) raw.fit.push({...point, val: scores[fitKeyOmt]});
         { const qv = scores['Quadrant'] || fpaWaveQuadrantMap(v)[norm(r.t || '') + '|||' + norm(r.a || '')]; if(qv) raw.quad.push({...point, val: qv}); }
         if(famTotalKey)  raw.famTous.push({...point, val: scores[famTotalKey]});
         if(famP1Key)     raw.famP1.push({...point, val: scores[famP1Key]});
@@ -14194,7 +14325,7 @@ function analyseNormPct(v){
 function analyseVagueEffDate(p){ return fpaVagueDate(p); }
 function analyseNearestPriorEntry(series, referenceDate){
   if(!series || !series.length) return null;
-  if(!referenceDate) return series[series.length - 1];
+  if(!referenceDate) referenceDate = fpaToday();   // v30.365 : pas de vague future
   // Vague la plus récente antérieure (ou égale) à la date — sans dépendre de
   // l'ordre de la série (des vagues sans date ou mal triées faussaient le choix)
   let prior = null, pd = '';
@@ -14290,6 +14421,8 @@ function fpaSeriesWarmSchedule(ms){
   clearTimeout(fpaSeriesWarmTimer);
   fpaSeriesWarmTimer = setTimeout(() => { if(typeof dailyProgStore !== 'undefined') fpaSeriesWarm(); }, ms || 3000);
 }
+/** Séries Call Out seules : les vagues OMT ont leurs propres séries (Fit et Burn y étaient mélangés). */
+function fpaOnlyCallOut(ser){ const o = {}; Object.keys(ser).forEach(k => { o[k] = ser[k].filter(p => !p.omt); }); return o; }
 function analyseSeriesCached(title, artist){
   const h = histLoad() || [];
   let sig = h.length + '|';
@@ -14306,7 +14439,7 @@ function analyseSeriesCached(title, artist){
   if(!e){
     // OMT calculé seulement s'il est demandé (Cycles de vie n'utilise que le Call Out)
     let omt;
-    e = { co: getTitleVagueSeries(title, artist) };
+    e = { co: fpaOnlyCallOut(getTitleVagueSeries(title, artist)) };
     Object.defineProperty(e, 'omt', { enumerable: true, get(){ if(omt === undefined) omt = getTitleFamScoreSeries(title, artist); return omt; } });
     __analyseSeriesCache.set(key, e);
   }
@@ -14343,7 +14476,10 @@ function analyseGetSearchScores(title, artist, referenceDate){
     // n'ont de Fit Score que dans les vagues OMT)
     // Fit Score : celui de la vague CALL OUT la plus proche avant la date ; celui
     // des vagues OMT seulement à défaut (titres testés uniquement en OMT, golds)
-    fit: (() => { const r = fpaRefFit(title, artist); if(r) return r.value; const c = pick(co.fit); return c !== null && c !== undefined ? c : pick(omt.fit); })()
+    // v30.365 : à la date demandée ; sans date, le Fit de référence du jour
+    fit: (() => { if(!referenceDate){ const r = fpaRefFit(title, artist); if(r) return r.value; } const d = analyseDatedWaveScores(title, artist, referenceDate); return d ? d.fit : null; })(),
+    // Burn retenu quand un seul chiffre est nécessaire (même règle que le Fit)
+    burnRef: (() => { const c = analyseNearestPriorEntry(co.burnTous, referenceDate), o = analyseNearestPriorEntry(omt.burnTous, referenceDate); const e = c && !(o && fpaOmtWins(fpaVagueDate(c), fpaVagueDate(o))) ? c : o; return e ? analyseNormPct(e.val) : null; })()
   };
 }
 
@@ -23473,9 +23609,10 @@ function analyseDatedWaveScores(title, artist, refDate){
     const fit = parseFloat(e.val);
     const q = (ser.quad || []).find(p => p.name === e.name);
     const b = (ser.burnTous || []).find(p => p.name === e.name);
-    return { fit: isNaN(fit) ? null : Math.round(fit * 10) / 10, quadrant: q ? q.val : null, burn: b ? analyseNormPct(b.val) : null, vague: e.name, src: isOmt ? 'omt' : 'co' };
+    return { fit: isNaN(fit) ? null : Math.round(fit * 10) / 10, quadrant: q ? q.val : null, burn: b ? analyseNormPct(b.val) : null, vague: e.name, date: fpaVagueDate(e), src: isOmt ? 'omt' : 'co' };
   };
-  return from(co, false) || from(omt, true);
+  const c = from(co, false), o = from(omt, true);
+  return c && !(o && fpaOmtWins(c.date, o.date)) ? c : (o || c);
 }
 function analyseApplyDatedFit(row, refDate){
   if(refDate){
@@ -23889,6 +24026,12 @@ function analyseDetectWeekInfo(period, fileName){
  *  qu'il vient de FPA (calcul documenté, ou fichier d'origine SANS colonne
  *  Fit Score). Sinon la vague est écartée : son « Fit Score » peut être la
  *  colonne d'origine du fichier (ex. 47,3 au lieu de 100). */
+const __fitKeys = new WeakMap();
+function fpaTrustedFitKeyMemo(v){
+  const c = __fitKeys.get(v);
+  if(c && c.ep === __analyseSeriesEpoch) return c.k;
+  const k = fpaTrustedFitKey(v); __fitKeys.set(v, { ep: __analyseSeriesEpoch, k }); return k;
+}
 function fpaTrustedFitKey(v){
   const rows = []; (v.sheets || []).forEach(sh => (sh.rows || []).forEach(r => rows.push(r)));
   const has = k => rows.some(r => r.scores && r.scores[k] !== undefined && r.scores[k] !== null && r.scores[k] !== '');
@@ -23903,17 +24046,18 @@ function fpaCurrentAnalysisRef(){
   const isOmt = analysisResult.length >= OMT_TITLE_THRESHOLD;
   let wave = null;
   try{ wave = (histLoad() || []).find(v => (v.sourceFile && v.sourceFile === sourceFileName) || v.name === sourceFileName) || null; }catch(e){}
+  if(wave && (!isHistFixedRadio(wave) || !fpaVagueActive(wave))) return null;   // autre radio, ou pas encore valable
   return { isOmt, wave };
 }
 let _fpaRefFitIdx = null;
 function fpaRefFitIndex(){
   const hist = histLoad() || [];
-  const sig = hist.length + '|' + hist.map(v => v.savedAt || v.date || '').join(',').length + '|' + (typeof ACTIVE_STATION !== 'undefined' ? ACTIVE_STATION : '');
-  if(_fpaRefFitIdx && _fpaRefFitIdx.sig === sig + '|' + (typeof sourceFileName !== 'undefined' ? sourceFileName : '') + '|' + (analysisResult ? analysisResult.length : 0)) return _fpaRefFitIdx;
-  const waves = hist.filter(v => { try{ return isHistFixedRadio(v); }catch(e){ return true; } })
+  const sig = [hist.length, __analyseSeriesEpoch, fpaToday(), ACTIVE_STATION, typeof sourceFileName !== 'undefined' ? sourceFileName : '', analysisResult ? analysisResult.length : 0].join('|');
+  if(_fpaRefFitIdx && _fpaRefFitIdx.sig === sig && _fpaRefFitIdx.hist === hist) return _fpaRefFitIdx;
+  const waves = hist.filter(v => { try{ return isHistFixedRadio(v) && fpaVagueActive(v); }catch(e){ return true; } })
     .map(v => ({ v, key: fpaTrustedFitKey(v) })).filter(x => x.key)
     .sort((a, b) => sortVagues(a.v, b.v)).reverse();           // plus récente d'abord
-  const idx = { sig: sig + '|' + (typeof sourceFileName !== 'undefined' ? sourceFileName : '') + '|' + (analysisResult ? analysisResult.length : 0), co: [], omt: [], cache: {} };
+  const idx = { sig, hist, co: [], omt: [], cache: {} };
   waves.forEach(({ v, key }) => {
     const sheet = (v.sheets || []).find(sh => isHistFixedSheet(sh.sheetName)) || (v.sheets || [])[0];
     if(!sheet) return;
@@ -23925,7 +24069,7 @@ function fpaRefFitIndex(){
       (byTitle[k] = byTitle[k] || []).push(r);
     });
     const entry = { v, sheet, byTitle, key };
-    (isOmtVague(v) ? idx.omt : idx.co).push(entry);
+    (fpaWaveIsOmt(v) ? idx.omt : idx.co).push(entry);
   });
   _fpaRefFitIdx = idx;
   return idx;
@@ -23951,9 +24095,9 @@ function fpaRefFit(title, artist){
     for(const e of list){
       let row = null;
       const exact = e.byTitle[nT];
-      if(exact) row = exact.find(r => !fa || norm(r.a || '').includes(fa) || fa.includes(norm(r.a || '').split(' ')[0] || '~')) || (exact.length === 1 ? exact[0] : null);
-      if(!row){ const best = histBestRows(fpaRefFitRows(e), qT, qA, nA); row = best[0] || null; }
-      if(row) return { value: Math.round(parseFloat(row.scores[e.key]) * 10) / 10, vague: e.v.name, date: fpaVagueDate(e.v) };
+      if(exact) row = exact.find(r => norm(r.a || '') === nA) || exact.find(r => fpaArtistOk(artist, r.a)) || null;
+      if(!row){ const best = histBestRows(fpaRefFitRows(e), qT, qA, nA, title); row = best[0] || null; }
+      if(row) return { value: Math.round(parseFloat(row.scores[e.key]) * 10) / 10, vague: e.v.name, date: fpaVagueDate(e.v), quad: row.scores['Quadrant'] || fpaWaveQuadrantMap(e.v)[norm(row.t || '') + '|||' + norm(row.a || '')] || null };
     }
     return null;
   };
@@ -23962,19 +24106,18 @@ function fpaRefFit(title, artist){
   // dernière vague archivée de ce type : son Fit est alors le Fit de référence.
   const cur = fpaCurrentAnalysisRef();
   const fromCurrent = () => {
-    const r = histBestRows(fpaRefFitCurRows(idx), qT, qA, nA)[0];
-    return r ? { value: Math.round(r.x.fit * 10) / 10, vague: cur.wave ? cur.wave.name : 'analyse en cours (' + (sourceFileName || 'fichier chargé') + ')', date: cur.wave ? fpaVagueDate(cur.wave) : '' } : null;
+    const r = histBestRows(fpaRefFitCurRows(idx), qT, qA, nA, title)[0];
+    return r ? { value: Math.round(r.x.fit * 10) / 10, vague: cur.wave ? cur.wave.name : 'analyse en cours (' + (sourceFileName || 'fichier chargé') + ')', date: cur.wave ? fpaVagueDate(cur.wave) : fpaToday(), quad: r.x.q || null } : null;
   };
   const curLatest = list => cur && (!cur.wave || !list.length || list[0].v === cur.wave || sortVagues(cur.wave, list[0].v) >= 0);
-  let res = null;
-  if(cur && !cur.isOmt && curLatest(idx.co)) res = fromCurrent();
-  if(!res) res = findIn(idx.co);
-  if(res) res.source = 'co';
-  else {
-    if(cur && cur.isOmt && curLatest(idx.omt)) res = fromCurrent();
-    if(!res) res = findIn(idx.omt);
-    if(res) res.source = 'omt';
-  }
+  let co = null, om = null;
+  if(cur && !cur.isOmt && curLatest(idx.co)) co = fromCurrent();
+  if(!co) co = findIn(idx.co);
+  if(cur && cur.isOmt && curLatest(idx.omt)) om = fromCurrent();
+  if(!om) om = findIn(idx.omt);
+  if(co) co.source = 'co';
+  if(om) om.source = 'omt';
+  const res = co && !(om && fpaOmtWins(co.date, om.date)) ? co : (om || co);   // v30.365 (voir FPA_CO_PRIORITY_DAYS)
   idx.cache[ck] = res;
   return res;
 }
@@ -24009,7 +24152,7 @@ function analyseGetFpaScoresCurrent(title, artist){
     const ts = similarityPrep(qT, simPrep(r.title||''));
     const as = nA ? similarityPrep(qA, simPrep(r.artist||'')) : 0.5;
     const score = ts*0.6 + as*0.4;
-    if(score > bestScore && score >= 0.55){ bestScore = score; best = r; }
+    if(score > bestScore && ts >= 0.75 && fpaArtistOk(nA, r.artist) && fpaTitleOk(title, r.title)){ bestScore = score; best = r; }
   });
   if(!best) return null;
   return {
@@ -25500,6 +25643,14 @@ function buildEvoSparkline(points, opts={}){
  *  les vagues Call Out/OMT). Affiche aussi la date/semaine de première
  *  apparition du titre dans ce classement (première mesure disponible dans
  *  l'historique Drive chargé, jusqu'à 20 semaines en arrière). */
+/** Courbes des fiches : sans les vagues pas encore valables. */
+function fpaSeriesToday(ser){ const o = {}; Object.keys(ser).forEach(k => { o[k] = ser[k].filter(fpaVagueActive); }); return o; }
+/** Évolution du Fit : toutes les vagues, Call Out et OMT, dans l'ordre des dates. */
+function fpaMergeFit(co, omt){
+  const seen = new Set(), l = [];
+  (co.fit || []).concat((omt && omt.fit) || []).forEach(p => { if(!seen.has(p.name)){ seen.add(p.name); l.push(p); } });
+  return l.sort(sortVagues);
+}
 function buildEvoCard(label, icon, points, opts={}){
   const invert = !!opts.invert; // inversion de l'AXE (rangs/positions : 1er = en haut)
   // Sens "bonne/mauvaise nouvelle" du badge delta — indépendant de l'axe.
@@ -25873,7 +26024,8 @@ async function openTevByInfo(info){
     dotEl.style.display = 'none';
   }
 
-  const vagueSeries  = getTitleVagueSeries(title, artist);
+  const vagueSeries  = fpaSeriesToday(getTitleVagueSeries(title, artist));
+  let famSeries = null; try{ famSeries = fpaSeriesToday(getTitleFamScoreSeries(title, artist)); }catch(e){}
   const chartsSeries = await getTitleChartsSeries(title, artist);
 
   const sections = [];
@@ -25882,7 +26034,7 @@ async function openTevByInfo(info){
   // ── Bandeau de synthèse 360° ──
   const fitRef = fpaRefFit(title, artist);
   if(row360){
-    const { fpBadge, fitBadge, spuBadge, dqBadge, burnBadge, polarBadge, potBadge } = build360Badges(fitRef ? Object.assign({}, row360, { fit: fitRef.value }) : row360);
+    const { fpBadge, fitBadge, spuBadge, dqBadge, burnBadge, polarBadge, potBadge } = build360Badges(fitRef ? Object.assign({}, row360, { fit: fitRef.value, fpQuad: fitRef.quad || row360.fpQuad }) : row360);
     sections.push(`<div style="margin-bottom:6px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">🎯 FPA Metrics</div>`);
     // Chaque résultat avec le nom de son critère (et une explication au survol)
     const cell = (label, badge, tip, sep) => `<div title="${escHtml(tip)}" style="display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 10px;${sep ? 'border-right:1.5px solid var(--border);' : ''}cursor:help">
@@ -25911,11 +26063,14 @@ async function openTevByInfo(info){
   sections.push(`<div id="tevCallOutSection" style="display:${tevCallOutCollapsed ? 'none' : 'grid'};grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:22px">
     ${buildEvoCard('Pot Score Tous', '🎯', vagueSeries.potTous, {color:'var(--cyan)', title, artist})}
     ${buildEvoCard('Pot Score P1',   '🎯', vagueSeries.potP1,   {color:'var(--blue)', title, artist})}
+    ${famSeries && famSeries.famTous.length ? buildEvoCard('Fam Score Tous (OMT)', '💗', famSeries.famTous, {color:'#E6007E', title, artist}) : ''}
+    ${famSeries && famSeries.famP1.length ? buildEvoCard('Fam Score P1 (OMT)', '💗', famSeries.famP1, {color:'#B0005F', title, artist}) : ''}
     ${buildEvoCard('Inconnu Ensemble', '❓', vagueSeries.incTous, {color:'var(--orange-text)', suffix:'%', title, artist})}
+    ${famSeries && famSeries.burnTous.length ? buildEvoCard('Burn Ensemble (OMT)', '🔥', famSeries.burnTous.map(p => ({ ...p, val: analyseNormPct(p.val) })), {color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist}) : ''}
     ${buildEvoCard('Inconnu P1',       '❓', vagueSeries.incP1,   {color:'var(--orange-text)', suffix:'%', title, artist})}
-    ${buildEvoCard('Burn Ensemble', '🔥', vagueSeries.burnTous, {color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist})}
-    ${buildEvoCard('Burn P1',       '🔥', vagueSeries.burnP1,   {color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist})}
-    ${buildEvoCard('Fit Score', '📐', vagueSeries.fit, {color:'#7C3AED', title, artist})}
+    ${buildEvoCard('Burn Ensemble', '🔥', vagueSeries.burnTous.filter(p => !p.omt), {color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist})}
+    ${buildEvoCard('Burn P1',       '🔥', vagueSeries.burnP1.filter(p => !p.omt),   {color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist})}
+    ${buildEvoCard('Fit Score', '📐', fpaMergeFit(vagueSeries, famSeries), {color:'#7C3AED', title, artist})}
   </div>`);
 
   // ── Séparation visuelle marquée entre Call Out et Airplay/Digital ──
@@ -29487,7 +29642,7 @@ function playlistFindMatch(title, artist){
     const ts = similarity(nt, t.title || '');
     const as = na ? similarity(na, t.artist || '') : 0.5;
     const score = ts * 0.6 + as * 0.4;
-    if(score > bestScore && score >= 0.55){ bestScore = score; best = t; }
+    if(score > bestScore && ts >= 0.75 && fpaArtistOk(na, t.artist) && fpaTitleOk(title, t.title)){ bestScore = score; best = t; }
   });
   return best;
 }
@@ -30976,7 +31131,7 @@ function playlistSortValue(t, mode, rows360, cache){
   if(mode === 'burnP1') return num(c.metrics.burnP1);
   if(mode === 'incTous') return num(c.metrics.incTous);
   if(mode === 'incP1') return num(c.metrics.incP1);
-  if(mode === 'quad'){ const q = c.row360 && c.row360.fpQuad; return q && QUAD[q] ? 100 - QUAD[q].order : null; }   // Power Song en tête
+  if(mode === 'quad'){ const rq = fpaRefFit(t.title, t.artist), q = (rq && rq.quad) || (c.row360 && c.row360.fpQuad); return q && QUAD[q] ? 100 - QUAD[q].order : null; }   // Power Song en tête
   if(mode === 'artist') return titleCaseDisplay(t.artist || '');
   if(mode === 'title') return titleCaseDisplay(t.title || '');
   if(mode === 'anccat') return (t.ancienneCategorie || '').toUpperCase().trim() || null;
@@ -31352,7 +31507,7 @@ function buildPlaylistRow(t, metrics, row360){
     ? `<span style="font-size:12px;font-weight:800;color:${(typeof fpaScoreColor === 'function' && fpaScoreColor('fit', fitRefV)) || 'var(--navy)'}">${Number(fitRefV).toFixed(0)}</span>`
     : '<span style="color:var(--muted)">–</span>';
 
-  const quad = row360 && row360.fpQuad ? QUAD[row360.fpQuad] : null;
+  const refQ = fpaRefFit(t.title, t.artist), quadId = (refQ && refQ.quad) || (row360 && row360.fpQuad), quad = quadId ? (QUAD[quadId] || null) : null;   // v30.365 : même vague que le Fit
   const quadCell = quad
     ? `<span title="${escHtml(quad.label)}" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:20px;border-radius:6px;background:${quad.badgeBg};color:${quad.badgeText};font-size:12px">${quad.icon}</span>`
     : '<span style="color:var(--muted)">–</span>';
@@ -31484,6 +31639,7 @@ function playlistTableHeader(){
 }
 
 async function renderPlaylistPage(){
+  if(typeof mktTab !== 'undefined' && mktTab === 'evolution' && evo.st !== ACTIVE_STATION) evoOpen();   // changement de radio
   try{ updatePlaylistSavedTitle(); }catch(e){}
   try{ updatePlaylistDraftBtn(); }catch(e){}
   try{ playlistManualCatFill(); }catch(e){}
@@ -33995,7 +34151,7 @@ function buildDecisionRows(){
   } else {
     // ── Source : historique uniquement (dernière vague connue par titre) ──
     // Filtré strictement sur les vagues Europe 2 — ne jamais mélanger avec RFM ou Europe 1
-    const hist = histLoad().filter(isHistFixedRadio);
+    const hist = histLoad().filter(v => isHistFixedRadio(v) && fpaVagueActive(v));
     if(!hist.length) return [];
     // Agréger par titre : prendre la vague la plus récente
     const titleMap = {};
@@ -42959,7 +43115,7 @@ function getPolarData(){
   }
 
   // Source 2 : historique (vagues Europe 2, onglets "Recap Tous_Ensemble")
-  const hist = histLoad().filter(isHistFixedRadio);
+  const hist = histLoad().filter(v => isHistFixedRadio(v) && fpaVagueActive(v));
   if(!hist.length) return [];
 
   // Agréger par titre, prendre la vague la plus récente
@@ -48291,6 +48447,75 @@ function renderAnalyseRefTargetBar(){
 <style id="fpaDailyProgCss">
 .dp-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .dp-hour{content-visibility:auto}
+/* v30.370 — Playlist : Évolution */
+.evo-stage{background:#0B1D3A;color:#fff;border-radius:16px;padding:20px 22px 16px;overflow:hidden}
+.evo-stage:fullscreen{border-radius:0;overflow:auto;padding:22px 32px}
+.evo-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.evo-h{font-family:var(--font-display);font-size:24px;font-weight:800}
+.evo-h span{font-size:15px;font-weight:700;color:#8FE3EC;margin-left:6px}
+.evo-week{text-align:right;line-height:1.25}
+.evo-week b{display:block;font-family:var(--font-display);font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.evo-week span{font-size:13px;color:#C6D3EA}
+.evo-ctl{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:14px 0 12px}
+.evo-ctl label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;font-weight:600;color:#C6D3EA}
+.evo-ctl select{background:#16305A;color:#fff;border:1px solid #3A5688;border-radius:8px;padding:7px 9px;font-size:12.5px}
+.evo-ctl input[type=range]{flex:1;min-width:160px;height:34px;padding:0;accent-color:#00B8C8;background:transparent;border:0}
+.evo-play,.evo-full{height:34px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;padding:0 14px;white-space:nowrap}
+.evo-play{background:#00B8C8;color:#06233A;border:0;min-width:104px}
+.evo-full{background:transparent;color:#fff;border:1px solid #3A5688}
+.evo-plot{position:relative}
+.evo-plot canvas{position:absolute;left:0;top:0}
+#evoRows{position:absolute;right:0;top:0;width:var(--lw);bottom:0;overflow:hidden}
+.evo-row{position:absolute;left:0;top:0;width:100%;height:var(--rh);display:flex;align-items:center;gap:8px;padding:0 6px 0 2px;background:none;border:0;color:#fff;text-align:left;cursor:pointer;will-change:transform;font:inherit}
+.evo-row:hover,.evo-row:focus-visible{background:rgba(255,255,255,.09);outline:0}
+.evo-rk{width:22px;text-align:right;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;flex-shrink:0}
+.evo-cov{width:calc(var(--rh) - 3px);height:calc(var(--rh) - 3px);max-width:50px;max-height:50px;border-radius:4px;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#0B1D3A;font-size:11px;font-weight:800;box-shadow:0 0 0 1.5px var(--c)}
+.evo-cov img{width:100%;height:100%;object-fit:cover;display:block}
+.evo-tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.25}
+.evo-tx strong{color:var(--c);font-weight:800}
+.evo-tx em{font-style:normal;color:#D3DDF0;margin-left:6px}
+.evo-tall .evo-tx{font-size:13px}
+.evo-tall .evo-tx strong,.evo-tall .evo-tx em{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
+.evo-tall .evo-tx em{font-size:12px}
+.evo-mv{width:30px;font-size:10.5px;font-weight:800;text-align:right;flex-shrink:0}
+.evo-mv.up{color:#5FE3A8}.evo-mv.dn{color:#FF9C92}.evo-mv.nw{color:#FFD866}
+.evo-n{width:26px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0}
+.evo-end{display:flex;gap:8px 28px;flex-wrap:wrap;font-size:13.5px;color:#D3DDF0;min-height:22px;margin-top:10px}
+.evo-end b{color:#fff}
+.evo-note{font-size:12px;line-height:1.5;color:var(--text2);margin:10px 4px}
+.evo-msg{background:#0B1D3A;color:#fff;border-radius:16px;padding:70px 24px;text-align:center;font-size:14.5px;line-height:1.6;font-weight:600}
+.evo-bar{height:6px;max-width:320px;margin:16px auto 0;border-radius:6px;background:#1D3863;overflow:hidden}.evo-bar i{display:block;height:100%;background:#00B8C8}
+@media(max-width:640px){.evo-stage{padding:16px 12px}.evo-h,.evo-week b{font-size:20px}.evo-week{text-align:left}.evo-mv{display:none}.evo-ctl input[type=range]{order:9;flex-basis:100%}}
+/* v30.367 — Historique : cartes des vagues */
+.hv-sec{margin-top:22px}
+.hv-sec h3{font-family:var(--font-display);font-size:19px;font-weight:800;color:var(--navy);margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
+.hv-sec h3 small{font-family:inherit;font-size:12px;font-weight:600;color:var(--text2)}
+.hv-row{margin-top:10px}
+.hv-row + .hv-row{margin-top:20px}
+.hv-info dd.hv-none{color:var(--text2);font-weight:500}
+.hv-btn svg{width:15px;height:15px;flex:0 0 15px}
+.hv-rowh{font-size:13px;font-weight:800;margin-bottom:8px;display:flex;align-items:baseline;gap:8px}
+.hv-rowh span{font-size:12px;font-weight:600;color:var(--text2)}
+.hv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,248px),1fr));gap:12px}
+.hv-card{background:var(--white);border:1.5px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.hv-omt{border-color:var(--rd)}
+.hv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;font-size:12.5px;font-weight:800;background:var(--rb);color:var(--rd)}
+.hv-omt .hv-head{background:var(--rd);color:#fff}
+.hv-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.hv-title{font-family:var(--font-display);font-size:17px;line-height:1.25;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.hv-tag{font-family:var(--font-body,inherit);font-size:11px;font-weight:700;color:#0A6B47;background:#E3F6EC;border-radius:6px;padding:2px 7px}
+.hv-soon{color:#5B4300;background:#FFEFC2}
+.hv-info{display:grid;grid-template-columns:auto minmax(0,1fr) !important;gap:5px 12px;margin:0;font-size:12.5px;line-height:1.4}
+.hv-info dt{color:var(--text2)}
+.hv-info dd{margin:0;font-weight:700;color:var(--navy);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-info dd.hv-ok{color:#0A6B47}
+.hv-info .hv-warn{color:#B42318}
+.hv-date{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.hv-actions{display:flex;gap:6px;margin-top:auto;padding-top:2px}
+.hv-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:32px;padding:0;background:var(--white);border:1.5px solid var(--border);border-radius:8px;color:var(--text2);cursor:pointer;font-size:12px;font-weight:700}
+.hv-btn:hover,.hv-btn:focus-visible{border-color:var(--navy);color:var(--navy)}
+.hv-main{padding:0 12px 0 9px;color:var(--navy);margin-right:auto}
+.hv-del:hover,.hv-del:focus-visible{border-color:#B42318;color:#B42318}
 .dp-full .dp-hour{content-visibility:visible}
 .dp-hour:has(.membership-menu[style*="display: block"]){content-visibility:visible;position:relative;z-index:5}
 .dp-row{scroll-margin-top:118px;scroll-margin-bottom:16px;border-left:3px solid transparent}
@@ -48778,7 +49003,7 @@ function dailyScoresFreshen(){
     typeof spotifyLoaded !== 'undefined' && spotifyLoaded ? spotifyData : null,
     typeof deezerLoaded !== 'undefined' && deezerLoaded ? deezerData : null,
     typeof airplayLoaded !== 'undefined' && airplayLoaded ? airplayData : null,
-    typeof fpaLinksVer !== 'undefined' ? fpaLinksVer : 0
+    typeof fpaLinksVer !== 'undefined' ? fpaLinksVer : 0, fpaToday()
   ];
   for(let i = 0; i < now.length; i++) if(now[i] !== dailyScoreSrc[i]){
     dailyScoreSrc = now; dailyScoreEpoch++; dailyProgScoreMemo = {}; dailyTitleMemo.clear(); dailyRows360Cache = null; return;
@@ -48795,10 +49020,15 @@ function dailyScoresFor(title, artist, dateISO){
     const se = analyseGetSearchScores(title, artist, dateISO);
     if(se){ s.pot = dailyProgNum(fpaRefPot(se)); s.fam = dailyProgNum(fpaRefFam(se)); s.fit = dailyProgNum(se.fit); }
   }catch(e){}
-  // Partie indépendante du jour (Fit de référence, classements, airplay) : une fois par titre
+  // Classements, airplay et Fit du jour même : indépendants de la date, une fois par titre
   const T = dailyTitleScores(title, artist);
-  if(T.fitSrc){ s.fit = dailyProgNum(T.fitSrc.value); s.fitSrc = T.fitSrc; }
-  else if(T.fit !== null) s.fit = T.fit;
+  if(dateISO >= fpaToday()){
+    if(T.fitSrc){ s.fit = dailyProgNum(T.fitSrc.value); s.fitSrc = T.fitSrc; }
+    else if(T.fit !== null) s.fit = T.fit;
+  } else {
+    // v30.365 : journée passée → Fit de la vague valable ce jour-là (comme Pot et Fam)
+    try{ const d = analyseDatedWaveScores(title, artist, dateISO); if(d){ s.fit = dailyProgNum(d.fit); s.fitSrc = { value: d.fit, vague: d.vague, date: d.date, source: d.src }; } else s.fit = null; }catch(e){}
+  }
   s.shz = T.shz; s.spy = T.spy; s.dz = T.dz; s.ap = T.ap;
   dailyProgScoreMemo[key] = s;
   return s;
@@ -49481,7 +49711,7 @@ async function dailyProgRenderSide(){
   try{
     let row360 = findRow360Match(build360Rows(), title, artist);
     const fr = fpaRefFit(title, artist);
-    if(row360 && fr) row360 = Object.assign({}, row360, { fit: fr.value });
+    if(row360 && fr) row360 = Object.assign({}, row360, { fit: fr.value, fpQuad: fr.quad || row360.fpQuad });
     if(row360){
       const b = build360Badges(row360);
       badges = `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px">
@@ -49490,11 +49720,11 @@ async function dailyProgRenderSide(){
   }catch(e){}
   let research = '';
   try{
-    const v = getTitleVagueSeries(title, artist);
-    let fam = null; try{ fam = getTitleFamScoreSeries(title, artist); }catch(e){}
+    const v = fpaSeriesToday(getTitleVagueSeries(title, artist));
+    let fam = null; try{ fam = fpaSeriesToday(getTitleFamScoreSeries(title, artist)); }catch(e){}
     research = `<div class="dp-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:8px">
       ${buildEvoCard('Pot Score Tous', '🎯', v.potTous, { color:'var(--cyan)', title, artist })}
-      ${buildEvoCard('Fit Score', '📐', v.fit, { color:'#7C3AED', title, artist })}
+      ${buildEvoCard('Fit Score', '📐', fpaMergeFit(v, fam), { color:'#7C3AED', title, artist })}
       ${fam && fam.famTous ? buildEvoCard('Fam Score Tous', '💗', fam.famTous, { color:'#E6007E', title, artist }) : ''}
       ${buildEvoCard('Pot Score P1', '🎯', v.potP1, { color:'var(--blue)', title, artist })}
       ${buildEvoCard('Burn Ensemble', '🔥', v.burnTous, { color:'#CC2222', suffix:'%', lowerIsBetter:true, title, artist })}
@@ -49894,7 +50124,7 @@ function dailyCheckTitleThresholdRule(key, label, def, defEnabled){
       const fmt = v => v.toLocaleString('fr-FR', { maximumFractionDigits:1 });
       day.items.forEach((it, i) => {
         let v = null;
-        if(isBurn){ try{ const se = analyseGetSearchScores(it.title, it.artist, day.date); v = se ? (se.burnCOTous != null ? se.burnCOTous : se.burnOMTTous) : null; }catch(e){} }
+        if(isBurn){ try{ const se = analyseGetSearchScores(it.title, it.artist, day.date); v = se ? se.burnRef : null; }catch(e){} }
         else { const sc = dailyScoresFor(it.title, it.artist, day.date); v = sc[key]; }
         if(v === null || v === undefined || isNaN(v)) return;
         if(isBurn ? v > p.threshold : v < p.threshold){
@@ -51959,12 +52189,12 @@ function mktSuggNum(x){ if(x === null || x === undefined || x === '') return nul
 /** Index de tous les titres des vagues : dernières valeurs connues + valeurs par vague. */
 function mktSuggIndex(){
   const hist = (typeof histLoad === 'function' && histLoad()) || [];
-  const sig = mktSt() + '|' + hist.length + '|' + hist.map(v => (v.name || '') + '~' + (v.type || '') + '~' + (v.date || '') + (v.sheets || []).reduce((n, sh) => n + (sh.rows || []).length, 0)).join(',');
+  const sig = mktSt() + '|' + fpaToday() + '|' + hist.length + '|' + hist.map(v => (v.name || '') + '~' + (v.type || '') + '~' + (v.date || '') + (v.sheets || []).reduce((n, sh) => n + (sh.rows || []).length, 0)).join(',');
   if(mktSuggCache && mktSuggCache.sig === sig) return mktSuggCache;
   const waves = hist.filter(v => { try{ return isHistFixedRadio(v); }catch(e){ return false; } }).slice().sort(sortVagues);
   const idx = { sig, last: { co:null, omt:null }, n: { co:0, omt:0 }, list: { co:[], omt:[] }, titles: {} };
   waves.forEach(v => {
-    const kind = mktWaveKind(v);
+    const kind = mktWaveKind(v), active = fpaVagueActive(v);
     idx.last[kind] = v; idx.n[kind]++; idx.list[kind].unshift(v);   // plus récente en premier
     const fixed = (v.sheets || []).filter(sh => isHistFixedSheet(sh.sheetName));
     const sheets = fixed.length ? fixed : ((v.sheets || [])[0] ? [v.sheets[0]] : []);
@@ -51977,7 +52207,7 @@ function mktSuggIndex(){
         if(!e) e = idx.titles[k] = { k, title: r.t, artist: r.a || '', vals: {}, byWave: {}, waves: { co: new Set(), omt: new Set() } };
         e.waves[kind].add(v.name);
         const sc = r.scores || {}, keys = Object.keys(sc);
-        const set = (f, val) => { if(val === null) return; e.vals[f] = val; e.byWave[v.name + '|' + f] = val; };
+        const set = (f, val) => { if(val === null) return; if(active) e.vals[f] = val; e.byWave[v.name + '|' + f] = val; };
         if(kind === 'co'){
           const pk = keys.find(x => isPotScoreLike(x));
           if(pk) set(p1 ? 'potP1' : 'potTous', mktSuggNum(sc[pk]));
@@ -52194,17 +52424,213 @@ function mktInitTabs(){
   const tabs = document.createElement('div');
   tabs.id = 'mktTabs'; tabs.className = 'mkt-tabs';
   tabs.innerHTML = `<button class="mkt-tab on" data-tab="playlist" onclick="mktShowTab('playlist')">🎵 Playlist</button>
-    <button class="mkt-tab" data-tab="marketing" onclick="mktShowTab('marketing')">📣 Marketing Antenne</button>`;
+    <button class="mkt-tab" data-tab="marketing" onclick="mktShowTab('marketing')">📣 Marketing Antenne</button>
+    <button class="mkt-tab" data-tab="evolution" onclick="mktShowTab('evolution')">🎬 Évolution</button>`;
   const view = document.createElement('div');
   view.id = 'marketingView'; view.style.display = 'none';
-  box.appendChild(tabs); box.appendChild(main); box.appendChild(view);
+  const evoV = document.createElement('div'); evoV.id = 'evolutionView'; evoV.style.display = 'none';
+  box.appendChild(tabs); box.appendChild(main); box.appendChild(view); box.appendChild(evoV);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ÉVOLUTION (v30.370) — animation du classement des titres, semaine par semaine
+   Source : semaines de programmation archivées (passages par titre). Chaque
+   titre = une ligne de couleur ; pochette, titre et artiste en tête de ligne.
+   ══════════════════════════════════════════════════════════════════════════ */
+const evo = { st: null, scope: 'playlist', top: 40, speed: 1, weeks: [], songs: new Map(), t: 0, win: 0, playing: false, raf: 0, last: 0, token: 0, hot: null, els: new Map(), rowH: 24, raw: null };
+const EVO_WEEKS = 52, EVO_MS = 1150;
+const evoReduced = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
+const evoEase = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const evoSlide = f => evoEase((f - 0.28) / 0.44);   // la liste reste posée et lisible, puis glisse
+function evoVisible(){ const v = document.getElementById('evolutionView'); return !!v && v.style.display !== 'none' && playlistPageOpen; }
+
+const evoSig = st => ((analyseLoadHistory() || {})[st] || []).map(w => w.weekLabel + '~' + (w.savedAt || '')).join('|');
+function evoOpen(){
+  const view = document.getElementById('evolutionView'); if(!view) return;
+  if(evo.st === ACTIVE_STATION && evo.weeks.length && evo.sig === evoSig(evo.st) && view.querySelector('#evoStage')){ evoResize(); return; }
+  evoLoad();
+}
+async function evoLoad(){
+  const view = document.getElementById('evolutionView'), token = ++evo.token, st = ACTIVE_STATION;
+  evoPause(); evo.st = st; evo.weeks = []; evo.raw = null;
+  const say = (t, p) => { view.innerHTML = `<div class="evo-msg"><div>${t}</div>${p == null ? '' : `<div class="evo-bar"><i style="width:${p}%"></i></div>`}</div>`; };
+  say('Chargement des semaines…', 0);
+  try{ await analyseHistoryCacheLoad(); }catch(e){}
+  const list = ((analyseLoadHistory() || {})[st] || []).slice().sort(analyseWeekCmp).slice(-EVO_WEEKS), raw = [];
+  for(let i = 0; i < list.length; i++){
+    let d = null; try{ d = await analyseLoadWeekDetail(st, list[i].weekLabel); }catch(e){}
+    if(token !== evo.token) return;
+    if(d && Array.isArray(d.rows) && d.rows.length) raw.push({ w: list[i], rows: d.rows });
+    say('Chargement des semaines… ' + (i + 1) + ' / ' + list.length, Math.round((i + 1) * 100 / list.length));
+  }
+  evo.sig = evoSig(st);
+  if(raw.length < 2){
+    say(`Il faut au moins 2 semaines de programmation archivées pour ${escHtml(STATION_LABELS[st])}.<br>Importez-les dans Analyse → Prog hebdo.`);
+    return;
+  }
+  evo.raw = raw; evoCompute(); evoBuild();
+  if(!evoReduced()) evoPlay(); else evoDraw();
+}
+/** Classement de chaque semaine : passages, puis rang précédent en cas d'égalité (évite le scintillement). */
+function evoCompute(){
+  evo.songs = new Map(); let prev = new Map(), nb = 0;
+  evo.weeks = evo.raw.map(({ w, rows }) => {
+    const by = new Map();
+    rows.forEach(r => { if(!r.title || !(r.nbDiffs > 0)) return; const k = comiteKey(r.title, r.artist || ''), e = by.get(k); if(e) e.n += r.nbDiffs; else by.set(k, { k, n: +r.nbDiffs, title: r.title, artist: r.artist || '', isrc: r.isrc }); });
+    const L = [...by.values()].sort((a, b) => b.n - a.n || (prev.get(a.k) || 999) - (prev.get(b.k) || 999) || a.k.localeCompare(b.k)), rank = new Map(), plays = new Map();
+    for(const r of L){
+      if(rank.size >= evo.top) break;
+      if(evo.scope === 'playlist'){ let age = null; try{ age = fpaSongAge(r.title, r.artist, r.isrc || null, w.weekStart || null); }catch(e){} if(fpaIsOldAge(age)) continue; }
+      rank.set(r.k, rank.size + 1); plays.set(r.k, r.n);
+      if(!evo.songs.has(r.k)){ const h = (nb * 137.508) % 360; evo.songs.set(r.k, { k: r.k, title: titleCaseDisplay(r.title), artist: titleCaseDisplay(r.artist), color: `hsl(${h.toFixed(0)} ${nb % 2 ? 88 : 72}% ${nb % 3 === 1 ? 74 : 63}%)`, one: 0 }); nb++; }
+      if(rank.size === 1) evo.songs.get(r.k).one++;
+    }
+    prev = rank;
+    return { w, rank, plays };
+  });
+  evo.t = 0; evo.win = 0;
+}
+function evoWeekText(w){
+  const p = analyseParseWeekLabel(w.weekLabel), d = x => new Date(x + 'T00:00:00');
+  const dates = w.weekStart && w.weekEnd ? 'du ' + d(w.weekStart).toLocaleDateString('fr-FR', { day:'numeric', month:'short' }) + ' au ' + d(w.weekEnd).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' }) : '';
+  return [p ? 'Semaine ' + p.week : w.weekLabel, dates];
+}
+function evoBuild(){
+  const view = document.getElementById('evolutionView'), n = evo.weeks.length;
+  const sel = (id, label, opts, cur) => `<label>${label}<select onchange="evoSet('${id}', this.value)">${opts.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  view.innerHTML = `<div id="evoStage" class="evo-stage">
+    <div class="evo-top"><div><div class="evo-h">Évolution <span>${escHtml(STATION_LABELS[evo.st])}</span></div></div><div class="evo-week"><b id="evoWeek"></b><span id="evoDates"></span></div></div>
+    <div class="evo-ctl">
+      <button type="button" id="evoPlayBtn" class="evo-play" onclick="evoToggle()"></button>
+      <input type="range" id="evoRange" min="0" max="${n - 1}" step="0.01" value="0" aria-label="Semaine affichée" oninput="evoSeek(+this.value)">
+      ${sel('top', 'Titres', [[10, 'Top 10'], [20, 'Top 20'], [40, 'Top 40']], evo.top)}
+      ${sel('speed', 'Vitesse', [[0.5, 'Lente'], [1, 'Normale'], [2, 'Rapide']], evo.speed)}
+      ${sel('scope', 'Afficher', [['playlist', 'Currents et nouveautés'], ['all', 'Toute la programmation']], evo.scope)}
+      ${document.fullscreenEnabled ? '<button type="button" class="evo-full" onclick="evoFullscreen()">Plein écran</button>' : ''}
+    </div>
+    <div id="evoPlot" class="evo-plot"><canvas id="evoCanvas"></canvas><div id="evoRows"></div></div>
+    <div id="evoEnd" class="evo-end"></div>
+  </div>
+  <div class="evo-note">${n} semaine${n > 1 ? 's' : ''} archivée${n > 1 ? 's' : ''}${n < EVO_WEEKS ? ' sur ' + EVO_WEEKS + ' possibles' : ''} · classement selon le nombre de passages dans la semaine. Survolez un titre pour isoler sa ligne, cliquez pour ouvrir sa fiche.</div>`;
+  evo.els = new Map(); evo.hot = null;
+  evoResize(); evoPreloadCovers();
+}
+/** Pochettes demandées dans l'ordre d'apparition à l'écran. */
+function evoPreloadCovers(){
+  evo.weeks.forEach(w => w.rank.forEach((r, k) => { const s = evo.songs.get(k); if(s.asked) return; s.asked = true;
+    fetchItunesArtwork(s.title, s.artist).then(u => { if(u){ s.cover = u; const e = evo.els.get(k); if(e) evoCover(e, s); } }).catch(() => {}); }));
+}
+function evoCover(el, s){
+  const c = el.querySelector('.evo-cov');
+  if(!s.cover){ c.style.background = s.color; c.textContent = (s.title || '?').charAt(0); return; }
+  const im = new Image(); im.alt = ''; im.onload = () => { c.textContent = ''; c.appendChild(im); }; im.src = s.cover;
+}
+function evoRowEl(k){
+  let el = evo.els.get(k); if(el) return el;
+  const s = evo.songs.get(k); el = document.createElement('button');
+  el.type = 'button'; el.className = 'evo-row'; el.style.setProperty('--c', s.color);
+  el.innerHTML = `<b class="evo-rk"></b><span class="evo-cov"></span><span class="evo-tx"><strong>${escHtml(s.title)}</strong><em>${escHtml(s.artist)}</em></span><span class="evo-mv"></span><span class="evo-n"></span>`;
+  el.title = s.title + ' — ' + s.artist;
+  el.onmouseenter = el.onfocus = () => { evo.hot = k; evoDraw(); };
+  el.onmouseleave = el.onblur = () => { if(evo.hot === k){ evo.hot = null; evoDraw(); } };
+  el.onclick = () => { evoPause(); if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); openTevByInfo({ title: s.title, artist: s.artist }); };
+  evoCover(el, s); evo.els.set(k, el); document.getElementById('evoRows').appendChild(el);
+  return el;
+}
+function evoResize(){
+  const plot = document.getElementById('evoPlot'), cv = document.getElementById('evoCanvas'); if(!plot || !plot.clientWidth) return;
+  const full = !!document.fullscreenElement, avail = full ? innerHeight - plot.getBoundingClientRect().top - 60 : innerHeight - 260;
+  evo.rowH = Math.max(22, Math.min(evo.top <= 10 ? 56 : evo.top <= 20 ? 40 : 34, Math.floor(avail / evo.top)));
+  const W = plot.clientWidth, H = evo.rowH * evo.top + 26, dpr = Math.min(2, devicePixelRatio || 1);
+  evo.listW = W < 640 ? Math.min(250, W * 0.68) : Math.min(430, Math.max(330, W * 0.36)); evo.cw = W - evo.listW; evo.ch = H;
+  plot.style.height = H + 'px'; plot.style.setProperty('--rh', evo.rowH + 'px'); plot.style.setProperty('--lw', evo.listW + 'px'); plot.classList.toggle('evo-tall', evo.rowH >= 32);
+  cv.width = evo.cw * dpr; cv.height = H * dpr; cv.style.width = evo.cw + 'px'; cv.style.height = H + 'px'; cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  evoDraw();
+}
+/** Rang (décimal) d'un titre à l'instant t, et présence de 0 à 1. */
+function evoPos(k, t){
+  const n = evo.weeks.length, i = Math.min(n - 1, Math.floor(t)), j = Math.min(n - 1, i + 1), a = evo.weeks[i].rank.get(k), b = evo.weeks[j].rank.get(k), f = evoSlide(t - i), out = evo.top + 1.6;
+  if(!a && !b) return null;
+  return { r: (a || out) + ((b || out) - (a || out)) * f, o: a && b ? 1 : a ? 1 - f : f };
+}
+function evoDraw(){
+  const cv = document.getElementById('evoCanvas'); if(!cv || !evo.weeks.length) return;
+  const g = cv.getContext('2d'), n = evo.weeks.length, t = evo.t, w = evo.cw, top = 26, rh = evo.rowH, base = w < 260 ? 4 : Math.max(8, Math.round(w / 62));
+  const win = base + (Math.max(base, n - 1) - base) * evo.win, dx = (w - 14) / win, X = u => w - 8 - (t - u) * dx, Y = r => top + (r - 0.5) * rh;
+  g.clearRect(0, 0, w, evo.ch);
+  // repères des semaines
+  g.font = '600 11px Inter, sans-serif'; g.textAlign = 'center'; const every = Math.max(1, Math.ceil(44 / dx));
+  for(let u = Math.max(0, Math.ceil(t - win)); u <= Math.floor(t + 0.001); u++){
+    const x = X(u); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, top - 4); g.lineTo(x, evo.ch); g.stroke();
+    if((n - 1 - u) % every === 0 && x > 16){ const p = analyseParseWeekLabel(evo.weeks[u].w.weekLabel); g.fillStyle = 'rgba(214,226,245,.75)'; g.fillText(p ? 'S' + p.week : evo.weeks[u].w.weekLabel, Math.min(x, w - 14), 13); }
+  }
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const from = Math.max(0, Math.floor(t - win)), last = Math.min(n - 1, Math.floor(t) + (t % 1 > 0.0001 ? 1 : 0)), steps = evo.win > 0.3 ? 8 : 18, seen = new Set();
+  for(let u = from; u <= last; u++) evo.weeks[u].rank.forEach((_, k) => seen.add(k));
+  const line = k => {
+    const s = evo.songs.get(k), hot = evo.hot === k; g.strokeStyle = s.color; g.lineWidth = hot ? 4.5 : Math.max(1.6, Math.min(3, rh / 10)); const back = evo.win > 0 && !((evo.weeks[n - 1].rank.get(k) || 99) <= 10); g.globalAlpha = evo.hot ? (hot ? 1 : 0.09) : back ? 0.9 - 0.74 * evo.win : 0.9;
+    let open = false; g.beginPath();
+    for(let u = from; u < last || u === from; u++){
+      if(u >= n - 1 && u !== from) break;
+      const a = evo.weeks[u].rank.get(k), b = u + 1 < n ? evo.weeks[u + 1].rank.get(k) : a;
+      if(!a && !b){ open = false; continue; }
+      const end = Math.min(1, t - u); if(end <= 0) break;
+      for(let q = 0; q <= steps; q++){ const f = end * q / steps, p = evoPos(k, u + f); if(!p) continue; const x = X(u + f), y = Math.min(Y(p.r), evo.ch + 20); if(open) g.lineTo(x, y); else { g.moveTo(x, y); open = true; } }
+      if(!b) open = false;
+    }
+    g.stroke();
+    const p = evoPos(k, t); if(p && p.o > 0.02){ g.globalAlpha *= p.o; g.fillStyle = s.color; g.beginPath(); g.arc(w - 8, Y(p.r), hot ? 6 : Math.min(5, rh / 5), 0, 7); g.fill(); }
+  };
+  seen.forEach(k => { if(k !== evo.hot) line(k); }); if(evo.hot && seen.has(evo.hot)) line(evo.hot);
+  g.globalAlpha = 1;
+  // têtes de ligne
+  const wi = Math.min(n - 1, Math.round(t)), cur = evo.weeks[wi], prv = wi > 0 ? evo.weeks[wi - 1] : null, shown = new Set();
+  [evo.weeks[Math.min(n - 1, Math.floor(t))], evo.weeks[Math.min(n - 1, Math.floor(t) + 1)]].forEach(x => x.rank.forEach((_, k) => {
+    if(shown.has(k)) return; const p = evoPos(k, t); if(!p || p.o < 0.01) return; shown.add(k);
+    const el = evoRowEl(k); el.style.display = ''; el.style.transform = `translate3d(0,${(top + (p.r - 1) * rh).toFixed(2)}px,0)`; el.style.opacity = (p.o * (evo.hot && evo.hot !== k ? 0.3 : 1)).toFixed(3);
+    if(el.__w !== wi){ el.__w = wi; const r = cur.rank.get(k), o = prv && prv.rank.get(k), d = r && o ? o - r : 0;
+      el.children[0].textContent = r || ''; const m = el.children[3]; m.textContent = !r ? '' : prv && !o ? 'new' : d > 0 ? '▲' + d : d < 0 ? '▼' + -d : ''; m.className = 'evo-mv ' + (!r ? '' : prv && !o ? 'nw' : d > 0 ? 'up' : d < 0 ? 'dn' : ''); el.children[4].textContent = r ? cur.plays.get(k) : ''; }
+  }));
+  evo.els.forEach((el, k) => { if(!shown.has(k) && el.style.display !== 'none') el.style.display = 'none'; });
+  const tx = evoWeekText(cur.w), wk = document.getElementById('evoWeek'); if(wk.textContent !== tx[0]){ wk.textContent = tx[0]; document.getElementById('evoDates').textContent = tx[1]; }
+  const rg = document.getElementById('evoRange'); if(document.activeElement !== rg || evo.playing) rg.value = t;
+  const pb = document.getElementById('evoPlayBtn'), lab = evo.playing ? '❚❚ Pause' : t >= n - 1 ? '↻ Revoir' : '▶ Lire'; if(pb.textContent !== lab) pb.textContent = lab;
+  const end = document.getElementById('evoEnd'), done = t >= n - 1; if(done !== evo.done){ evo.done = done; end.innerHTML = done ? evoEndText() : ''; }
+}
+function evoEndText(){
+  const b = [...evo.songs.values()].sort((x, y) => y.one - x.one)[0]; if(!b || !b.one) return '';
+  let long = null, lg = 0; evo.songs.forEach((s, k) => { const c = evo.weeks.filter(w => w.rank.has(k)).length; if(c > lg){ lg = c; long = s; } });
+  return `<span>Le plus longtemps n° 1 : <b>${escHtml(b.title)}</b> (${b.one} semaine${b.one > 1 ? 's' : ''})</span><span>Le plus fidèle au Top ${evo.top} : <b>${escHtml(long.title)}</b> (${lg} semaine${lg > 1 ? 's' : ''})</span>`;
+}
+function evoTick(now){
+  if(!evo.playing) return;
+  if(!evoVisible()){ evoPause(); return; }
+  const dt = Math.max(0, Math.min(60, now - evo.last)), n = evo.weeks.length; evo.last = now;
+  if(evo.t < n - 1){ evo.win = 0; if(evoReduced()){ evo.acc = (evo.acc || 0) + dt; if(evo.acc > EVO_MS / evo.speed){ evo.acc = 0; evo.t = Math.min(n - 1, Math.floor(evo.t) + 1); } } else evo.t = Math.min(n - 1, evo.t + dt * evo.speed / EVO_MS); }
+  else { evo.zoom = evo.cw < 260 ? 1 : Math.min(1, (evo.zoom || 0) + dt / 1600); evo.win = evo.cw < 260 ? 0 : evoEase(evo.zoom); if(evo.zoom >= 1){ evo.playing = false; } }   // final : les semaines entières d'un coup d'œil
+  evoDraw();
+  if(evo.playing) evo.raf = requestAnimationFrame(evoTick);
+}
+function evoPlay(){ if(!evo.weeks.length) return; if(evo.t >= evo.weeks.length - 1) evo.t = 0; evo.win = 0; evo.zoom = 0; evo.playing = true; evo.last = performance.now(); cancelAnimationFrame(evo.raf); evo.raf = requestAnimationFrame(evoTick); }
+function evoPause(){ evo.playing = false; cancelAnimationFrame(evo.raf); if(document.getElementById('evoCanvas') && evo.weeks.length) evoDraw(); }
+function evoToggle(){ if(evo.playing) evoPause(); else evoPlay(); }
+function evoSeek(v){ evo.playing = false; cancelAnimationFrame(evo.raf); evo.win = 0; evo.t = Math.max(0, Math.min(evo.weeks.length - 1, v)); evoDraw(); }
+function evoSet(id, v){
+  if(id === 'speed'){ evo.speed = +v; return; }
+  const t = evo.t, was = evo.playing; evo[id] = id === 'top' ? +v : v;
+  evoPause(); evoCompute(); evo.t = t; evo.done = null; evoBuild(); if(was) evoPlay();
+}
+function evoFullscreen(){ const s = document.getElementById('evoStage'); if(document.fullscreenElement) document.exitFullscreen(); else if(s && s.requestFullscreen) s.requestFullscreen().catch(() => {}); }
+document.addEventListener('fullscreenchange', () => setTimeout(evoResize, 60));
+window.addEventListener('resize', () => { if(evoVisible()) evoResize(); });
 function mktShowTab(t){
   mktTab = t;
   document.querySelectorAll('#mktTabs .mkt-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   const main = document.getElementById('playlistMainView'), view = document.getElementById('marketingView');
   if(main) main.style.display = t === 'playlist' ? '' : 'none';
   if(view) view.style.display = t === 'marketing' ? '' : 'none';
+  const ev = document.getElementById('evolutionView'); if(ev) ev.style.display = t === 'evolution' ? '' : 'none';
+  if(t === 'evolution') evoOpen(); else evoPause();
   if(t === 'marketing'){ renderMarketingPage(); mktLoadDrive(); }
   else if(typeof renderPlaylistPage === 'function') renderPlaylistPage();
 }
