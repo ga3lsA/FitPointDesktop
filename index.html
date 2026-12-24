@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.373';
-const FPA_BUILD_ISO = '2026-12-23T20:53:52Z';
+const FPA_VERSION   = 'v30.374';
+const FPA_BUILD_ISO = '2026-12-24T18:42:20Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48267,6 +48267,19 @@ function renderAnalyseRefTargetBar(){
 .evo-n b{font-size:15px;color:#fff}
 .evo-end{display:flex;gap:8px 28px;flex-wrap:wrap;font-size:13.5px;color:#D3DDF0;min-height:22px;margin-top:10px}
 .evo-end b{color:#fff}
+.evv-dlg{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));color:var(--navy);background:var(--white);margin:auto}
+.evv-dlg::backdrop{background:rgba(11,29,58,.6)}
+.evv-dlg h3{font-family:var(--font-display);font-size:20px;font-weight:800;margin:0 0 4px}
+.evv-sub{font-size:13px;line-height:1.5;color:var(--text2);margin:0 0 16px}
+.evv-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.evv-grid label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--text2);min-width:0}
+.evv-grid select{width:100%;padding:10px;font-size:14px;border:1.5px solid var(--border);border-radius:9px;background:var(--white);color:var(--navy)}
+.evv-wide{grid-column:1/-1}
+.evv-info{font-size:13.5px;line-height:1.55;background:var(--bg);border-radius:10px;padding:11px 13px;overflow-wrap:anywhere}
+.evv-info.bad{color:#B42318}
+.evv-bar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin-top:12px}.evv-bar i{display:block;height:100%;width:0;background:#00B8C8}
+.evv-btns{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px}
+.evv-btns>*{min-height:42px;padding:0 18px!important;font-size:14px!important;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .evo-note{font-size:12px;line-height:1.5;color:var(--text2);margin:10px 4px}
 .evo-msg{background:#0B1D3A;color:#fff;border-radius:16px;padding:70px 24px;text-align:center;font-size:14.5px;line-height:1.6;font-weight:600}
 .evo-bar{height:6px;max-width:320px;margin:16px auto 0;border-radius:6px;background:#1D3863;overflow:hidden}.evo-bar i{display:block;height:100%;background:#00B8C8}
@@ -52240,6 +52253,7 @@ function evoBuild(){
       ${sel('speed', 'Vitesse', [[0.5, 'Lente'], [1, 'Normale'], [2, 'Rapide']], evo.speed)}
       ${sel('scope', 'Afficher', [['playlist', 'Currents et nouveautés'], ['all', 'Toute la programmation']], evo.scope)}
       ${document.fullscreenEnabled ? '<button type="button" class="evo-full" onclick="evoFullscreen()">Plein écran</button>' : ''}
+      <button type="button" class="evo-full" onclick="evoVideoOpen()">Exporter en vidéo</button>
     </div>
     <div id="evoRows"></div>
     <div id="evoEnd" class="evo-end"></div>
@@ -52322,6 +52336,196 @@ function evoSet(id, v){
 function evoFullscreen(){ const s = document.getElementById('evoStage'); if(document.fullscreenElement) document.exitFullscreen(); else if(s && s.requestFullscreen) s.requestFullscreen().catch(() => {}); }
 document.addEventListener('fullscreenchange', () => setTimeout(evoResize, 60));
 window.addEventListener('resize', () => { if(evoVisible()) evoResize(); });
+/* ══ Évolution → vidéo verticale 1080 × 1920 (v30.374) ═════════════════════
+   Les images sont redessinées une par une sur un canevas puis encodées en
+   H.264 (WebCodecs) et rangées dans un MP4 : le résultat est régulier quelle
+   que soit la vitesse de l'ordinateur. Rien n'est envoyé sur internet. */
+const EVV = { W: 1080, H: 1920, FPS: 30, X: 40, Y0: 336, RH: 77, HOLD_IN: 0.8, HOLD_OUT: 2.2, BPS: 6e6 };
+const evv = { busy: false, cancel: false, url: null };
+const EVV_FONT = '"Plus Jakarta Sans", Inter, sans-serif';
+/** Laisse respirer la page sans être ralenti quand l'onglet passe en arrière-plan. */
+const evvYield = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+const evvSecs = (n, speed) => (n - 1) * EVO_MS / speed / 1000 + EVV.HOLD_IN + EVV.HOLD_OUT;
+const evvYear = w => { const p = analyseParseWeekLabel(w.weekLabel); return (p && p.year) || String(w.weekEnd || '').slice(0, 4); };
+const evvTitle = b => 'Playlist ' + STATION_LABELS[evo.st] + ' ' + evvYear(evo.weeks[b].w);
+
+function evoVideoOpen(){
+  if(!evo.weeks.length || evv.busy) return;
+  evoPause();
+  let d = document.getElementById('evvDialog'); if(d) d.remove();
+  d = document.createElement('dialog'); d.id = 'evvDialog'; d.className = 'evv-dlg'; d.setAttribute('aria-labelledby', 'evvH');
+  const n = evo.weeks.length, opts = cur => evo.weeks.map((x, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${escHtml(x.w.weekLabel)}</option>`).join('');
+  d.innerHTML = `<h3 id="evvH">Exporter en vidéo</h3>
+    <p class="evv-sub">Format vertical 9:16 pour mobile. La sélection de titres est celle affichée à l'écran.</p>
+    <div id="evvForm"><div class="evv-grid">
+      <label>De la semaine<select id="evvA" onchange="evvInfo()">${opts(0)}</select></label>
+      <label>À la semaine<select id="evvB" onchange="evvInfo()">${opts(n - 1)}</select></label>
+      <label class="evv-wide">Vitesse<select id="evvS" onchange="evvInfo()">${[[0.5, 'Lente'], [1, 'Normale'], [2, 'Rapide']].map(([v, t]) => `<option value="${v}"${v === evo.speed ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    </div></div>
+    <div id="evvInfo" class="evv-info" aria-live="polite"></div>
+    <div id="evvBar" class="evv-bar" hidden><i></i></div>
+    <div class="evv-btns" id="evvBtns"><button type="button" class="btn-ghost" onclick="evvClose()">Annuler</button><button type="button" class="btn-primary" id="evvGo" onclick="evvRun()">Créer la vidéo</button></div>`;
+  d.addEventListener('cancel', e => { e.preventDefault(); evvClose(); });
+  document.body.appendChild(d); d.showModal(); evvInfo();
+}
+function evvClose(){
+  if(evv.busy){ evv.cancel = true; return; }
+  const d = document.getElementById('evvDialog'); if(d){ d.close(); d.remove(); }
+  if(evv.url){ URL.revokeObjectURL(evv.url); evv.url = null; }
+}
+function evvInfo(){
+  const a = +document.getElementById('evvA').value, b = +document.getElementById('evvB').value, sp = +document.getElementById('evvS').value, go = document.getElementById('evvGo'), box = document.getElementById('evvInfo');
+  const ok = b > a; go.disabled = !ok; box.classList.toggle('bad', !ok);
+  if(!ok){ box.textContent = 'La semaine de fin doit être après la semaine de début.'; return; }
+  const s = Math.round(evvSecs(b - a + 1, sp));
+  box.innerHTML = `<b>${escHtml(evvTitle(b))}</b><br>${b - a + 1} semaines · durée ${s >= 60 ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') : s + ' s'}`;
+}
+
+/** Image utilisable dans une vidéo (le serveur doit l'autoriser) ; null sinon. */
+function evvImg(src){
+  return new Promise(res => {
+    const im = new Image(), end = v => { clearTimeout(t); res(v); }, t = setTimeout(() => end(null), 15000);
+    if(!/^(data|blob):/.test(src)){ im.crossOrigin = 'anonymous'; src += (src.includes('?') ? '&' : '?') + 'fpav=1'; }   // adresse distincte : la copie en cache n'a pas l'autorisation
+    im.onload = () => end(im); im.onerror = () => end(null); im.src = src;
+  });
+}
+function evvFit(g, txt, max){
+  if(g.measureText(txt).width <= max) return txt;
+  let lo = 0, hi = txt.length; while(lo < hi){ const m = (lo + hi + 1) >> 1; if(g.measureText(txt.slice(0, m).trimEnd() + '…').width <= max) lo = m; else hi = m - 1; }
+  return txt.slice(0, lo).trimEnd() + '…';
+}
+/** Carte d'un titre dessinée une seule fois (fond, pochette, titre, artiste). */
+function evvCard(s, im){
+  const w = EVV.W - EVV.X * 2, h = EVV.RH - 6, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.beginPath(); g.roundRect(0, 0, w, h, 14); g.clip();
+  g.fillStyle = '#0B1D3A'; g.fillRect(0, 0, w, h); g.globalAlpha = 0.28; g.fillStyle = s.color; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  const x = 76; g.imageSmoothingQuality = 'high';
+  if(im){ const k = Math.min(im.naturalWidth, im.naturalHeight); g.drawImage(im, (im.naturalWidth - k) / 2, (im.naturalHeight - k) / 2, k, k, x, 0, h, h); }
+  else { g.fillStyle = s.color; g.fillRect(x, 0, h, h); g.fillStyle = '#0B1D3A'; g.font = '800 38px ' + EVV_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((s.title || '?').charAt(0), x + h / 2, h / 2 + 2); }
+  const tx = x + h + 20, max = w - tx - 130; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#fff'; g.font = '800 29px ' + EVV_FONT; g.fillText(evvFit(g, s.title, max), tx, 33);
+  g.fillStyle = '#DCE5F4'; g.font = '500 23px ' + EVV_FONT; g.fillText(evvFit(g, s.artist, max), tx, 61);
+  return c;
+}
+/** Une image de la vidéo. t = position dans les semaines retenues (0 … n − 1). */
+function evvFrame(g, V, t){
+  const { W, H, X, Y0, RH } = EVV, wk = V.weeks, n = wk.length, i = Math.min(n - 1, Math.floor(t)), j = Math.min(n - 1, i + 1), A = wk[i], B = wk[j], f = evoSlide(t - i), wi = Math.min(n - 1, Math.round(t)), cur = wk[wi], prv = wi ? wk[wi - 1] : null, out = evo.top + 1;
+  g.globalAlpha = 1; g.fillStyle = '#0B1D3A'; g.fillRect(0, 0, W, H);
+  // cartes : ceux qui montent sont dessinés en dernier, donc devant
+  const list = [...new Set([...A.rank.keys(), ...B.rank.keys()])].map(k => ({ k, a: A.rank.get(k), b: B.rank.get(k) })).sort((x, y) => ((x.a || out) - (x.b || out)) - ((y.a || out) - (y.b || out)));
+  g.textBaseline = 'alphabetic';
+  for(const { k, a, b } of list){
+    const o = a && b ? 1 : a ? 1 - f : f; if(o < 0.01) continue;
+    const y = Y0 + ((a || out) + ((b || out) - (a || out)) * f - 1) * RH, r = cur.rank.get(k), old = prv && prv.rank.get(k), d = r && old ? old - r : 0;
+    g.globalAlpha = o; g.drawImage(V.cards.get(k), X, y);
+    if(!r) continue;
+    g.fillStyle = '#fff'; g.font = '800 34px ' + EVV_FONT; g.textAlign = 'right'; g.fillText(r, X + 60, y + 48);
+    const m = prv && !old ? 'Entrée' : d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + -d : '';
+    if(m){ g.fillStyle = d > 0 ? '#7BF0BC' : d < 0 ? '#FFB3AB' : '#FFE08A'; g.font = '800 25px ' + EVV_FONT; g.fillText(m, W - X - 22, y + 45); }
+  }
+  // en-tête par-dessus, bas de l'image masqué pour les sorties
+  g.globalAlpha = 1; g.fillStyle = '#0B1D3A'; g.fillRect(0, 0, W, Y0 - 4); g.fillRect(0, Y0 + evo.top * RH, W, H);
+  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '800 ' + V.titlePx + 'px ' + EVV_FONT; g.fillText(V.title, X, 122);
+  const tx = evoWeekText(cur.w); g.fillStyle = '#8FE3EC'; g.font = '800 46px ' + EVV_FONT; g.fillText(tx[0], X, 212);
+  g.fillStyle = '#DCE5F4'; g.font = '500 30px ' + EVV_FONT; g.fillText(tx[1], X, 260);
+  if(V.logo){ const w = 250, h = Math.round(w * V.logo.naturalHeight / V.logo.naturalWidth); g.save(); g.beginPath(); g.roundRect(W - X - w, 60, w, h, 18); g.clip(); g.drawImage(V.logo, W - X - w, 60, w, h); g.restore(); }
+  g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(X, 294, W - X * 2, 6); g.fillStyle = '#00B8C8'; g.fillRect(X, 294, (W - X * 2) * (n > 1 ? t / (n - 1) : 1), 6);
+}
+
+/* ── Fichier MP4 (une piste H.264), index en tête pour une lecture immédiate ── */
+function evvMp4(samples, avcC, W, H, fps){
+  const u32 = (...a) => { const b = new Uint8Array(a.length * 4), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint32(i * 4, x >>> 0)); return b; };
+  const u16 = (...a) => { const b = new Uint8Array(a.length * 2), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint16(i * 2, x & 0xffff)); return b; };
+  const str = s => Uint8Array.from(s, c => c.charCodeAt(0)), zero = n => new Uint8Array(n);
+  const box = (type, ...parts) => { const len = parts.reduce((s, p) => s + p.length, 8), b = new Uint8Array(len); b.set(u32(len)); b.set(str(type), 4); let o = 8; parts.forEach(p => { b.set(p, o); o += p.length; }); return b; };
+  const TS = fps * 1000, n = samples.length, dur = n * 1000, mv = Math.round(n / fps * 1000), mtx = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+  const offs = samples.map((s, i) => s.f - i), ctts = offs.some(x => x) ? [box('ctts', u32(0x01000000, n, ...offs.flatMap(x => [1, x * 1000])))] : [];
+  const ftyp = box('ftyp', str('isom'), u32(0x200), str('isomiso2avc1mp41'));
+  const moov = at => box('moov',
+    box('mvhd', u32(0, 0, 0, 1000, mv, 0x10000), u16(0x100, 0), u32(0, 0), mtx, zero(24), u32(2)),
+    box('trak', box('tkhd', u32(3, 0, 0, 1, 0, mv, 0, 0), u16(0, 0, 0, 0), mtx, u32(W * 65536, H * 65536)),
+      box('mdia', box('mdhd', u32(0, 0, 0, TS, dur), u16(0x55c4, 0)), box('hdlr', u32(0, 0), str('vide'), zero(12), str('FPA\0')),
+        box('minf', box('vmhd', u32(1), zero(8)), box('dinf', box('dref', u32(0, 1), box('url ', u32(1)))),
+          box('stbl', box('stsd', u32(0, 1), box('avc1', zero(6), u16(1), zero(16), u16(W, H), u32(0x480000, 0x480000, 0), u16(1), zero(32), u16(24, 0xffff), box('avcC', avcC))),
+            box('stts', u32(0, 1, n, 1000)), ...ctts,
+            box('stss', u32(0, samples.filter(s => s.key).length, ...samples.flatMap((s, i) => s.key ? [i + 1] : []))),
+            box('stsc', u32(0, 1, 1, n, 1)), box('stsz', u32(0, 0, n, ...samples.map(s => s.data.length))), box('stco', u32(0, 1, at)))))));
+  const size = samples.reduce((s, x) => s + x.data.length, 8), at = ftyp.length + moov(0).length + 8;
+  return new Blob([ftyp, moov(at), u32(size), str('mdat'), ...samples.map(s => s.data)], { type: 'video/mp4' });
+}
+async function evvConfig(){
+  if(typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+  for(const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']){
+    const c = { codec, width: EVV.W, height: EVV.H, bitrate: EVV.BPS, framerate: EVV.FPS, avc: { format: 'avc' } };
+    try{ if((await VideoEncoder.isConfigSupported(c)).supported) return c; }catch(e){}
+  }
+  return null;
+}
+async function evvRun(){
+  const a = +document.getElementById('evvA').value, b = +document.getElementById('evvB').value, speed = +document.getElementById('evvS').value;
+  if(evv.busy || b <= a) return;
+  const info = document.getElementById('evvInfo'), bar = document.getElementById('evvBar'), btns = document.getElementById('evvBtns');
+  const step = (txt, p) => { info.textContent = txt; bar.firstElementChild.style.width = p + '%'; };
+  const stop = () => { if(evv.cancel) throw Object.assign(new Error('annulé'), { cancelled: true }); };
+  let enc = null;
+  evv.busy = true; evv.cancel = false; bar.hidden = false; document.getElementById('evvForm').hidden = true;
+  btns.innerHTML = '<button type="button" class="btn-ghost" onclick="evvClose()">Arrêter</button>';
+  try{
+    step('Préparation…', 0);
+    const cfg = await evvConfig();
+    if(!cfg) throw new Error('ce navigateur ne sait pas créer de MP4. Utilisez Chrome, Edge ou Safari à jour.');
+    // Copie des données : l'écran peut changer pendant l'export
+    const V = { weeks: evo.weeks.slice(a, b + 1), cards: new Map(), title: evvTitle(b), titlePx: 62 }, st = evo.st, songs = new Map();
+    V.weeks.forEach(w => w.rank.forEach((r, k) => songs.set(k, evo.songs.get(k))));
+    try{ await Promise.race([Promise.all(['800 30px ', '500 24px '].map(f => document.fonts.load(f + '"Plus Jakarta Sans"', 'Éà▲'))), new Promise(r => setTimeout(r, 4000))]); }catch(e){}
+    const src = document.querySelector('img[data-fpa-logo-src="' + (st === 'RFM' ? 'rfm' : 'e2') + '"]'); V.logo = src ? await evvImg(src.src) : null;
+    // Pochettes
+    const keys = [...songs.keys()], limit = performance.now() + 120000; let next = 0, done = 0, missing = 0;
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while(next < keys.length && !evv.cancel){
+        const k = keys[next++], s = songs.get(k); let im = null, left = limit - performance.now();
+        if(left > 0) try{ const u = s.cover || await Promise.race([fetchItunesArtwork(s.title, s.artist), new Promise(r => setTimeout(() => r(null), left))]); if(u) im = await evvImg(u); }catch(e){}
+        if(!im) missing++;
+        V.cards.set(k, evvCard(s, im)); step('Pochettes ' + ++done + ' / ' + keys.length, done / keys.length * 20);
+      }
+    }));
+    stop();
+    const cv = document.createElement('canvas'); cv.width = EVV.W; cv.height = EVV.H; const g = cv.getContext('2d', { alpha: false });
+    g.font = '800 62px ' + EVV_FONT; const tw = g.measureText(V.title).width, maxW = EVV.W - EVV.X * 2 - 280; if(tw > maxW) V.titlePx = Math.floor(62 * maxW / tw);
+    // Encodage
+    const total = Math.round(evvSecs(V.weeks.length, speed) * EVV.FPS), samples = []; let avcC = null, fail = null;
+    enc = new VideoEncoder({ error: e => { fail = e; }, output: (c, meta) => {
+      const d = meta && meta.decoderConfig && meta.decoderConfig.description; if(d) avcC = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice() : new Uint8Array(d).slice();
+      const data = new Uint8Array(c.byteLength); c.copyTo(data); samples.push({ data, key: c.type === 'key', f: Math.round(c.timestamp * EVV.FPS / 1e6) });
+    } });
+    enc.configure(cfg);
+    const perWeek = EVO_MS / speed / 1000 * EVV.FPS, lead = EVV.HOLD_IN * EVV.FPS;
+    for(let f = 0; f < total; f++){
+      stop(); if(fail) throw fail;
+      evvFrame(g, V, Math.max(0, Math.min(V.weeks.length - 1, (f - lead) / perWeek)));
+      const fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / EVV.FPS), duration: Math.round(1e6 / EVV.FPS) });
+      enc.encode(fr, { keyFrame: f % (EVV.FPS * 2) === 0 }); fr.close();
+      if(f % 5 === 0) step('Création de la vidéo… ' + Math.round(f / total * 100) + ' %', 20 + f / total * 80);
+      do { await evvYield(); } while(enc.encodeQueueSize > 8 && !fail && !evv.cancel);
+    }
+    await enc.flush(); if(fail) throw fail; if(!avcC || !samples.length) throw new Error('encodage vide');
+    const blob = evvMp4(samples, avcC, EVV.W, EVV.H, EVV.FPS), name = V.title.replace(/\s+/g, '_') + '.mp4';
+    evv.url = URL.createObjectURL(blob); evv.file = new File([blob], name, { type: 'video/mp4' });
+    const share = !!(navigator.canShare && navigator.canShare({ files: [evv.file] }));
+    bar.hidden = true;
+    info.innerHTML = `<b>Vidéo prête</b><br>${escHtml(name)} · ${(blob.size / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo${missing ? '<br>' + missing + ' pochette' + (missing > 1 ? 's' : '') + ' sur ' + keys.length + ' indisponible' + (missing > 1 ? 's' : '') + ', remplacée' + (missing > 1 ? 's' : '') + ' par une initiale.' : ''}`;
+    btns.innerHTML = `<button type="button" class="btn-ghost" onclick="evvClose()">Fermer</button>${share ? '<button type="button" class="btn-ghost" onclick="evvShare()">Partager</button>' : ''}<a class="btn-primary" id="evvSave" href="${evv.url}" download="${escHtml(name)}">Enregistrer</a>`;
+    document.getElementById('evvSave').focus();
+  }catch(e){
+    evv.busy = false;
+    if(e && e.cancelled){ evvClose(); return; }
+    console.error('Évolution — vidéo', e); bar.hidden = true; info.classList.add('bad');
+    info.textContent = 'Export impossible : ' + (e && e.message || e);
+    btns.innerHTML = '<button type="button" class="btn-ghost" onclick="evvClose()">Fermer</button>';
+  }finally{ evv.busy = false; if(enc && enc.state !== 'closed') try{ enc.close(); }catch(e){} }
+}
+async function evvShare(){ try{ await navigator.share({ files: [evv.file], title: evv.file.name.replace(/\.mp4$/, '').replace(/_/g, ' ') }); }catch(e){ if(e.name !== 'AbortError') showToast('Partage impossible : utilisez « Enregistrer »', 'err'); } }
+
 function mktShowTab(t){
   mktTab = t;
   document.querySelectorAll('#mktTabs .mkt-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
