@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.374';
-const FPA_BUILD_ISO = '2026-12-24T18:42:20Z';
+const FPA_VERSION   = 'v30.375';
+const FPA_BUILD_ISO = '2026-12-24T18:59:28Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -48235,6 +48235,8 @@ function renderAnalyseRefTargetBar(){
 <style id="fpaDailyProgCss">
 .dp-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .dp-hour{content-visibility:auto}
+/* v30.375 — Check : alertes de nuit discrètes dans le conducteur */
+.dp-band-night .dp-band-warn{background:transparent!important;color:rgba(255,255,255,.6)!important;border:0!important;box-shadow:none!important;font-weight:600!important}
 /* v30.370 — Playlist : Évolution */
 .evo-stage{background:#0B1D3A;color:#fff;border-radius:16px;padding:20px 22px 16px;overflow:hidden}
 .evo-stage:fullscreen{border-radius:0;overflow:auto;padding:22px 32px}
@@ -49294,7 +49296,7 @@ function dailyProgListHtml(day, hourAggs){
   const pos = new Map(day.items.map((x, i) => [x, i]));
   const body = hourAggs.map(({ h, items, agg }) => {
     const hf = dailyCheckFlagsFor(day.date).hours[h];
-    const band = `<div id="dailyHour_${h}" class="dp-band${hf ? ' dp-band-flag' : ''}" ${hf ? `title="${escHtml(hf.join('\n'))}"` : ''} style="scroll-margin-top:120px;display:grid;grid-template-columns:${gridCols};gap:4px;align-items:center;padding:8px 12px;font-size:11px">
+    const band = `<div id="dailyHour_${h}" class="dp-band${hf ? (dckIsDayHour(h) ? ' dp-band-flag' : ' dp-band-night') : ''}" ${hf ? `title="${escHtml(hf.join('\n'))}"` : ''} style="scroll-margin-top:120px;display:grid;grid-template-columns:${gridCols};gap:4px;align-items:center;padding:8px 12px;font-size:11px">
         <div style="font-family:var(--font-display);font-size:15px;font-weight:800;color:#fff">${String(h).padStart(2,'0')}h</div>
         <div style="grid-column:2 / 7;color:rgba(255,255,255,.72);font-weight:700;min-width:0;display:flex;flex-wrap:wrap;align-items:center;row-gap:4px">${items.length} titre${items.length > 1 ? 's' : ''}${typeof dailyFmtBandHtml === 'function' ? dailyFmtBandHtml(items) : ' · moyennes de l\'heure'}${hf ? ` <span class="dp-band-warn">⚠ ${escHtml(hf.map(x => x.split(' :')[0]).join(' · '))}</span>` : ''}</div>
         <div style="text-align:right">${dailyProgFmt(fitM, agg.fit)}</div>
@@ -49305,8 +49307,8 @@ function dailyProgListHtml(day, hourAggs){
       const i = pos.get(it);
       const s = dailyScoresFor(it.title, it.artist, day.date);
       const rf = dailyCheckFlagsFor(day.date).items[i];
-      return `<div id="dpRow_${i}" data-i="${i}" class="fpa-row dp-row${i === dailyProgSelIdx ? ' dp-sel' : ''}${rf ? ' dp-flag' : ''}" ${rf ? `title="${escHtml(rf.join('\n'))}"` : ''} onclick="dailyProgRowClick(event,this)" ondblclick="dailyProgOpenFull()" style="display:grid;grid-template-columns:${gridCols};gap:4px;align-items:center;padding:8px 12px 8px 9px;border-top:1px solid var(--border);font-size:12px;cursor:pointer">
-        <div style="color:${rf ? '#B45309' : 'var(--muted)'};font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap">${rf ? '⚠ ' : ''}${it.time}</div>
+      return `<div id="dpRow_${i}" data-i="${i}" class="fpa-row dp-row${i === dailyProgSelIdx ? ' dp-sel' : ''}${rf ? (dckIsDayHour(it.hour) ? ' dp-flag' : ' dp-flag-night') : ''}" ${rf ? `title="${escHtml(rf.join('\n'))}"` : ''} onclick="dailyProgRowClick(event,this)" ondblclick="dailyProgOpenFull()" style="display:grid;grid-template-columns:${gridCols};gap:4px;align-items:center;padding:8px 12px 8px 9px;border-top:1px solid var(--border);font-size:12px;cursor:pointer">
+        <div style="color:${rf && dckIsDayHour(it.hour) ? '#B45309' : 'var(--muted)'};font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap">${rf ? '⚠ ' : ''}${it.time}</div>
         <div>${typeof spotifyLink === 'function' ? spotifyLink(it.artist, it.title) : ''}</div>
         <div>${typeof comiteCheckbox === 'function' ? comiteCheckbox(it.title, it.artist) : ''}</div>
         <div>${dailyProgMatchBadge(it, s)}</div>
@@ -50127,6 +50129,24 @@ function dckAlertRow(a, color, inHourView){
   return `<div onclick="${target}" title="Afficher dans le conducteur" class="dck-alert" style="--c:${color}">
     <span class="dck-dot"></span><span style="flex:1;min-width:0">${dckAlertHtml(a.text, inHourView)}</span><span class="dck-go">→</span></div>`;
 }
+/* v30.375 — 6h-20h : heures de forte audience, en grand et en premier. Le reste
+   (20h-6h) est regroupé à part, discret et replié. */
+const DCK_DAY_FROM = 6, DCK_DAY_TO = 20;
+const dckIsDayHour = h => { const x = ((+h % 24) + 24) % 24; return x >= DCK_DAY_FROM && x < DCK_DAY_TO; };
+/** Heure d'une alerte : à cheval sur les deux créneaux, elle compte en journée. undefined = toute la journée. */
+function dckAlertHour(a, day){
+  if(a.items && a.items.length){
+    const hs = a.items.map(i => day.items[i]).filter(Boolean).map(x => x.hour);
+    if(hs.length){ const d = hs.find(dckIsDayHour); return d === undefined ? hs[0] : d; }
+  }
+  return a.hour;
+}
+const dckIsNight = (a, day) => { const h = dckAlertHour(a, day); return h !== undefined && !dckIsDayHour(h); };
+const dckCount = n => n + ' alerte' + (n > 1 ? 's' : '');
+/** Bloc « nuit » repliable ; son état est conservé quand le rapport se redessine. */
+function dckNightHtml(id, label, n, inner){
+  return `<details class="dck-night" ${dailyCheckReport.open['n:' + id] ? 'open' : ''} ontoggle="if(dailyCheckReport) dailyCheckReport.open['n:${id}'] = this.open"><summary>${label} <span>${dckCount(n)}</span></summary>${inner}</details>`;
+}
 function dailyCheckShowReport(day, results){
   dailyCheckReport = { day, results, view: (dailyCheckReport && dailyCheckReport.view) || 'rule', group: null, open: {} };
   dailyCheckRenderReport();
@@ -50148,16 +50168,17 @@ function dailyCheckRenderReport(keepScroll){
   const gOf = r => dailyCheckGroupOf(r.rule);
   const shown = active.filter(r => !R.group || gOf(r) === R.group);
   const total = active.reduce((n, r) => n + r.alerts.length, 0);
-  const nAlertRules = active.filter(r => r.alerts.length).length;
+  const dayOf = r => r.alerts.filter(a => !dckIsNight(a, day)), nightOf = r => r.alerts.filter(a => dckIsNight(a, day));
+  const totalDay = active.reduce((n, r) => n + dayOf(r).length, 0), totalNight = total - totalDay;
 
   // ── tuiles par groupe
   const tilesArr = DAILY_CHECK_GROUPS.map(g => {
     const rs = active.filter(r => gOf(r) === g.id);
     if(!rs.length) return '';
-    const n = rs.reduce((t, r) => t + r.alerts.length, 0), sel = R.group === g.id, col = DCK_GROUP_COLORS[g.id];
+    const n = rs.reduce((t, r) => t + dayOf(r).length, 0), nn = rs.reduce((t, r) => t + nightOf(r).length, 0), sel = R.group === g.id, col = DCK_GROUP_COLORS[g.id];
     return `<button onclick="dailyCheckSetGroup('${g.id}')" title="${sel ? 'Retirer le filtre' : 'Ne montrer que ce groupe'}" style="min-width:0;text-align:left;cursor:pointer;font-family:inherit;border-radius:10px;padding:8px 10px;border:1.5px solid ${sel ? col : 'var(--border)'};background:${sel ? col + '14' : 'var(--white)'}">
       <div style="font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escHtml(g.label)}">${g.icon} ${escHtml(g.short || g.label)}</div>
-      <div style="display:flex;align-items:baseline;gap:5px;margin-top:2px"><span style="font-size:20px;font-weight:800;color:${n ? col : '#1E7A3C'};font-variant-numeric:tabular-nums">${n || '✓'}</span><span style="font-size:10.5px;color:var(--muted)">${n ? 'alerte' + (n > 1 ? 's' : '') : 'OK'}</span></div>
+      <div style="display:flex;align-items:baseline;gap:5px;margin-top:2px"><span style="font-size:20px;font-weight:800;color:${n ? col : '#1E7A3C'};font-variant-numeric:tabular-nums">${n || '✓'}</span><span style="font-size:10.5px;color:var(--muted)">${n ? 'alerte' + (n > 1 ? 's' : '') : 'OK'}${nn ? ' <span style="white-space:nowrap">+ ' + nn + ' nuit</span>' : ''}</span></div>
     </button>`;
   });
 
@@ -50166,16 +50187,18 @@ function dailyCheckRenderReport(keepScroll){
     const col = DCK_GROUP_COLORS[gOf(r)] || '#B45309';
     const params = r.rule.params.map(pa => pa.label.replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' ' + (pa.type === 'bool' ? (r.conf.params[pa.id] ? 'oui' : 'non') : r.conf.params[pa.id])).join(' · ');
     const open = !!R.open[r.rule.id], LIM = 5;
-    const list = (open ? r.alerts : r.alerts.slice(0, LIM)).map(a => dckAlertRow(a, col)).join('');
-    const more = r.alerts.length > LIM ? `<button onclick="dailyCheckToggleOpen('${r.rule.id}')" class="dck-more">${open ? '▴ Réduire' : '▾ Afficher les ' + (r.alerts.length - LIM) + ' autres'}</button>` : '';
+    const D = dayOf(r), N = nightOf(r);
+    const list = (open ? D : D.slice(0, LIM)).map(a => dckAlertRow(a, col)).join('');
+    const more = D.length > LIM ? `<button onclick="dailyCheckToggleOpen('${r.rule.id}')" class="dck-more">${open ? '▴ Réduire' : '▾ Afficher les ' + (D.length - LIM) + ' autres'}</button>` : '';
     return `<div class="dck-card" style="border-left-color:${col}">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13px;font-weight:800;color:var(--navy)">${r.rule.icon} ${escHtml(r.rule.label)}</span>
-        <span style="font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:20px;background:${col}1A;color:${col}">${r.alerts.length}</span>
+        <span style="font-size:14.5px;font-weight:800;color:var(--navy)">${r.rule.icon} ${escHtml(r.rule.label)}</span>
+        <span style="font-size:12px;font-weight:800;padding:1px 8px;border-radius:20px;background:${col}1A;color:${col}">${D.length}</span>
         <span title="${escHtml(params)}" style="margin-left:auto;font-size:10px;color:var(--muted);max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(params)}</span>
       </div>
       ${r.note ? `<div style="font-size:10.5px;color:var(--muted);margin-top:2px">${escHtml(r.note)}</div>` : ''}
       <div style="margin-top:6px">${list}</div>${more}
+      ${N.length ? dckNightHtml(r.rule.id, 'Nuit', N.length, N.map(a => dckAlertRow(a, 'var(--muted)')).join('')) : ''}
     </div>`;
   };
   const okRules = shown.filter(r => !r.alerts.length);
@@ -50183,46 +50206,69 @@ function dailyCheckRenderReport(keepScroll){
       <summary style="cursor:pointer;font-weight:700;color:#1E7A3C">✓ ${okRules.length} règle${okRules.length > 1 ? 's' : ''} sans alerte</summary>
       <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px">${okRules.map(r => `<div><span style="color:var(--navy);font-weight:700">${r.rule.icon} ${escHtml(r.rule.label)}</span>${r.note ? ` <span style="color:var(--muted)">— ${escHtml(r.note)}</span>` : ''}</div>`).join('')}</div>
     </details>` : '';
-  const byRule = shown.filter(r => r.alerts.length).map(ruleCard).join('') || (total ? '' : '');
+  const nightOnly = shown.filter(r => r.alerts.length && !dayOf(r).length), nNO = nightOnly.reduce((n, r) => n + r.alerts.length, 0);
+  const dayOk = `<div class="dck-dayok">✓ Aucune alerte entre ${DCK_DAY_FROM}h et ${DCK_DAY_TO}h</div>`;
+  const byRule = !shown.some(r => r.alerts.length) ? '' : (shown.filter(r => dayOf(r).length).map(ruleCard).join('') || dayOk)
+    + (nNO ? dckNightHtml('only', 'Règles en alerte la nuit seulement', nNO, nightOnly.map(r => `<div class="dck-nrule">${escHtml(r.rule.label)}</div>` + r.alerts.map(a => dckAlertRow(a, 'var(--muted)')).join('')).join('')) : '');
 
   // ── vue par heure
   const byHourMap = {};
   shown.forEach(r => r.alerts.forEach(a => {
-    let h = a.hour; if(h === undefined && a.items && a.items.length) h = day.items[a.items[0]].hour;
+    const h = dckAlertHour(a, day);
     (byHourMap[h === undefined ? 'x' : h] = byHourMap[h === undefined ? 'x' : h] || []).push({ a, r });
   }));
   const hours = Object.keys(byHourMap).filter(h => h !== 'x').map(Number).sort((x, y) => x - y);
-  const byHour = hours.map(h => {
+  const hourRow = h => {
     const L = byHourMap[h];
     return `<div class="dck-hour">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-        <span style="font-size:14px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;width:38px">${String(h).padStart(2, '0')}h</span>
-        <span style="font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:20px;background:#FEF3C7;color:#B45309">${L.length}</span>
+        <span class="dck-h">${h === 'x' ? 'Jour' : String(h).padStart(2, '0') + 'h'}</span>
+        <span class="dck-n" style="font-size:12px;font-weight:800;padding:1px 8px;border-radius:20px;background:#FEF3C7;color:#B45309">${L.length}</span>
         <span style="display:flex;gap:4px;flex-wrap:wrap">${[...new Set(L.map(x => x.r))].map(r => `<span title="${escHtml(r.rule.label)}" style="font-size:10px;padding:1px 6px;border-radius:5px;background:${DCK_GROUP_COLORS[gOf(r)]}14;color:${DCK_GROUP_COLORS[gOf(r)]};font-weight:700;white-space:nowrap">${r.rule.icon} ${escHtml(dckShortLabel(r.rule))}</span>`).join('')}</span>
       </div>
       ${L.map(x => dckAlertRow(x.a, DCK_GROUP_COLORS[gOf(x.r)], true)).join('')}
     </div>`;
-  }).join('');
+  };
+  const dayHours = (byHourMap.x ? ['x'] : []).concat(hours.filter(dckIsDayHour)), nightHours = hours.filter(h => !dckIsDayHour(h)).sort((x, y) => (x % 24 + 24 - DCK_DAY_TO) % 24 - (y % 24 + 24 - DCK_DAY_TO) % 24);
+  const byHour = !dayHours.length && !nightHours.length ? '' : (dayHours.map(hourRow).join('') || dayOk)
+    + (nightHours.length ? dckNightHtml('hours', `Nuit, de ${DCK_DAY_TO}h à ${DCK_DAY_FROM}h`, nightHours.reduce((n, h) => n + byHourMap[h].length, 0), nightHours.map(hourRow).join('')) : '');
 
   const viewBtn = (v, l) => `<button onclick="dailyCheckSetView('${v}')" style="font-family:inherit;font-size:11.5px;font-weight:800;padding:6px 12px;border:none;border-radius:7px;cursor:pointer;background:${R.view === v ? 'var(--navy)' : 'transparent'};color:${R.view === v ? '#fff' : 'var(--text2)'}">${l}</button>`;
   const grpLabel = R.group ? (DAILY_CHECK_GROUPS.find(g => g.id === R.group) || {}).label : '';
   ov.innerHTML = `<style>
       #dailyCheckModal .dck-card{border:1.5px solid var(--border);border-left:4px solid;border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--white)}
-      #dailyCheckModal .dck-alert{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--text2);padding:5px 8px;border-radius:7px;line-height:1.45}
+      #dailyCheckModal .dck-alert{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:14px;color:var(--text2);padding:7px 8px;border-radius:7px;line-height:1.45}
       #dailyCheckModal .dck-alert:hover{background:var(--bg)}
       #dailyCheckModal .dck-alert:hover .dck-go{opacity:1}
       #dailyCheckModal .dck-dot{width:7px;height:7px;border-radius:50%;background:var(--c);flex-shrink:0}
       #dailyCheckModal .dck-go{opacity:0;color:var(--cyan);font-weight:800;flex-shrink:0}
       #dailyCheckModal .dck-more{border:none;background:none;color:var(--cyan);font-weight:800;font-size:11px;cursor:pointer;padding:4px 8px;font-family:inherit}
       #dailyCheckModal .dck-hour{border-top:1px solid var(--border);padding:9px 0}
-      #dailyCheckModal .dck-pill{display:inline-block;font-variant-numeric:tabular-nums;font-weight:800;font-size:10.5px;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:0 5px;line-height:16px}
+      #dailyCheckModal .dck-pill{display:inline-block;font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;color:var(--navy);background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:0 6px;line-height:20px}
+      #dailyCheckModal .dck-h{font-size:21px;font-weight:800;color:var(--navy);font-variant-numeric:tabular-nums;min-width:46px}
+      #dailyCheckModal .dck-dayok{padding:18px;text-align:center;color:#1E7A3C;font-weight:800;font-size:14px}
+      #dailyCheckModal .dck-night{margin-top:8px;border-radius:8px;background:var(--bg);padding:0 10px;color:var(--muted)}
+      #dailyCheckModal [data-scroll]>.dck-night{margin-top:16px}
+      #dailyCheckModal .dck-night summary{cursor:pointer;font-size:12px;font-weight:700;padding:8px 0;color:var(--text2)}
+      #dailyCheckModal .dck-night summary span{font-weight:500;color:var(--muted)}
+      #dailyCheckModal .dck-night[open]{padding-bottom:8px}
+      #dailyCheckModal .dck-night .dck-alert{font-size:11.5px;padding:3px 6px;color:var(--muted)}
+      #dailyCheckModal .dck-night .dck-alert b{font-weight:600;color:var(--text2)!important}
+      #dailyCheckModal .dck-night .dck-alert:hover{background:var(--white)}
+      #dailyCheckModal .dck-night .dck-dot{width:5px;height:5px;background:var(--muted)}
+      #dailyCheckModal .dck-night .dck-pill{font-size:10.5px;font-weight:600;line-height:15px;padding:0 4px;color:var(--text2);background:transparent}
+      #dailyCheckModal .dck-night .dck-hour{padding:6px 0}
+      #dailyCheckModal .dck-night .dck-h{font-size:13px;color:var(--text2);min-width:32px}
+      #dailyCheckModal .dck-night .dck-n{font-size:10.5px!important;background:transparent!important;color:var(--muted)!important;padding:0!important}
+      #dailyCheckModal .dck-night .dck-hour span[title]{background:transparent!important;color:var(--muted)!important;font-weight:600!important}
+      #dailyCheckModal .dck-nrule{font-size:11.5px;font-weight:700;color:var(--text2);margin-top:6px}
     </style>
     <div style="background:var(--white);border-radius:16px;width:100%;max-width:820px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(11,29,58,.3);overflow:hidden">
     <div style="padding:18px 22px 12px;border-bottom:1.5px solid var(--border)">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
         <div>
           <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:var(--navy)">✅ Check — ${escHtml(dailyProgDateLabel(day.date))} · ${escHtml(dailyProgStationLabel(dailyProgStation()))}</div>
-          <div style="font-size:12px;margin-top:3px;font-weight:700;color:${total ? '#B45309' : '#1E7A3C'}">${total ? total + ' alerte' + (total > 1 ? 's' : '') + ' sur ' + nAlertRules + ' règle' + (nAlertRules > 1 ? 's' : '') + ' · ' + (active.length - nAlertRules) + ' règle' + (active.length - nAlertRules > 1 ? 's' : '') + ' OK — repérées en orange dans le conducteur' : '✓ Aucune alerte sur cette journée (' + active.length + ' règles contrôlées)'}</div>
+          <div style="font-size:14px;margin-top:3px;font-weight:800;color:${totalDay ? '#B45309' : '#1E7A3C'}">${total ? (totalDay ? dckCount(totalDay) : '✓ Aucune alerte') + ` entre ${DCK_DAY_FROM}h et ${DCK_DAY_TO}h` + (totalNight ? ` <span style="font-size:12px;font-weight:600;color:var(--muted)">+ ${totalNight} la nuit</span>` : '') : '✓ Aucune alerte sur cette journée (' + active.length + ' règles contrôlées)'}</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center">
           <button class="btn-ghost" onclick="dailyCheckOpenSettings()" style="font-size:11px;padding:6px 10px">⚙ Paramètres</button>
