@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.375';
-const FPA_BUILD_ISO = '2026-12-24T18:59:28Z';
+const FPA_VERSION   = 'v30.376';
+const FPA_BUILD_ISO = '2026-12-25T09:07:21Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -52453,6 +52453,13 @@ function evvCard(s, im){
   g.fillStyle = '#DCE5F4'; g.font = '500 23px ' + EVV_FONT; g.fillText(evvFit(g, s.artist, max), tx, 61);
   return c;
 }
+/** Mois affiché dans la vidéo (celui du milieu de la semaine), sans date exacte. */
+function evvMonth(w){
+  let d;
+  if(w.weekStart){ d = new Date(w.weekStart + 'T12:00:00'); d.setDate(d.getDate() + 3); }
+  else { const p = analyseParseWeekLabel(w.weekLabel); if(!p || !p.year) return ''; d = new Date(+p.year, 0, 4 + (p.week - 1) * 7, 12); }   // semaine sans date : déduite de son numéro
+  const m = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); return m.charAt(0).toUpperCase() + m.slice(1);
+}
 /** Une image de la vidéo. t = position dans les semaines retenues (0 … n − 1). */
 function evvFrame(g, V, t){
   const { W, H, X, Y0, RH } = EVV, wk = V.weeks, n = wk.length, i = Math.min(n - 1, Math.floor(t)), j = Math.min(n - 1, i + 1), A = wk[i], B = wk[j], f = evoSlide(t - i), wi = Math.min(n - 1, Math.round(t)), cur = wk[wi], prv = wi ? wk[wi - 1] : null, out = evo.top + 1;
@@ -52472,8 +52479,7 @@ function evvFrame(g, V, t){
   // en-tête par-dessus, bas de l'image masqué pour les sorties
   g.globalAlpha = 1; g.fillStyle = '#0B1D3A'; g.fillRect(0, 0, W, Y0 - 4); g.fillRect(0, Y0 + evo.top * RH, W, H);
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '800 ' + V.titlePx + 'px ' + EVV_FONT; g.fillText(V.title, X, 122);
-  const tx = evoWeekText(cur.w); g.fillStyle = '#8FE3EC'; g.font = '800 46px ' + EVV_FONT; g.fillText(tx[0], X, 212);
-  g.fillStyle = '#DCE5F4'; g.font = '500 30px ' + EVV_FONT; g.fillText(tx[1], X, 260);
+  g.fillStyle = '#8FE3EC'; g.font = '800 54px ' + EVV_FONT; g.fillText(evvMonth(cur.w), X, 226);
   if(V.logo){ const w = 250, h = Math.round(w * V.logo.naturalHeight / V.logo.naturalWidth); g.save(); g.beginPath(); g.roundRect(W - X - w, 60, w, h, 18); g.clip(); g.drawImage(V.logo, W - X - w, 60, w, h); g.restore(); }
   g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(X, 294, W - X * 2, 6); g.fillStyle = '#00B8C8'; g.fillRect(X, 294, (W - X * 2) * (n > 1 ? t / (n - 1) : 1), 6);
 }
