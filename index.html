@@ -81,6 +81,10 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 #headerTabsRow::-webkit-scrollbar{height:4px}
 #headerTabsRow::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
 #headerTabsRow button{flex-shrink:0}
+/* lignes du menu Playlist : la page ouverte est marquée par .on, pas par les styles posés sur l'ancien bouton */
+#plDropdownMenu .pl-nav-item{border:none!important;background:var(--white)!important;color:var(--text)!important}
+#plDropdownMenu .pl-nav-item:hover{background:var(--bg)!important}
+#plDropdownMenu .pl-nav-item.on{background:var(--cyan-light)!important;color:var(--navy)!important}
 
 /* ═══════════════════════════════════════════════════════════════════════
    RESPONSIVE MOBILE — corrige les menus inaccessibles sur petit écran.
@@ -288,7 +292,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   #headerTabsRow::-webkit-scrollbar{display:none}
   #headerTabsRow > div[style*="width:1px"]{display:none!important}
   #appHeader #headerTabsRow > button,
-  #appHeader #headerTabsRow #datasTabBtn{
+  #appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn){
     flex:1 0 auto!important;min-width:0;height:100%;
     flex-direction:column!important;justify-content:center;align-items:center!important;gap:3px!important;
     padding:2px 3px!important;border:none!important;border-radius:10px!important;
@@ -298,20 +302,20 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   #headerTabsRow > button[style*="display:none"],
   #headerTabsRow > button[style*="display: none"]{display:none!important}
   #appHeader #headerTabsRow > button > svg:first-child,
-  #appHeader #headerTabsRow #datasTabBtn > svg:first-child{width:20px!important;height:20px!important;flex-shrink:0}
-  #headerTabsRow #datasTabBtn > svg:last-of-type{display:none}
+  #appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn) > svg:first-child{width:20px!important;height:20px!important;flex-shrink:0}
+  #headerTabsRow :is(#datasTabBtn,#plMenuBtn) > svg:last-of-type{display:none}
   #appHeader #headerTabsRow > button::after,
-  #appHeader #headerTabsRow #datasTabBtn::after{content:attr(data-m-label);font-size:9.5px;font-weight:700;letter-spacing:0;white-space:nowrap}
-  #headerTabsRow #datasDropdownWrap{display:flex!important;flex:1 0 auto}
-  #headerTabsRow #datasTabBtn{width:100%}
+  #appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn)::after{content:attr(data-m-label);font-size:9.5px;font-weight:700;letter-spacing:0;white-space:nowrap}
+  #headerTabsRow :is(#datasDropdownWrap,#plDropdownWrap){display:flex!important;flex:1 0 auto}
+  #headerTabsRow :is(#datasTabBtn,#plMenuBtn){width:100%}
   /* pastilles de compteur : en exposant sur l'icône */
-  #comiteBadge,#playlistBadge,#datasBadge{position:absolute;top:3px;left:calc(50% + 6px);font-size:9px!important}
+  #datasBadge{position:absolute;top:3px;left:calc(50% + 6px);font-size:9px!important}
   #backBtn::before{content:"←";font-size:18px;font-weight:700;line-height:1}
   #mHomeBtn{display:flex}
   #mHomeBtn.m-active{background:var(--cyan-light)!important;color:var(--navy)!important}
   /* menu « Datas » : s'ouvre AU-DESSUS de la barre basse */
-  #datasDropdownMenu{top:auto!important;bottom:calc(var(--m-tab) + var(--m-safe-b) + 6px)!important;min-width:190px!important}
-  #appHeader #datasDropdownMenu > button{font-size:14px!important;padding:13px 16px!important;min-height:46px}
+  :is(#datasDropdownMenu,#plDropdownMenu){top:auto!important;bottom:calc(var(--m-tab) + var(--m-safe-b) + 6px)!important;min-width:190px!important}
+  #appHeader :is(#datasDropdownMenu,#plDropdownMenu) > button{font-size:14px!important;padding:13px 16px!important;min-height:46px}
 
   /* ── TOAST ──────────────────────────────────────────────────────────── */
   #toast{bottom:calc(var(--m-tab) + var(--m-safe-b) + 10px)!important;font-size:13px!important}
@@ -420,8 +424,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   #tevLogosRow img{max-height:17px!important}
   #tevLogosRow{gap:6px!important}
   #appHeader div[style*="font-size:17px"]{font-size:13.5px!important}
-  #appHeader #headerTabsRow > button,#appHeader #headerTabsRow #datasTabBtn{min-width:44px;padding:2px 3px!important}
-  #appHeader #headerTabsRow > button::after,#appHeader #headerTabsRow #datasTabBtn::after{font-size:9px}
+  #appHeader #headerTabsRow > button,#appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn){min-width:44px;padding:2px 3px!important}
+  #appHeader #headerTabsRow > button::after,#appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn)::after{font-size:9px}
 }
 </style>
 </head>
@@ -506,9 +510,9 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   </div>
   <div id="headerTabsRow" style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;flex:1 1 0px;min-width:0">
     <button id="homeTabBtn" class="btn-ghost" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="goToFitScoreTable()" title="Retour au tableau Fit Score">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+      FitScore
     </button>
-    <div style="width:1px;height:24px;background:var(--border);opacity:.6"></div>
     <button id="backBtn" class="btn-ghost" style="display:none;font-size:10.5px;padding:5px 8px" onclick="goBack()">← Modifier</button>
     <button id="chartsTabBtn" class="btn-ghost" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="toggleChartsPage()">
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -518,16 +522,31 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       Décision
     </button>
-    <button id="comiteTabBtn" class="btn-ghost" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="toggleComitePage()">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-      Comité d'Écoute
-      <span id="comiteBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center"></span>
-    </button>
-    <button id="playlistTabBtn" class="btn-ghost" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="togglePlaylistPage()">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-      Playlist
-      <span id="playlistBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center"></span>
-    </button>
+    <!-- Menu « Playlist » (v30.385) : Playlist, Comité d'Écoute, Marketing Antenne. Les boutons
+         playlistTabBtn / comiteTabBtn gardent leur id : tout le code qui règle leur style continue de marcher. -->
+    <div style="position:relative;display:inline-block" id="plDropdownWrap">
+      <button id="plMenuBtn" class="btn-ghost" aria-haspopup="true" aria-expanded="false" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="plMenuToggle(event)">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Playlist
+        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-left:1px"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div id="plDropdownMenu" style="display:none;position:fixed;background:var(--white);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:9999;min-width:180px;overflow:hidden">
+        <button id="playlistTabBtn" class="btn-ghost pl-nav-item" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="plGo('playlist')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Playlist
+          <span id="playlistBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
+        </button>
+        <button id="comiteTabBtn" class="btn-ghost pl-nav-item" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="plGo('comite')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          Comité d'Écoute
+          <span id="comiteBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
+        </button>
+        <button id="marketingTabBtn" class="btn-ghost pl-nav-item" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="plGo('marketing')">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v3a1 1 0 0 0 1 1h3l9 4V6l-9 4H4a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 6"/></svg>
+          Marketing Antenne
+        </button>
+      </div>
+    </div>
     <!-- Données et Historique restent des boutons réels (référencés par leur id un peu partout dans
          le code : toggleRawDataPage()/toggleHistoryPage() manipulent directement leur style), mais
          ne sont plus affichés dans la barre : ils sont désormais déclenchés depuis le menu déroulant
@@ -4795,8 +4814,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.384';
-const FPA_BUILD_ISO = '2026-12-27T11:54:10Z';
+const FPA_VERSION   = 'v30.385';
+const FPA_BUILD_ISO = '2026-12-27T12:40:28Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -12597,7 +12616,48 @@ function positionDatasDropdown(){
   menu.style.left = left + 'px';
 }
 
+/* ── Menu « Playlist » : Playlist · Comité d'Écoute · Marketing Antenne ── */
+function plMenuPlace(){
+  const b = document.getElementById('plMenuBtn').getBoundingClientRect(), m = document.getElementById('plDropdownMenu');
+  m.style.top = (b.bottom + 4) + 'px';
+  m.style.left = Math.max(8, Math.min(b.left, window.innerWidth - (m.offsetWidth || 180) - 8)) + 'px';
+}
+function plMenuOutside(ev){ if(!document.getElementById('plDropdownWrap').contains(ev.target)) plMenuClose(); }
+function plMenuClose(){
+  document.getElementById('plDropdownMenu').style.display = 'none';
+  document.getElementById('plMenuBtn').setAttribute('aria-expanded', 'false');
+  document.removeEventListener('click', plMenuOutside);
+  window.removeEventListener('scroll', plMenuPlace, true); window.removeEventListener('resize', plMenuPlace);
+}
+function plMenuToggle(ev){
+  if(ev) ev.stopPropagation();
+  const m = document.getElementById('plDropdownMenu');
+  if(m.style.display !== 'none'){ plMenuClose(); return; }
+  closeDatasDropdown(); plMenuSync();
+  m.style.display = 'block'; plMenuPlace();
+  document.getElementById('plMenuBtn').setAttribute('aria-expanded', 'true');
+  document.addEventListener('click', plMenuOutside);
+  window.addEventListener('scroll', plMenuPlace, true); window.addEventListener('resize', plMenuPlace);
+}
+/** Bouton du menu allumé quand une de ses trois pages est ouverte ; ligne de la page marquée. */
+function plMenuSync(){
+  const mk = playlistPageOpen && typeof mktTabNow === 'function' && mktTabNow() === 'marketing', b = document.getElementById('plMenuBtn'), on = playlistPageOpen || comitePageOpen;
+  b.style.borderColor = on ? 'var(--cyan)' : ''; b.style.color = on ? 'var(--navy)' : ''; b.style.background = on ? 'var(--cyan-light)' : '';
+  [['playlistTabBtn', playlistPageOpen && !mk], ['comiteTabBtn', comitePageOpen], ['marketingTabBtn', mk]].forEach(([id, v]) => document.getElementById(id).classList.toggle('on', !!v));
+}
+/** Ouvre une des trois pages (sans la refermer si elle est déjà affichée). */
+function plGo(page){
+  plMenuClose();
+  if(page === 'comite'){ if(!comitePageOpen) toggleComitePage(); }
+  else mktOpenPage(page);
+  plMenuSync(); window.scrollTo(0, 0);
+}
+// Les pages allument et éteignent playlistTabBtn / comiteTabBtn elles-mêmes : le bouton du menu suit
+new MutationObserver(plMenuSync).observe(document.getElementById('playlistTabBtn'), { attributes: true, attributeFilter: ['style'] });
+new MutationObserver(plMenuSync).observe(document.getElementById('comiteTabBtn'), { attributes: true, attributeFilter: ['style'] });
+
 function toggleDatasDropdown(ev){
+  plMenuClose();
   if(ev) ev.stopPropagation();
   const menu = document.getElementById('datasDropdownMenu');
   if(!menu) return;
@@ -48082,6 +48142,7 @@ loadLatestAirplayOnStartup();
     categ:    toggleCategPage,
     comite:   toggleComitePage,
     playlist: togglePlaylistPage,
+    marketing: () => { window.fpaReopenMarketing = true; togglePlaylistPage(); },   // affichée plus bas, une fois le module Marketing chargé
     quotas:   toggleQuotasPage,
     analyse:  toggleAnalysePage
   };
@@ -51624,7 +51685,7 @@ function healthSettingsResetAll(){
 }
 </script>
 <!-- ═══════════════════════════════════════════════════════════════════════
-     PLAYLIST → MARKETING ANTENNE
+     MARKETING ANTENNE (menu Playlist)
      • Liste de titres « marketing » (ajout depuis le menu + des classements,
        la Playlist… ou en saisie libre avec suggestions).
      • Montages musicaux de 3 titres, nommés, par station (10-20 montages).
@@ -52501,7 +52562,6 @@ function mktInitTabs(){
   const tabs = document.createElement('div');
   tabs.id = 'mktTabs'; tabs.className = 'mkt-tabs';
   tabs.innerHTML = `<button class="mkt-tab on" data-tab="playlist" onclick="mktShowTab('playlist')">🎵 Playlist</button>
-    <button class="mkt-tab" data-tab="marketing" onclick="mktShowTab('marketing')">📣 Marketing Antenne</button>
     <button class="mkt-tab" data-tab="evolution" onclick="mktShowTab('evolution')">🎬 Évolution</button>`;
   const view = document.createElement('div');
   view.id = 'marketingView'; view.style.display = 'none';
@@ -52862,8 +52922,18 @@ async function evvRun(){
 }
 async function evvShare(){ try{ await navigator.share({ files: [evv.file], title: evv.file.name.replace(/\.mp4$/, '').replace(/_/g, ' ') }); }catch(e){ if(e.name !== 'AbortError') showToast('Partage impossible : utilisez « Enregistrer »', 'err'); } }
 
+const mktTabNow = () => mktTab;
+/** Page Playlist ou page Marketing Antenne : même conteneur, mais deux entrées du menu. */
+function mktOpenPage(page){
+  const was = mktTab, open = playlistPageOpen; mktTab = page;
+  if(!open) togglePlaylistPage();
+  if(open ? was !== page : (page === 'playlist' && was !== page)) mktShowTab(page);
+}
 function mktShowTab(t){
   mktTab = t;
+  const bar = document.getElementById('mktTabs'); if(bar) bar.style.display = t === 'marketing' ? 'none' : '';   // Marketing Antenne : page à part entière
+  if(playlistPageOpen) saveLastOpenPage(t === 'marketing' ? 'marketing' : 'playlist');
+  plMenuSync();
   document.querySelectorAll('#mktTabs .mkt-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   const main = document.getElementById('playlistMainView'), view = document.getElementById('marketingView');
   if(main) main.style.display = t === 'playlist' ? '' : 'none';
@@ -53626,6 +53696,7 @@ function mktScreenerMove(i, delta){
 
 /* ── Raccordements ─────────────────────────────────────────────────── */
 mktInitTabs();
+if(window.fpaReopenMarketing && playlistPageOpen) setTimeout(() => { if(playlistPageOpen) mktShowTab('marketing'); }, 0);   // page rechargée sur Marketing Antenne
 // Garder l'onglet affiché quand la page Playlist est rouverte
 (function(){
   const orig = window.togglePlaylistPage;
@@ -56384,7 +56455,7 @@ async function fpaStorageFreeAll(){
 
   /* ── Libellés courts de la barre basse ─────────────────────────────── */
   var LABELS = {homeTabBtn:'FitScore', backBtn:'Modifier', chartsTabBtn:'Classements', decisionTabBtn:'Décision',
-                comiteTabBtn:'Comité', playlistTabBtn:'Playlist', datasTabBtn:'Datas', analyseTabBtn:'Analyse'};
+                plMenuBtn:'Playlist', datasTabBtn:'Datas', analyseTabBtn:'Analyse'};
 
   function setupChrome(){
     var row = document.getElementById('headerTabsRow');
@@ -57008,8 +57079,8 @@ async function fpaStorageFreeAll(){
   /* ── Barre basse : 5 onglets ───────────────────────────────────────── */
   #appHeader #headerTabsRow > button.m2-navhide.m2-navhide.m2-navhide, #appHeader #headerTabsRow > div.m2-navhide.m2-navhide.m2-navhide, #appHeader #headerTabsRow .m2-navhide.m2-navhide.m2-navhide{display:none!important}
   #headerTabsRow #datasDropdownWrap.m2-navhide{display:none!important}
-  #appHeader #headerTabsRow > button::after, #appHeader #headerTabsRow #datasTabBtn::after{font-size:11px!important}
-  #appHeader #headerTabsRow > button > svg:first-child{width:22px!important;height:22px!important}
+  #appHeader #headerTabsRow > button::after, #appHeader #headerTabsRow :is(#datasTabBtn,#plMenuBtn)::after{font-size:11px!important}
+  #appHeader #headerTabsRow > button > svg:first-child, #appHeader #headerTabsRow #plMenuBtn > svg:first-child{width:22px!important;height:22px!important}
   #mMoreBtn.m-active, #mMoreBtn.m2-active{background:var(--cyan-light)!important;color:var(--navy)!important}
   /* Feuille « Plus » */
   #m2MoreSheet{position:fixed;inset:0;z-index:2600;background:rgba(11,29,58,.45);display:flex;align-items:flex-end}
@@ -57049,7 +57120,6 @@ async function fpaStorageFreeAll(){
   /* Barre basse : Accueil · Classements · Décision · Playlist · Plus */
   var MORE_ITEMS = [
     { id:'homeTabBtn',    ic:'📊', label:'Fit Score' },
-    { id:'comiteTabBtn',  ic:'🎧', label:'Comité d\'écoute' },
     { id:'datasTabBtn',   ic:'🗂️', label:'Datas' },
     { id:'analyseTabBtn', ic:'📈', label:'Analyse' },
     { id:'__config',      ic:'⚙️', label:'Configuration FPA' }
@@ -57057,7 +57127,7 @@ async function fpaStorageFreeAll(){
   function setupNav(){
     var row = document.getElementById('headerTabsRow');
     if(!row) return;
-    ['homeTabBtn','comiteTabBtn','analyseTabBtn'].forEach(function(id){ var b = document.getElementById(id); if(b) b.classList.add('m2-navhide'); });
+    ['homeTabBtn','analyseTabBtn'].forEach(function(id){ var b = document.getElementById(id); if(b) b.classList.add('m2-navhide'); });
     var dw = document.getElementById('datasDropdownWrap'); if(dw) dw.classList.add('m2-navhide');
     var dt = document.getElementById('datasTabBtn'); if(dt && !dw) dt.classList.add('m2-navhide');
     if(!document.getElementById('mMoreBtn')){
@@ -57070,7 +57140,7 @@ async function fpaStorageFreeAll(){
     }
     // « Plus » allumé quand on est sur une rubrique qu'il contient
     var more = document.getElementById('mMoreBtn');
-    var on = ['pageResults','pageComite','pageAnalyse','pageRawData','pageHistory','pageCateg','pageQuotas'].some(function(id){ return vis(document.getElementById(id)); });
+    var on = ['pageResults','pageAnalyse','pageRawData','pageHistory','pageCateg','pageQuotas'].some(function(id){ return vis(document.getElementById(id)); });
     if(more) more.classList.toggle('m2-active', on);
   }
   function openMore(){
