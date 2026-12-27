@@ -4684,6 +4684,10 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
         <span style="font-size:10px;color:var(--muted);font-weight:500">Abonnés YouTube dans Song Metrics et la recherche. Un seul poste admin avec la clé suffit : les chiffres sont partagés.</span>
         <span style="font-size:10px;color:var(--muted);font-weight:500">Gratuite — console.cloud.google.com → activer « YouTube Data API v3 » → Identifiants → Créer une clé API. Aucune carte bancaire requise.</span>
       </label>
+      <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text2)">Abonnés réseaux sociaux (Instagram, TikTok, Facebook)
+        <input id="fpaCfgSocial" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit">
+        <span style="font-size:10px;color:var(--muted);font-weight:500">Adresse du script Code_gs_Proxy_Social.gs. Un seul poste admin suffit : les chiffres sont partagés.</span>
+      </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text2)">Proxy Zyla (Spotify auditeurs mensuels + réseaux sociaux, sonde Classements)
         <input id="fpaCfgZyla" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit">
         <span style="font-size:10px;color:var(--muted);font-weight:500">Payant (zylalabs.com, essai gratuit 7 jours/50 requêtes) — service tiers non officiel, voir Code_gs_Proxy_Zyla.gs pour le déploiement.</span>
@@ -4791,8 +4795,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.383';
-const FPA_BUILD_ISO = '2026-12-27T11:42:17Z';
+const FPA_VERSION   = 'v30.384';
+const FPA_BUILD_ISO = '2026-12-27T11:54:10Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -47963,6 +47967,7 @@ function openFpaConfigModal(){
   document.getElementById('fpaCfgAppleMusic').value    = APPLEMUSIC_APPS_SCRIPT_PROXY_URL || '';
   document.getElementById('fpaCfgShazam').value        = SHAZAM_APPS_SCRIPT_PROXY_URL || '';
   document.getElementById('fpaCfgYoutube').value        = YOUTUBE_API_KEY || '';
+  document.getElementById('fpaCfgSocial').value          = socProxyUrl();
   document.getElementById('fpaCfgZyla').value            = ZYLA_APPS_SCRIPT_PROXY_URL || '';
   document.getElementById('fpaCfgAkpTubesmoment').value = appleKeyPlaylistUrl('tubesmoment');
   document.getElementById('fpaCfgAkpLecode').value      = appleKeyPlaylistUrl('lecode');
@@ -47991,6 +47996,7 @@ function saveFpaConfigFromModal(){
     ['fpaCfgAppleMusic',    'fpa_applemusic_proxy_url',v => { APPLEMUSIC_APPS_SCRIPT_PROXY_URL = v; }],
     ['fpaCfgShazam',        'fpa_shazam_proxy_url',    v => { SHAZAM_APPS_SCRIPT_PROXY_URL = v; }],
     ['fpaCfgYoutube',       'fpa_youtube_api_key', v => { YOUTUBE_API_KEY = v; }],
+    ['fpaCfgSocial',        'fpa_social_proxy_url', () => {}],
     ['fpaCfgZyla',          'fpa_zyla_proxy_url', v => { ZYLA_APPS_SCRIPT_PROXY_URL = v; }],
   ];
   fields.forEach(([inputId, key, apply]) => {
@@ -48021,6 +48027,7 @@ function copyFpaConfigFromModal(){
     'Proxy Apple Music : '     + (document.getElementById('fpaCfgAppleMusic').value.trim() || '(non configuré)'),
     'Proxy Shazam : '          + (document.getElementById('fpaCfgShazam').value.trim() || '(non configuré)'),
     'Clé API YouTube : '       + (document.getElementById('fpaCfgYoutube').value.trim() ? '(configurée)' : '(non configurée)'),
+    'Abonnés réseaux sociaux : ' + (document.getElementById('fpaCfgSocial').value.trim() || '(non configuré)'),
     'Proxy Zyla : '            + (document.getElementById('fpaCfgZyla').value.trim() || '(non configuré)'),
     'Playlist Tubes du Moment : ' + (document.getElementById('fpaCfgAkpTubesmoment').value.trim() || '(non configuré)'),
     'Playlist Le Code : '         + (document.getElementById('fpaCfgAkpLecode').value.trim() || '(non configuré)'),
@@ -59946,7 +59953,8 @@ async function renderAirPage(){
    Comptes officiels : Wikidata (gratuit, sans clé), corrigeables à la main.
    Abonnés : YouTube par l'API officielle (clé de Configuration, jamais écrite ici).
    Relevé gardé sur le poste et partagé par Drive (clé analyse_social_artists) :
-   { v, artists: { clé: { name, q, desc, at, auto:{ig,fb,tt,yt:[…]}, alts, man:{…}, manAt, yt:{id,title,subs,hidden,at,src}, hist:{jour:abonnés} } } } */
+   { v, artists: { clé: { name, q, desc, at, auto:{ig,fb,tt,yt:[…]}, alts, man:{…}, manAt, yt:{id,title,subs,hidden,at,src}, hist:{jour:abonnés},
+                          net:{ ig|tt|fb: { h compte, n abonnés, at, p précédent, pa } } } } } */
 const SOC_IDB = 'fpa_social_v1', SOC_DRIVE = 'analyse_social_artists', SOC_DAY = 86400000;
 const SOC_NETS = [
   { k:'ig', label:'Instagram', color:'#C13584', url: h => 'https://www.instagram.com/' + encodeURIComponent(h) + '/' },
@@ -59965,6 +59973,7 @@ function socMerge(a, b){   // b complète a : la fiche la plus récente l'emport
     const x = a.artists[k]; if(!y || typeof y !== 'object') return;
     if(!x){ a.artists[k] = y; return; }
     if((y.at || '') > (x.at || '')) ['name','q','desc','at','auto','alts'].forEach(f => { x[f] = y[f]; });
+    Object.entries(y.net || {}).forEach(([n, v]) => { const c = (x.net = x.net || {})[n]; if(!c || (v.at || '') > (c.at || '')) x.net[n] = v; });
     const my = y.manAt || '', mx = x.manAt || '';
     if(my > mx){ x.man = y.man; x.manAt = y.manAt; x.pick = y.pick; x.yt = y.yt; x.hist = y.hist; }   // correction plus récente : sa chaîne remplace l'ancienne
     else if(my === mx){ if(((y.yt || {}).at || '') > ((x.yt || {}).at || '')) x.yt = y.yt; x.hist = Object.assign({}, y.hist, x.hist); }
@@ -60072,6 +60081,47 @@ async function socYoutube(rec){
   if(best) socYtSet(rec, best, src);
 }
 
+/* ── Instagram, TikTok, Facebook : abonnés via le script Google (clé Apify et plafond de dépense dans le script) ── */
+function socProxyUrl(){ const u = (localStorage.getItem('fpa_social_proxy_url') || '').trim(); return /^https:\/\/script\.google\.com\//i.test(u) ? u : ''; }
+function socProxy(params, ms){
+  return new Promise((ok, ko) => {
+    const cb = '__fpaSoc_' + (soc.cb = (soc.cb || 0) + 1), el = document.createElement('script');
+    const end = (f, v) => { clearTimeout(t); window[cb] = () => {}; el.remove(); f(v); }, t = setTimeout(() => end(ko, new Error('le script Google ne répond pas')), ms || 40000);
+    window[cb] = r => r && r.ok ? end(ok, r) : end(ko, new Error((r && r.error) || 'réponse vide'));
+    el.onerror = () => end(ko, new Error('script Google injoignable'));
+    el.src = socProxyUrl() + '?' + new URLSearchParams(Object.assign({ callback: cb }, params)); document.head.appendChild(el);
+  });
+}
+const socNet = (rec, k) => { const n = rec.net && rec.net[k]; return n && n.h === socHandle(rec, k) ? n : null; };
+/** Un relevé par mois et par compte (10 jours s'il était introuvable). */
+const socNetDue = (rec, k) => { const h = socHandle(rec, k), n = socNet(rec, k); return !!h && (!n || socOld(n.at, n.n == null ? 10 : 30)); };
+async function socCounts(names, repaint){
+  if(!isAdmin() || !socProxyUrl() || Date.now() < (soc.netStop || 0)) return;
+  const want = {}, recs = {};
+  names.forEach(n => { const rec = soc.data.artists[socKey(n)]; if(rec) ['ig','tt','fb'].forEach(k => {
+    const h = socHandle(rec, k), id = k + '|' + h; if(!socNetDue(rec, k) || soc.jobs[id]) return;
+    soc.jobs[id] = 1; (want[k] = want[k] || []).push(h); (recs[id] = recs[id] || []).push(rec); }); });
+  if(!Object.keys(want).length) return;
+  repaint();
+  try{
+    const p = { action:'start' }; Object.keys(want).forEach(k => { p[k] = want[k].join(','); });
+    let r = await socProxy(p), errs = r.errors || []; const runs = r.runs.join(',');
+    for(let i = 0; i < 45; i++){
+      await new Promise(z => setTimeout(z, soc.poll || 5000));
+      try{ r = await socProxy({ action:'read', runs }); }catch(e){ if(i > 40 || /inconnu/.test(e.message)) throw e; continue; }
+      if(r.done) break;
+    }
+    Object.entries(r.data || {}).forEach(([k, o]) => Object.entries(o).forEach(([h, n]) => (recs[k + '|' + h] || []).forEach(rec => {
+      const old = socNet(rec, k), v = { h, n, at: socNow() };
+      if(old && old.n != null){ if(n == null) v.n = old.n; v.p = old.n; v.pa = old.at; }
+      (rec.net = rec.net || {})[k] = v; })));
+    soc.netErr = r.done ? errs.concat(r.errors || [])[0] || '' : 'relevé trop long, nouvel essai plus tard';
+    if(soc.netErr) soc.netStop = Date.now() + 600000;
+    socSave();
+  }catch(e){ soc.netErr = e.message; soc.netStop = Date.now() + (/plafond|crédit|clé/.test(e.message) ? 3600000 : 600000); console.warn('Réseaux sociaux — abonnés', e.message); }
+  finally{ Object.keys(recs).forEach(id => { delete soc.jobs[id]; }); repaint(); }
+}
+
 /* ── Artistes d'un titre ── */
 const SOC_FEAT = /\s*[(\[]?\s*\b(?:feat|ft|featuring|w\/|with)\b\.?\s*/i, SOC_SEP = /\s*(?:,|;|\/|&|\+)\s*|\s+(?:x|vs\.?|et|and)\s+/i;
 /** Relevé d'un artiste, complété si besoin. force = tout relire. */
@@ -60115,6 +60165,8 @@ async function socRender(artist){
   soc.names = names;
   const cards = names.map((n, i) => socCardHtml(n, i, err)).join('');
   el.innerHTML = head + `<div style="display:grid;gap:10px">${cards}</div>`;
+  // Laissé 3 s : passer vite d'une fiche à l'autre ne consomme pas le crédit gratuit
+  setTimeout(() => { if(live()) socCounts(names, () => { if(live()) names.forEach((n, i) => { const c = document.getElementById('socCard' + i), e = document.getElementById('socEdit' + i); if(c && !(e && e.innerHTML)) c.outerHTML = socCardHtml(n, i, err); }); }); }, soc.wait || 3000);
 }
 function socHandle(rec, k){
   const m = socManual(rec, k); if(m !== null) return m;
@@ -60134,6 +60186,14 @@ function socCardHtml(name, i, err){
     const lab = `<div style="font-size:10px;font-weight:800;color:${h ? N.color : 'var(--muted)'}">${N.label}</div>`;
     if(!h) return `<div style="${box}background:var(--bg)">${lab}<div style="font-size:11.5px;color:var(--muted);margin-top:3px">non trouvé</div></div>`;
     const yt = N.k === 'yt' && rec.yt, shown = N.k === 'yt' ? (yt && rec.yt.title) || (/^UC/.test(h) ? 'Voir la chaîne' : '@' + h) : N.k === 'fb' ? h : '@' + h;
+    const net = N.k === 'yt' ? null : socNet(rec, N.k), day = d => new Date(d).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
+    if(net || soc.jobs[N.k + '|' + h]){
+      const d = net && net.p != null && net.n != null ? net.n - net.p : null;
+      const top = net && net.n != null ? `<div style="font-size:16px;font-weight:800;color:var(--navy);margin-top:2px">${formatSubscriberCount(net.n)} <span style="font-size:10.5px;font-weight:600;color:var(--muted)">abonnés</span></div>` : '';
+      const low = soc.jobs[N.k + '|' + h] ? '⏳ relevé en cours…' : (d ? `<span style="font-weight:700;color:${d > 0 ? 'var(--green-text)' : '#CC2222'}">${d > 0 ? '+' : '−'}${formatSubscriberCount(Math.abs(d))} depuis le ${day(net.pa)}</span> · ` : '') + (net.n == null ? 'abonnés introuvables' : 'relevé le ' + day(net.at));
+      return `<a href="${escHtml(N.url(h))}" target="_blank" rel="noopener" style="${box}background:var(--white)">${lab}${top}
+      <div style="font-size:11.5px;font-weight:600;color:var(--text2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(shown)} ↗</div><div style="font-size:10px;color:var(--muted);margin-top:2px">${low}</div></a>`;
+    }
     const big = yt && yt.subs != null ? `<div style="font-size:16px;font-weight:800;color:var(--navy);margin-top:2px">${formatSubscriberCount(yt.subs)} <span style="font-size:10.5px;font-weight:600;color:var(--muted)">abonnés</span></div>` : '';
     const sub = yt ? [yt.hidden ? 'abonnés masqués' : '', socTrend(rec), 'relevé le ' + new Date(yt.at).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }), yt.src === 'search' ? 'à vérifier' : ''].filter(Boolean).join(' · ') : '';
     return `<a href="${escHtml(N.url(h))}" target="_blank" rel="noopener" style="${box}background:var(--white)">${lab}${big}
@@ -60141,12 +60201,13 @@ function socCardHtml(name, i, err){
   }).join('');
   const none = !rec.q && !rec.man, note = err && none ? 'Wikidata injoignable pour le moment' : none ? 'Artiste non trouvé dans Wikidata' : rec.desc || '';
   const admin = isAdmin(), ytNote = admin && socManual(rec, 'yt') !== '' && !(rec.yt && rec.yt.subs != null) ? (!YOUTUBE_API_KEY ? 'Abonnés YouTube : renseignez la clé dans Configuration' : soc.ytErr ? 'Abonnés YouTube : ' + soc.ytErr : '') : '';
+  const netNote = admin && soc.netErr && ['ig','tt','fb'].some(k => socNetDue(rec, k)) ? 'Abonnés Instagram, TikTok, Facebook : ' + soc.netErr : '', notes = [ytNote, netNote].filter(Boolean).join(' · ');
   return `<div id="socCard${i}" style="padding:12px 14px;border-radius:12px;background:var(--bg);border:1.5px solid var(--border)">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px"><div style="min-width:0;flex:1"><span style="font-size:13px;font-weight:800;color:var(--navy)">${escHtml(titleCaseDisplay(name))}</span>
       ${note ? `<span style="font-size:11px;color:var(--muted);margin-left:6px">${escHtml(note)}</span>` : ''}</div>
       ${admin ? `<button data-html2canvas-ignore="true" onclick="socEdit(${i})" title="Corriger les comptes de cet artiste" style="border:none;background:none;cursor:pointer;font-size:13px;padding:4px">✏️</button>` : ''}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">${tiles}</div>
-    ${ytNote ? `<div data-html2canvas-ignore="true" style="font-size:10.5px;color:var(--muted);margin-top:7px">${escHtml(ytNote)}</div>` : ''}
+    ${notes ? `<div data-html2canvas-ignore="true" style="font-size:10.5px;color:var(--muted);margin-top:7px">${escHtml(notes)}</div>` : ''}
     <div id="socEdit${i}"></div></div>`;
 }
 function socEdit(i){
