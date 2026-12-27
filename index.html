@@ -4681,6 +4681,7 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
       </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text2)">Clé API YouTube Data v3 (abonnés — sonde Classements)
         <input id="fpaCfgYoutube" type="text" placeholder="AIza..." style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit">
+        <span style="font-size:10px;color:var(--muted);font-weight:500">Abonnés YouTube dans Song Metrics et la recherche. Un seul poste admin avec la clé suffit : les chiffres sont partagés.</span>
         <span style="font-size:10px;color:var(--muted);font-weight:500">Gratuite — console.cloud.google.com → activer « YouTube Data API v3 » → Identifiants → Créer une clé API. Aucune carte bancaire requise.</span>
       </label>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:700;color:var(--text2)">Proxy Zyla (Spotify auditeurs mensuels + réseaux sociaux, sonde Classements)
@@ -4790,8 +4791,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.381';
-const FPA_BUILD_ISO = '2026-12-27T10:39:51Z';
+const FPA_VERSION   = 'v30.383';
+const FPA_BUILD_ISO = '2026-12-27T11:42:17Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -26308,9 +26309,11 @@ async function openTevByInfo(info){
   try{ if(typeof dailyProgFicheHistoryHtml === 'function') sections.push(await dailyProgFicheHistoryHtml(title, artist)); }
   catch(e){ console.warn('Fiche — historique de diffusion', e); }
 
+  sections.push('<div id="tevSocial"></div>');   // tout en bas : réseaux sociaux de l'artiste, remplis après affichage (socRender)
   document.getElementById('tevBody').innerHTML = sections.join('');
   if(typeof kworbStreamsRenderInto === 'function') kworbStreamsRenderInto('tevSpotifyStreams', title, artist);
   if(typeof geniusRenderInto === 'function') geniusRenderInto('tevGenius', title, artist);
+  if(typeof socRender === 'function') socRender(artist);
   if(typeof dlyFicheData === 'function') dlyFicheData(title, artist).then(d => dlyFicheFill(d)).catch(() => {});
   updateTevNavUI();
 }
@@ -59937,6 +59940,286 @@ async function renderAirPage(){
   }
 }
 
+</script>
+<script id="fpaSocialJs">
+/* ══ Réseaux sociaux des artistes dans Song Metrics (v30.382) ══════════════
+   Comptes officiels : Wikidata (gratuit, sans clé), corrigeables à la main.
+   Abonnés : YouTube par l'API officielle (clé de Configuration, jamais écrite ici).
+   Relevé gardé sur le poste et partagé par Drive (clé analyse_social_artists) :
+   { v, artists: { clé: { name, q, desc, at, auto:{ig,fb,tt,yt:[…]}, alts, man:{…}, manAt, yt:{id,title,subs,hidden,at,src}, hist:{jour:abonnés} } } } */
+const SOC_IDB = 'fpa_social_v1', SOC_DRIVE = 'analyse_social_artists', SOC_DAY = 86400000;
+const SOC_NETS = [
+  { k:'ig', label:'Instagram', color:'#C13584', url: h => 'https://www.instagram.com/' + encodeURIComponent(h) + '/' },
+  { k:'tt', label:'TikTok',    color:'#111827', url: h => 'https://www.tiktok.com/@' + encodeURIComponent(h) },
+  { k:'yt', label:'YouTube',   color:'#D90000', url: h => 'https://www.youtube.com/' + (/^UC[\w-]{22}$/.test(h) ? 'channel/' + h : '@' + encodeURIComponent(h)) },
+  { k:'fb', label:'Facebook',  color:'#1666D9', url: h => 'https://www.facebook.com/' + encodeURIComponent(h) }
+];
+const soc = { data: { v: 1, artists: {} }, ready: null, jobs: {}, ytStop: 0, ytErr: '', dirty: false, timer: null, names: [] };
+const socKey = n => norm(String(n || '')).replace(/\s+/g, ' ').trim();
+const socNow = () => new Date().toISOString();
+const socOld = (iso, days) => !iso || Date.now() - Date.parse(iso) > days * SOC_DAY;
+
+/* ── Mémoire et partage ── */
+function socMerge(a, b){   // b complète a : la fiche la plus récente l'emporte, partie par partie
+  Object.entries((b && b.artists) || {}).forEach(([k, y]) => {
+    const x = a.artists[k]; if(!y || typeof y !== 'object') return;
+    if(!x){ a.artists[k] = y; return; }
+    if((y.at || '') > (x.at || '')) ['name','q','desc','at','auto','alts'].forEach(f => { x[f] = y[f]; });
+    const my = y.manAt || '', mx = x.manAt || '';
+    if(my > mx){ x.man = y.man; x.manAt = y.manAt; x.pick = y.pick; x.yt = y.yt; x.hist = y.hist; }   // correction plus récente : sa chaîne remplace l'ancienne
+    else if(my === mx){ if(((y.yt || {}).at || '') > ((x.yt || {}).at || '')) x.yt = y.yt; x.hist = Object.assign({}, y.hist, x.hist); }
+  });
+  return a;
+}
+function socTrim(d){   // règle YouTube : pas de chiffre gardé plus de 30 jours
+  const lim = new Date(Date.now() - 29 * SOC_DAY).toISOString().slice(0, 10);
+  Object.values(d.artists).forEach(r => { Object.keys(r.hist || {}).forEach(j => { if(j < lim) delete r.hist[j]; }); if(r.yt && socOld(r.yt.at, 30)) delete r.yt; });
+  return d;
+}
+async function socDriveRead(){ const raw = await histDriveLoad(SOC_DRIVE); return raw ? histVagueUnpack(raw) : null; }
+function socReady(){
+  return soc.ready || (soc.ready = (async () => {
+    try{ socMerge(soc.data, await idbGet(SOC_IDB)); }catch(e){}
+    socTrim(soc.data);
+  })());
+}
+async function socPull(){
+  if(typeof DRIVE_SYNC_URL === 'undefined' || !DRIVE_SYNC_URL) return;
+  await socReady();
+  try{ socMerge(soc.data, await socDriveRead()); socTrim(soc.data); idbSet(SOC_IDB, soc.data).catch(() => {}); }catch(e){ console.warn('Réseaux sociaux — lecture Drive', e); }
+}
+function socSave(){
+  idbSet(SOC_IDB, soc.data).catch(() => {});
+  soc.dirty = true; clearTimeout(soc.timer); soc.timer = setTimeout(socPush, 20000);
+}
+async function socPush(){
+  if(!soc.dirty || !isAdmin() || typeof DRIVE_SYNC_URL === 'undefined' || !DRIVE_SYNC_URL) return;
+  soc.dirty = false;
+  try{
+    socTrim(socMerge(soc.data, await socDriveRead()));   // relu avant d'écrire : un autre poste a pu ajouter des artistes
+    await histDriveSave(SOC_DRIVE, JSON.stringify({ v: 1, gz: await fpaGzipString(JSON.stringify(soc.data)) }));
+    driveRetryDone('social');
+  }catch(e){ soc.dirty = true; driveRetryLater('social', socPush); console.warn('Réseaux sociaux — envoi Drive', e); }
+}
+
+/* ── Wikidata : comptes officiels ── */
+async function socFetch(url, ms){
+  const r = await fetch(url, { signal: AbortSignal.timeout(ms || 12000) });
+  if(!r.ok){ let m = ''; try{ m = ((await r.json()).error || {}).message || ''; }catch(e){} throw Object.assign(new Error(m || 'HTTP ' + r.status), { status: r.status }); }
+  return r.json();
+}
+const socWd = p => socFetch('https://www.wikidata.org/w/api.php?format=json&origin=*&' + new URLSearchParams(p));
+/** Valeurs en vigueur d'une propriété (rang préféré d'abord, comptes terminés ou obsolètes écartés). */
+function socClaims(e, p){
+  const l = ((e.claims || {})[p] || []).filter(c => c.rank !== 'deprecated' && !(c.qualifiers || {}).P582 && c.mainsnak && c.mainsnak.datavalue);
+  const pref = l.filter(c => c.rank === 'preferred');
+  return (pref.length ? pref : l).map(c => String(c.mainsnak.datavalue.value));
+}
+const SOC_MUSIC_IDS = ['P434','P1902','P2722','P2850','P1953'];   // identifiants d'artiste : MusicBrainz, Spotify, Deezer, Apple, Discogs
+async function socWikidata(name, pick){
+  let ids = pick ? [pick] : [];
+  if(!pick){
+    const get = async lang => ((await socWd({ action:'wbsearchentities', search:name, language:lang, uselang:'fr', type:'item', limit:'10' })).search || []).map(x => x.id);
+    ids = await get('fr');
+    if(ids.length < 10) ids = [...new Set(ids.concat(await get('en')))].slice(0, 15);
+  }
+  if(!ids.length) return null;
+  const ents = (await socWd({ action:'wbgetentities', ids:ids.join('|'), props:'labels|aliases|descriptions|claims|sitelinks', languages:'fr|en|mul' })).entities || {};
+  const wm = t => socKey(t).replace(/\b(et|and|the)\b/g, ' ').replace(/\s+/g, ' ').trim() || socKey(t), want = wm(name), txt = o => (o && (o.fr || o.mul || o.en) || {}).value || '';
+  const L = Object.values(ents).filter(e => e && e.claims && (pick || SOC_MUSIC_IDS.some(p => e.claims[p]))).map(e => {
+    const labels = Object.values(e.labels || {}).map(x => wm(x.value)), al = Object.values(e.aliases || {}).flat().map(x => wm(x.value));
+    const m = labels.includes(want) ? 2 : al.includes(want) ? 1 : 0;
+    const auto = { ig: socClaims(e, 'P2003')[0] || '', fb: socClaims(e, 'P2013')[0] || '', tt: socClaims(e, 'P7085')[0] || '', yt: socClaims(e, 'P2397').slice(0, 5) };
+    return { m, q: e.id, label: txt(e.labels), desc: txt(e.descriptions), auto, n: Object.keys(e.sitelinks || {}).length + 5 * [auto.ig, auto.fb, auto.tt, auto.yt[0]].filter(Boolean).length + m * 10 + 8 * SOC_MUSIC_IDS.filter(p => e.claims[p]).length };
+  }).filter(x => pick || x.m).sort((a, b) => b.n - a.n);
+  if(!L.length) return null;
+  const b = L[0];
+  return { q: b.q, desc: b.desc, auto: b.auto, alts: L.slice(0, 5).map(x => ({ q: x.q, t: (x.label || name) + (x.desc ? ' — ' + x.desc : '') })) };
+}
+
+/* ── YouTube : abonnés ── */
+async function socYt(path, p){
+  if(!YOUTUBE_API_KEY || Date.now() < soc.ytStop) return null;
+  try{ const r = await socFetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams(Object.assign({ key: YOUTUBE_API_KEY }, p))); soc.ytErr = ''; return r; }
+  catch(e){
+    if(e.status === 403 || e.status === 429 || e.status === 400){ soc.ytStop = Date.now() + 3600000; soc.ytErr = /quota/i.test(e.message) ? 'quota YouTube du jour atteint' : 'clé YouTube refusée'; }
+    console.warn('Réseaux sociaux — YouTube', e.message); throw e;
+  }
+}
+const socChan = c => ({ id: c.id, title: (c.snippet || {}).title || '', hidden: !!(c.statistics || {}).hiddenSubscriberCount, subs: (c.statistics || {}).hiddenSubscriberCount || (c.statistics || {}).subscriberCount == null ? null : +c.statistics.subscriberCount });
+function socYtSet(rec, c, src){
+  rec.yt = Object.assign({}, c, { at: socNow(), src });
+  if(c.subs != null) (rec.hist = rec.hist || {})[socNow().slice(0, 10)] = c.subs;
+}
+const socManual = (rec, k) => rec.man && rec.man[k] !== undefined ? rec.man[k] : null;
+async function socYoutube(rec){
+  const man = socManual(rec, 'yt');
+  if(man === '' || !YOUTUBE_API_KEY) return;
+  const part = 'snippet,statistics', ids = man ? (/^UC[\w-]{22}$/.test(man) ? [man] : null) : ((rec.auto || {}).yt || []);
+  let list = null, src = man ? 'man' : 'wd';
+  if(man && !ids) list = ((await socYt('channels', { part, forHandle: '@' + man })) || {}).items;
+  else if(ids && ids.length) list = ((await socYt('channels', { part, id: ids.join(',') })) || {}).items;
+  else if(rec.yt && rec.yt.id && rec.yt.src === 'search'){ list = ((await socYt('channels', { part, id: rec.yt.id })) || {}).items; src = 'search'; }
+  else if(!rec.ytNoneAt || socOld(rec.ytNoneAt, 14)){
+    // Pas de chaîne connue : recherche, acceptée seulement si le nom de la chaîne est celui de l'artiste
+    const r = await socYt('search', { part:'snippet', type:'channel', maxResults:'5', q: rec.name }); if(!r) return;
+    const clean = t => socKey(t).replace(/\b(officiel|officielle|official|music|musique|vevo|tv|channel|chaine)\b/g, '').replace(/\s+/g, ''), want = clean(rec.name);
+    const ok = (r.items || []).filter(x => !/ - topic$/i.test((x.snippet || {}).title || '') && clean((x.snippet || {}).title) === want).map(x => (x.id || {}).channelId).filter(Boolean);
+    if(!ok.length){ rec.ytNoneAt = socNow(); return; }
+    list = ((await socYt('channels', { part, id: ok.join(',') })) || {}).items; src = 'search';
+  }
+  const best = (list || []).map(socChan).sort((a, b) => (b.subs || 0) - (a.subs || 0))[0];
+  if(best) socYtSet(rec, best, src);
+}
+
+/* ── Artistes d'un titre ── */
+const SOC_FEAT = /\s*[(\[]?\s*\b(?:feat|ft|featuring|w\/|with)\b\.?\s*/i, SOC_SEP = /\s*(?:,|;|\/|&|\+)\s*|\s+(?:x|vs\.?|et|and)\s+/i;
+/** Relevé d'un artiste, complété si besoin. force = tout relire. */
+function socLoad(name, force){
+  const k = socKey(name); if(!k) return Promise.resolve(null);
+  if(soc.jobs[k]) return soc.jobs[k];
+  return soc.jobs[k] = (async () => {
+    const rec = soc.data.artists[k] || { name }; let ch = false;
+    if(force || socOld(rec.at, rec.q ? 60 : 14)){
+      const w = await socWikidata(name, rec.pick);
+      Object.assign(rec, w || { q: '', desc: '', auto: {}, alts: [] }, { name, at: socNow() }); soc.data.artists[k] = rec; ch = true;
+    }
+    const known = rec.q || rec.man;
+    if(YOUTUBE_API_KEY && (known || !SOC_SEP.test(name)) && (force || !rec.yt || socOld(rec.yt.at, 7))){ const b = (rec.yt || {}).at, n = rec.ytNoneAt; try{ await socYoutube(rec); }catch(e){} ch = ch || b !== (rec.yt || {}).at || n !== rec.ytNoneAt; }
+    if(ch) socSave();
+    return rec;
+  })().finally(() => { delete soc.jobs[k]; });
+}
+/** « Bigflo & Oli » est un artiste, « Jul & Gims » en sont deux : le nom entier est essayé d'abord. */
+async function socResolve(artist){
+  const out = [], add = n => { n = n.replace(/[()\[\]]/g, '').trim(); if(n && !out.some(x => socKey(x) === socKey(n))) out.push(n); };
+  for(const part of String(artist || '').split(SOC_FEAT).filter(Boolean)){
+    if(!SOC_SEP.test(part)){ add(part); continue; }
+    const r = await socLoad(part.replace(/[()\[\]]/g, '').trim());
+    if(r && (r.q || r.man)) add(part); else part.split(SOC_SEP).filter(Boolean).forEach(add);
+  }
+  return out.slice(0, 4);
+}
+
+/* ── Affichage ── */
+async function socRender(artist){
+  const el = document.getElementById('tevSocial'); if(!el || !artist) return;
+  const tok = el.dataset.tok = String(Math.random()), live = () => el.isConnected && el.dataset.tok === tok;
+  const head = '<div style="margin:18px 0 10px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)">📣 Réseaux sociaux</div>';
+  el.innerHTML = head + '<div style="font-size:12px;color:var(--muted)">⏳ Recherche des comptes officiels…</div>';
+  await Promise.race([soc.pulled || (soc.pulled = socPull()), new Promise(r => setTimeout(r, 2500))]); await socReady();
+  let names = [], err = false;
+  try{ names = await socResolve(artist); if(!live()) return; await Promise.all(names.map(n => socLoad(n))); }catch(e){ err = true; console.warn('Réseaux sociaux', e); }
+  if(!live()) return;
+  if(!names.length) names = [titleCaseDisplay(artist)];
+  soc.names = names;
+  const cards = names.map((n, i) => socCardHtml(n, i, err)).join('');
+  el.innerHTML = head + `<div style="display:grid;gap:10px">${cards}</div>`;
+}
+function socHandle(rec, k){
+  const m = socManual(rec, k); if(m !== null) return m;
+  if(k !== 'yt') return (rec.auto || {})[k] || '';
+  return (rec.yt && rec.yt.id) || ((rec.auto || {}).yt || [])[0] || '';
+}
+function socTrend(rec){
+  const J = Object.keys(rec.hist || {}).sort(); if(J.length < 2) return '';
+  const last = J[J.length - 1], lim = new Date(Date.parse(last) - 6 * SOC_DAY).toISOString().slice(0, 10), ref = J.filter(j => j <= lim).pop(); if(!ref) return '';
+  const d = rec.hist[last] - rec.hist[ref], n = Math.round((Date.parse(last) - Date.parse(ref)) / SOC_DAY);
+  return `<span style="font-weight:700;color:${d > 0 ? 'var(--green-text)' : d < 0 ? '#CC2222' : 'var(--muted)'}">${d ? (d > 0 ? '+' : '−') + formatSubscriberCount(Math.abs(d)) : 'stable'} en ${n} j</span>`;
+}
+function socCardHtml(name, i, err){
+  const rec = soc.data.artists[socKey(name)] || { name };
+  const tiles = SOC_NETS.map(N => {
+    const h = socHandle(rec, N.k), box = 'display:block;min-width:0;padding:9px 11px;border-radius:9px;border:1.5px solid var(--border);text-decoration:none;';
+    const lab = `<div style="font-size:10px;font-weight:800;color:${h ? N.color : 'var(--muted)'}">${N.label}</div>`;
+    if(!h) return `<div style="${box}background:var(--bg)">${lab}<div style="font-size:11.5px;color:var(--muted);margin-top:3px">non trouvé</div></div>`;
+    const yt = N.k === 'yt' && rec.yt, shown = N.k === 'yt' ? (yt && rec.yt.title) || (/^UC/.test(h) ? 'Voir la chaîne' : '@' + h) : N.k === 'fb' ? h : '@' + h;
+    const big = yt && yt.subs != null ? `<div style="font-size:16px;font-weight:800;color:var(--navy);margin-top:2px">${formatSubscriberCount(yt.subs)} <span style="font-size:10.5px;font-weight:600;color:var(--muted)">abonnés</span></div>` : '';
+    const sub = yt ? [yt.hidden ? 'abonnés masqués' : '', socTrend(rec), 'relevé le ' + new Date(yt.at).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }), yt.src === 'search' ? 'à vérifier' : ''].filter(Boolean).join(' · ') : '';
+    return `<a href="${escHtml(N.url(h))}" target="_blank" rel="noopener" style="${box}background:var(--white)">${lab}${big}
+      <div style="font-size:11.5px;font-weight:600;color:var(--text2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(shown)} ↗</div>${sub ? `<div style="font-size:10px;color:var(--muted);margin-top:2px">${sub}</div>` : ''}</a>`;
+  }).join('');
+  const none = !rec.q && !rec.man, note = err && none ? 'Wikidata injoignable pour le moment' : none ? 'Artiste non trouvé dans Wikidata' : rec.desc || '';
+  const admin = isAdmin(), ytNote = admin && socManual(rec, 'yt') !== '' && !(rec.yt && rec.yt.subs != null) ? (!YOUTUBE_API_KEY ? 'Abonnés YouTube : renseignez la clé dans Configuration' : soc.ytErr ? 'Abonnés YouTube : ' + soc.ytErr : '') : '';
+  return `<div id="socCard${i}" style="padding:12px 14px;border-radius:12px;background:var(--bg);border:1.5px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:9px"><div style="min-width:0;flex:1"><span style="font-size:13px;font-weight:800;color:var(--navy)">${escHtml(titleCaseDisplay(name))}</span>
+      ${note ? `<span style="font-size:11px;color:var(--muted);margin-left:6px">${escHtml(note)}</span>` : ''}</div>
+      ${admin ? `<button data-html2canvas-ignore="true" onclick="socEdit(${i})" title="Corriger les comptes de cet artiste" style="border:none;background:none;cursor:pointer;font-size:13px;padding:4px">✏️</button>` : ''}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px">${tiles}</div>
+    ${ytNote ? `<div data-html2canvas-ignore="true" style="font-size:10.5px;color:var(--muted);margin-top:7px">${escHtml(ytNote)}</div>` : ''}
+    <div id="socEdit${i}"></div></div>`;
+}
+function socEdit(i){
+  if(!requireAdmin()) return;
+  const box = document.getElementById('socEdit' + i), rec = soc.data.artists[socKey(soc.names[i])] || {}; if(!box) return;
+  if(box.innerHTML){ box.innerHTML = ''; return; }
+  const inp = 'width:100%;box-sizing:border-box;margin-top:3px;padding:8px 9px;border-radius:7px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;background:var(--white);color:var(--navy)';
+  const alts = (rec.alts || []).length > 1 ? `<label style="grid-column:1/-1;font-size:11px;font-weight:700;color:var(--text2)">Ce n'est pas le bon artiste ?
+      <select id="socPick${i}" style="${inp}">${rec.alts.map(a => `<option value="${escHtml(a.q)}" ${a.q === rec.q ? 'selected' : ''}>${escHtml(a.t)}</option>`).join('')}</select></label>` : '';
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--border)">${alts}
+    ${SOC_NETS.map(N => `<label style="font-size:11px;font-weight:700;color:var(--text2)">${N.label}<input id="soc_${N.k}_${i}" value="${escHtml(socHandle(rec, N.k))}" placeholder="lien ou @compte, vide = aucun" style="${inp}"></label>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap"><button onclick="socEditSave(${i})" class="btn-primary" style="font-size:12px;padding:8px 14px">Enregistrer</button>
+    <button onclick="socEditReset(${i})" class="btn-ghost" style="font-size:12px;padding:8px 14px" title="Oublier les corrections et refaire la recherche">↻ Rechercher à nouveau</button></div>`;
+}
+/** « https://www.instagram.com/louane/?hl=fr », « @louane » ou « louane » → « louane ». null = non reconnu. */
+function socParse(k, v){
+  v = String(v || '').trim(); if(!v) return '';
+  if(/[./]/.test(v) && /(instagram|tiktok|youtube|facebook)\.com/i.test(v)){
+    let u; try{ u = new URL(/^https?:/i.test(v) ? v : 'https://' + v); }catch(e){ return null; }
+    const host = { ig:/(^|\.)instagram\.com$/i, tt:/(^|\.)tiktok\.com$/i, yt:/(^|\.)youtube\.com$/i, fb:/(^|\.)facebook\.com$/i }[k]; if(!host.test(u.hostname)) return null;
+    const p = u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if(k === 'yt'){ v = p[0] === 'channel' ? p[1] : /^@/.test(p[0] || '') ? p[0] : ''; if(!v) return null; }
+    else if(k === 'fb') v = p[0] === 'profile.php' ? u.searchParams.get('id') || '' : ['pages','people','p'].includes(p[0]) ? p[p.length - 1] : p[0] || '';
+    else v = p[0] || '';
+  }
+  v = v.replace(/^@/, '');
+  return /^[\p{L}\p{N}._\-]{1,120}$/u.test(v) ? v : null;
+}
+async function socEditSave(i){
+  if(!requireAdmin()) return;
+  const name = soc.names[i], k = socKey(name), rec = soc.data.artists[k] || (soc.data.artists[k] = { name });
+  const pick = (document.getElementById('socPick' + i) || {}).value;
+  if(pick && pick !== rec.q){ rec.pick = pick; rec.man = undefined; rec.manAt = socNow(); delete rec.yt; delete rec.hist; delete rec.ytNoneAt; }
+  else {
+    const man = Object.assign({}, rec.man);
+    for(const N of SOC_NETS){
+      const v = socParse(N.k, document.getElementById('soc_' + N.k + '_' + i).value);
+      if(v === null){ showToast(N.label + ' : lien ou compte non reconnu', 'err'); return; }
+      if(v !== socHandle(rec, N.k)){ man[N.k] = v; if(N.k === 'yt'){ delete rec.yt; delete rec.hist; } }
+    }
+    rec.man = Object.keys(man).length ? man : undefined; rec.manAt = socNow();
+  }
+  await socRefresh(i, !!pick && pick === rec.pick);
+  showToast('✓ Comptes de ' + escHtml(titleCaseDisplay(name)) + ' enregistrés', 'success');
+}
+async function socEditReset(i){
+  if(!requireAdmin()) return;
+  const rec = soc.data.artists[socKey(soc.names[i])]; if(rec){ rec.man = undefined; rec.pick = undefined; rec.manAt = socNow(); delete rec.yt; delete rec.hist; delete rec.ytNoneAt; }
+  await socRefresh(i, true);
+}
+async function socRefresh(i, force){
+  const name = soc.names[i], card = document.getElementById('socCard' + i); let err = false;
+  if(card) card.style.opacity = '.5';
+  socSave();
+  try{ await socLoad(name, force); }catch(e){ err = true; }
+  if(card && card.isConnected) card.outerHTML = socCardHtml(name, i, err);
+}
+/** Une fois par semaine : abonnés YouTube de tous les artistes déjà consultés, par lots de 50 (1 unité par lot). */
+async function socWeekly(){
+  await (soc.pulled = socPull());
+  if(!YOUTUBE_API_KEY || !isAdmin()) return;
+  const due = Object.values(soc.data.artists).filter(r => r.yt && r.yt.id && socOld(r.yt.at, 7)); if(!due.length) return;
+  try{
+    for(let i = 0; i < due.length; i += 50){
+      const lot = due.slice(i, i + 50), r = await socYt('channels', { part:'snippet,statistics', id: [...new Set(lot.map(x => x.yt.id))].join(',') }); if(!r) break;
+      const by = {}; (r.items || []).forEach(c => { by[c.id] = socChan(c); });
+      lot.forEach(x => { const c = by[x.yt.id]; if(c) socYtSet(x, c, x.yt.src); });
+    }
+  }catch(e){}
+  socSave();
+}
+setTimeout(socWeekly, 25000);
+setInterval(socWeekly, 6 * 3600000);
 </script>
 </body>
 </html>
