@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.376';
-const FPA_BUILD_ISO = '2026-12-25T09:07:21Z';
+const FPA_VERSION   = 'v30.377';
+const FPA_BUILD_ISO = '2026-12-27T09:44:46Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9493,7 +9493,7 @@ function buildAirplayImportZoneHtml(){
         ${isActive ? '<span style="font-size:9px;font-weight:800;color:#007B87;background:var(--white);border:1px solid var(--cyan-mid);border-radius:10px;padding:1px 7px;margin-left:auto">RÉFÉRENCE</span>' : ''}
       </div>
       <div style="font-size:10.5px;color:${store.loaded ? 'var(--green-text)' : 'var(--muted)'};margin-bottom:8px">
-        ${store.loaded ? '✓ ' + n + ' titres' + (store.period ? ' · ' + escHtml(store.period) : '') : 'Aucun fichier importé'}
+        ${store.loaded ? '✓ ' + n + ' titres' + (store.period ? ' · ' + escHtml(store.period) : '') + aplSharedHtml('valide', t.key) : 'Aucun fichier importé'}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:4px;background:var(--bg);border:1.5px solid var(--border);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:10.5px;font-weight:700;color:var(--text2)">
@@ -9619,7 +9619,7 @@ const AIRPLAY_IDB_PREFIX = 'fpa_airplay_imp_';
 function airplayStoreSaveToStorage(type){
   const st = airplayStore[type];
   if(!st || !st.loaded) return;
-  const rec = { data: st.data, period: st.period, loaded: true, savedAt: new Date().toISOString() };
+  const rec = { data: st.data, period: st.period, loaded: true, savedAt: st.savedAt || new Date().toISOString() };
   try{
     idbSet(AIRPLAY_IDB_PREFIX + type, rec).then(() => {
       try{ localStorage.removeItem('fpa_airplay_local_' + type); }catch(e){}
@@ -9648,7 +9648,8 @@ async function airplayStoreLoadIdb(){
 }
 
 function airplayStoreLoadFromStorage(){
-  setTimeout(() => airplayStoreLoadIdb().catch(e => console.warn('Airplay local', e)), 0);
+  aplSync.ready = new Promise(r => setTimeout(r, 0)).then(() => Promise.allSettled([airplayStoreLoadIdb(), liveIdbLoad()])).then(aplRefreshOverview);
+  aplSyncSchedule(4000);
   AIRPLAY_LOCAL_PERSIST_TYPES.forEach(type => {
     try{
       const raw = localStorage.getItem('fpa_airplay_local_' + type);
@@ -9683,6 +9684,7 @@ function handleAirplayImportTyped(file, expectedType){
 
     airplayStore[type] = { data: res.data, period: res.period, loaded: true, savedAt: new Date().toISOString() };
     airplayStoreSaveToStorage(type);
+    aplSyncSchedule(); setTimeout(aplRefreshOverview, 0);
     // v30.330 — semaine validée Fortes Rotations : enregistrée aussi dans la semaine
     // correspondante du Drive (historique, autres postes, démarrage)
     if(type === 'fortes') airplayAttachToDriveWeek(res).catch(err => console.warn('Airplay → Drive', err));
@@ -9705,6 +9707,7 @@ function handleAirplayImportTyped(file, expectedType){
 function clearAirplayType(type){
   airplayStore[type] = { data:{}, period:'', loaded:false };
   airplayStoreClearStorage(type);
+  aplSyncSetState('valide_' + type, { cleared: new Date().toISOString() }); aplSyncSchedule(); setTimeout(aplRefreshOverview, 0);
   const typeLabel = (AIRPLAY_TYPES.find(t => t.key === type) || {}).label || type;
   if(type === airplayReferenceType) setAirplayReferenceType(type, true);
   else renderAirplayImportZones();
@@ -9740,18 +9743,11 @@ let liveAirplayStore = {
   faibles: { data:{}, period:'', loaded:false, loadedAt:null },
 };
 
-/** Sauvegarde les 3 stores Live en localStorage (clé fpa_live_data_v2) —
- *  persistance PROVISOIRE propre à ce navigateur : survit à un rechargement
- *  de page, mais reste écrasée par le prochain chargement d'un fichier Live
- *  (le Live représente toujours "l'instant présent", pas un historique) et
- *  n'est pas synchronisée sur Drive. Si le contenu est trop volumineux pour
- *  le quota localStorage, on continue simplement en mémoire pour cette
- *  session (comportement d'avant ce correctif). */
-function liveDataSaveToStorage(){
-  try{
-    localStorage.setItem('fpa_live_data_v2', JSON.stringify(liveAirplayStore));
-    return true;
-  }catch(e){ return false; }
+/** Garde le Live sur ce poste (IndexedDB) ; le partage entre postes passe par aplSyncRun. */
+function liveDataSaveToStorage(type){
+  AIRPLAY_TYPES.filter(t => !type || t.key === type).forEach(t => liveIdbSave(t.key).catch(e => console.warn('Live non gardé sur ce poste', e)));
+  try{ localStorage.removeItem('fpa_live_data_v2'); }catch(e){}   // ancien emplacement, trop petit
+  return true;
 }
 
 function liveDataLoadFromStorage(){
@@ -9784,9 +9780,138 @@ function liveDataLoadFromStorage(){
   }catch(e){ return false; }
 }
 
-function liveDataClearStorage(){
-  try{ localStorage.setItem('fpa_live_data_v2', JSON.stringify(liveAirplayStore)); }catch(e){ /* non bloquant */ }
+
+/* ══ Airplay partagé entre tous les postes (v30.377) ═══════════════════════
+   Six fichiers : validé et live × Général / Fortes / Faibles. Chaque import part
+   sur Drive par la voie vérifiée ; les autres postes consultent un petit index
+   (à l'ouverture, au retour sur l'onglet, toutes les 3 min) et ne téléchargent
+   que ce qui a changé. Le dernier import fait gagne ; « Retirer » vaut pour tous. */
+const AIR_SYNC_INDEX = 'analyse_airplay_index', AIR_SYNC_STATE = 'fpa_air_sync_v1', AIR_LIVE_IDB = 'fpa_airplay_live_';
+const aplSync = { busy: false, again: false, timer: null, last: 0, uploading: false, warned: 0, ready: null };
+const aplSyncState = () => { try{ return JSON.parse(localStorage.getItem(AIR_SYNC_STATE) || '{}') || {}; }catch(e){ return {}; } };   // { slot: { at: dernier état partagé, cleared: retrait fait ici } }
+function aplSyncSetState(slot, patch){ const s = aplSyncState(); s[slot] = Object.assign({}, s[slot], patch); try{ localStorage.setItem(AIR_SYNC_STATE, JSON.stringify(s)); }catch(e){} }
+const aplSlots = () => ['valide', 'live'].flatMap(kind => AIRPLAY_TYPES.map(t => ({ id: kind + '_' + t.key, kind, type: t.key, label: (kind === 'live' ? 'Live' : 'Validé') + ' ' + t.short })));
+const aplGet = s => (s.kind === 'live' ? liveAirplayStore : airplayStore)[s.type];
+const aplAt = s => { const x = aplGet(s); return (x && x.loaded && (s.kind === 'live' ? x.loadedAt : x.savedAt)) || ''; };
+/** Repère « partagé » des cases d'import. */
+function aplSharedHtml(kind, type){
+  if(!DRIVE_SYNC_URL) return '';
+  const s = { id: kind + '_' + type, kind, type }, at = aplAt(s), st = aplSyncState()[s.id];
+  return at && st && st.at === at ? ' <span title="Visible sur tous les postes">· ☁️ partagé</span>' : '';
 }
+/** Un titre figure deux fois en mémoire (artiste + titre, puis titre seul) : une seule fois sur Drive. */
+const aplPack = data => Object.fromEntries(Object.entries(data).filter(([k]) => k.includes('|||')));
+function aplUnpack(data){
+  const map = {};
+  Object.entries(data || {}).forEach(([k, e]) => { map[k] = e; const t = k.slice(k.indexOf('|||') + 3); if(t && !map[t]) map[t] = e; });
+  return map;
+}
+function liveIdbSave(type){
+  const x = liveAirplayStore[type];
+  return x && x.loaded ? idbSet(AIR_LIVE_IDB + type, x) : idbDelete(AIR_LIVE_IDB + type);
+}
+/** Live gardés sur ce poste (IndexedDB : le stockage rapide était trop petit pour trois fichiers). */
+async function liveIdbLoad(){
+  let changed = false;
+  for(const t of AIRPLAY_TYPES){
+    let rec = null; try{ rec = await idbGet(AIR_LIVE_IDB + t.key); }catch(e){}
+    const cur = liveAirplayStore[t.key];
+    if(rec && rec.loaded && (!cur.loaded || (rec.loadedAt || '') > (cur.loadedAt || ''))){ liveAirplayStore[t.key] = rec; changed = true; }
+    else if(cur.loaded && !rec) try{ await liveIdbSave(t.key); }catch(e){}
+  }
+  if(!(await Promise.all(AIRPLAY_TYPES.map(async t => liveAirplayStore[t.key].loaded && !(await idbGet(AIR_LIVE_IDB + t.key))))).some(Boolean)) localStorage.removeItem('fpa_live_data_v2');   // repris : l'ancienne copie ne sert plus
+  if(changed) aplRefreshViews('live');
+}
+/** Redessine ce qui affiche l'airplay après une arrivée de données. */
+function aplRefreshViews(kind){
+  try{
+    if(kind === 'live'){ syncLiveViewFromStore(); renderHomeLiveCard(); renderLiveImportZone(); if(chartsPageOpen){ renderLivePage(); renderChartTable(); } }
+    else setAirplayReferenceType(airplayReferenceType, true);
+  }catch(e){ console.warn('Airplay — affichage', e); }
+  aplRefreshOverview();
+}
+function aplRefreshOverview(){
+  const p = document.getElementById('decPaneOverview');
+  if(p && p.offsetParent && decActiveTab === 'overview') try{ renderOverviewPage(); }catch(e){}
+}
+async function aplIndexLoad(){
+  try{ const raw = await histDriveLoad(AIR_SYNC_INDEX); return raw ? (JSON.parse(raw).slots || {}) : {}; }
+  catch(e){ if(e instanceof SyntaxError) return {}; throw e; }   // index abîmé : reconstruit par les postes
+}
+function aplSyncSchedule(ms){ clearTimeout(aplSync.timer); aplSync.timer = setTimeout(aplSyncRun, ms == null ? 1500 : ms); }
+async function aplSyncRun(){
+  if(typeof DRIVE_SYNC_URL === 'undefined' || !DRIVE_SYNC_URL) return;
+  if(aplSync.busy){ aplSync.again = true; return; }
+  aplSync.busy = true; aplSync.last = Date.now();
+  const got = [], sent = [], kinds = new Set();
+  try{
+    await aplSync.ready;
+    const idx = await aplIndexLoad(), push = {};
+    for(const s of aplSlots()){
+      const r = idx[s.id], st = aplSyncState()[s.id] || {}, x = aplGet(s), at = aplAt(s), mine = at || (x && x.loaded ? '' : st.cleared || '');
+      if(r && r.at > mine){
+        // semaine du Drive (sans date d'import) déjà plus récente que l'import partagé : on la garde
+        const newer = s.kind === 'valide' && x.loaded && !at && airplayPeriodDate(x.period) > airplayPeriodDate(r.period);
+        if(newer || (st.at === r.at && (x.loaded || r.cleared))) continue;   // déjà reçu
+        if(r.cleared){
+          if(!at){ aplSyncSetState(s.id, { at: r.at, cleared: r.at }); continue; }
+          aplStore(s, null, r.at);
+        } else {
+          const raw = await histDriveLoad('analyse_airplay_' + s.id), p = raw && await histVagueUnpack(raw);
+          if(!p || !p.data || !Object.keys(p.data).length) throw new Error('fichier « ' + s.label + ' » illisible sur Drive');
+          if(aplAt(s) !== at) continue;   // import fait ici pendant le téléchargement : il prime
+          aplStore(s, { data: aplUnpack(p.data), period: p.period || '' }, r.at);
+        }
+        aplSyncSetState(s.id, { at: r.at }); kinds.add(s.kind); got.push(s.label + (r.cleared ? ' (retiré)' : ''));
+      } else if(mine && (!r || mine > r.at) && isAdmin()){
+        aplSync.uploading = true;
+        if(at){
+          const data = aplPack(x.data), n = Object.keys(data).length;
+          await histDriveSave('analyse_airplay_' + s.id, JSON.stringify({ v: 1, gz: await fpaGzipString(JSON.stringify({ data, period: x.period })) }));
+          push[s.id] = { at, period: x.period || '', n };
+        } else push[s.id] = { at: mine, cleared: true };
+        sent.push(s.label);
+      } else if(mine && r && mine === r.at && st.at !== r.at) aplSyncSetState(s.id, { at: r.at });
+    }
+    if(sent.length){
+      const cur = await aplIndexLoad();   // relu : un autre poste a pu envoyer entre-temps
+      Object.entries(push).forEach(([k, v]) => { if(!cur[k] || v.at > cur[k].at) cur[k] = v; });
+      await histDriveSave(AIR_SYNC_INDEX, JSON.stringify({ v: 1, slots: cur }));
+      Object.entries(push).forEach(([k, v]) => aplSyncSetState(k, { at: v.at }));
+      renderAirplayImportZones(); renderLiveImportZone();
+      showToast('☁️ Airplay partagé avec tous les postes : ' + escHtml(sent.join(', ')), 'success');
+    }
+    aplSync.warned = 0;
+  }catch(e){
+    console.warn('Airplay — partage', e);
+    if(aplSync.uploading && !aplSync.warned){ aplSync.warned = 1; showToast('Airplay gardé sur ce poste : Drive ne répond pas, nouvel essai automatique', 'err'); }
+    aplSyncSchedule(60000);
+  }finally{
+    aplSync.busy = false; aplSync.uploading = false;
+    kinds.forEach(aplRefreshViews);
+    if(got.length) showToast('📻 Airplay reçu : ' + escHtml(got.join(', ')), 'success');
+    if(aplSync.again){ aplSync.again = false; aplSyncSchedule(500); }
+  }
+}
+/** Range un fichier reçu (ou son retrait) sur ce poste. */
+function aplStore(s, rec, at){
+  if(s.kind === 'live'){
+    liveAirplayStore[s.type] = rec ? { data: rec.data, period: rec.period, loaded: true, loadedAt: at } : { data:{}, period:'', loaded:false, loadedAt:null };
+    liveDataSaveToStorage(s.type);
+  } else {
+    airplayStore[s.type] = rec ? { data: rec.data, period: rec.period, loaded: true, savedAt: at } : { data:{}, period:'', loaded:false };
+    if(rec){
+      airplayStoreSaveToStorage(s.type);
+      try{ const d = parseFrenchDateFromPeriod(rec.period); if(d) updateYacastAnchorFromPeriod(rec.period, fridayWeekKey(d)); }catch(e){}
+    } else airplayStoreClearStorage(s.type);
+  }
+  if(!rec) aplSyncSetState(s.id, { cleared: at });
+}
+function aplSyncPoll(gap){ if(document.visibilityState !== 'hidden' && Date.now() - aplSync.last > (gap || 45000)) aplSyncRun(); }
+document.addEventListener('visibilitychange', () => aplSyncPoll());
+window.addEventListener('focus', () => aplSyncPoll());
+setInterval(() => aplSyncPoll(170000), 180000);
+window.addEventListener('beforeunload', e => { if(aplSync.uploading){ e.preventDefault(); e.returnValue = ''; } });
 
 let liveShazamLive       = null;  // chart {rang:{t,a}} — Shazam FR téléchargé pour cette page
 let liveShazamLoading     = false;
@@ -9828,7 +9953,8 @@ function handleLiveImportTyped(file, expectedType){
     liveAirplayStore[type] = { data: res.data, period: res.period, loaded: true, loadedAt: new Date().toISOString() };
     const n = Object.keys(res.data).filter(k => k.includes('|||')).length;
     const typeLabel = (AIRPLAY_TYPES.find(t => t.key === type) || {}).label || type;
-    const persisted = liveDataSaveToStorage();
+    const persisted = liveDataSaveToStorage(type);
+    aplSyncSchedule(); setTimeout(aplRefreshOverview, 0);
 
     if(type === airplayReferenceType){
       syncLiveViewFromStore();
@@ -9873,7 +9999,7 @@ function renderHomeLiveCard(){
 
 function clearLiveType(type){
   liveAirplayStore[type] = { data:{}, period:'', loaded:false, loadedAt:null };
-  liveDataClearStorage();
+  liveDataSaveToStorage(type); aplSyncSetState('live_' + type, { cleared: new Date().toISOString() }); aplSyncSchedule(); aplRefreshOverview();
   const typeLabel = (AIRPLAY_TYPES.find(t => t.key === type) || {}).label || type;
   if(type === airplayReferenceType){
     syncLiveViewFromStore();
@@ -9899,7 +10025,7 @@ function buildLiveImportZoneHtml(){
         ${isActive ? '<span style="font-size:9px;font-weight:800;color:#C0392B;background:var(--white);border:1px solid #F5B8B8;border-radius:10px;padding:1px 7px;margin-left:auto">RÉFÉRENCE</span>' : ''}
       </div>
       <div style="font-size:10.5px;color:${store.loaded ? 'var(--green-text)' : 'var(--muted)'};margin-bottom:8px">
-        ${store.loaded ? '✓ ' + n + ' titres' + (loadedAtStr ? ' · chargé à ' + loadedAtStr : '') : 'Aucun fichier Live chargé'}
+        ${store.loaded ? '✓ ' + n + ' titres' + (loadedAtStr ? ' · chargé le ' + loadedAtStr : '') + aplSharedHtml('live', t.key) : 'Aucun fichier Live chargé'}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:4px;background:var(--bg);border:1.5px solid var(--border);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:10.5px;font-weight:700;color:var(--text2)">
@@ -33468,28 +33594,38 @@ function overviewAirplayTop(data){
   return rows.sort((a, b) => a.rank - b.rank).slice(0, OVERVIEW_TOP);
 }
 
+/** Une carte par classement (Fortes, Faibles, Général). Les identifiants d'origine
+ *  'airplay' et 'live' restent ceux des Fortes : les dispositions enregistrées sont gardées. */
+const aplRotationLabel = type => ({ fortes:'Fortes rotations', faibles:'Faibles rotations', general:'Général' })[type] || '';
+function overviewAirplayCards(kind){
+  const live = kind === 'live', base = live ? 'live' : 'airplay';
+  return ['fortes', 'faibles', 'general'].map(type => ({
+    id: type === 'fortes' ? base : base + '_' + type, icon: live ? '🔴' : '📻', label: 'Airplay ' + (live ? 'Live' : 'Validé') + ' · ' + aplRotationLabel(type),
+    go(){
+      const st = (live ? liveAirplayStore : airplayStore)[type];
+      if(st.loaded && airplayReferenceType !== type) setAirplayReferenceType(type);   // la page affiche le classement de référence
+      overviewGoChart(live ? 'live' : 'airplay');
+    },
+    get(){
+      const st = (live ? liveAirplayStore : airplayStore)[type];
+      return st && st.loaded ? { rows: overviewAirplayTop(st.data), note: st.period || '' } : { empty: 'Aucun fichier ' + aplRotationLabel(type) + (live ? ' Live' : '') + ' importé.' };
+    } }));
+}
+
 /** Définition des cartes. get() renvoie { rows, note, empty, extra } ;
  *  getAsync() (cartes réseau) fait de même de façon asynchrone. Chaque
  *  ligne : { rank?, title, artist, value?, valueTitle?, color? }. */
 const OVERVIEW_WIDGETS = [
-  { id:'airplay', icon:'📻', label:'Airplay Validé', go: () => overviewGoChart('airplay'),
-    get(){
-      if(!airplayLoaded) return { empty:'Aucune semaine Airplay importée.' };
-      return { rows: overviewAirplayTop(airplayData), note: airplayPeriod || '' };
-    } },
-  { id:'live', icon:'🔴', label:'Airplay Live', go: () => overviewGoChart('live'),
-    get(){
-      if(!liveAirplayLoaded) return { empty:'Aucun fichier Live importé.' };
-      return { rows: overviewAirplayTop(liveAirplayData), note: livePeriod || '' };
-    } },
+  ...overviewAirplayCards('valide'),
+  ...overviewAirplayCards('live'),
   { id:'stationplays', icon:'🎙️', get logo(){ return overviewStationLogo(); },
-    get label(){ return 'Diffusions · Validé'; }, go: () => overviewGoChart('airplay'),
+    get label(){ return 'Diffusions Validé · ' + aplRotationLabel(airplayReferenceType); }, go: () => overviewGoChart('airplay'),
     get(){
       if(!airplayLoaded) return { empty:'Aucune semaine Airplay importée.' };
       return { rows: overviewStationPlaysTop(airplayData), note: airplayPeriod || '' };
     } },
   { id:'stationplayslive', icon:'🎙️', get logo(){ return overviewStationLogo(); },
-    get label(){ return 'Diffusions · Live'; }, go: () => overviewGoChart('live'),
+    get label(){ return 'Diffusions Live · ' + aplRotationLabel(airplayReferenceType); }, go: () => overviewGoChart('live'),
     get(){
       if(!liveAirplayLoaded) return { empty:'Aucun fichier Live importé.' };
       return { rows: overviewStationPlaysTop(liveAirplayData), note: livePeriod || '' };
@@ -33758,7 +33894,7 @@ function renderOverviewPage(){
       <div class="ov-head" title="Glisser pour déplacer cette carte">
         <span class="ov-grip" aria-hidden="true">⋮⋮</span>
         ${w.logo ? `<span class="ov-logo"><img src="${w.logo}" alt=""></span>` : `<span style="font-size:13px;flex-shrink:0">${w.icon}</span>`}
-        <span class="ov-title" style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">${escHtml(w.label)}</span>
+        <span class="ov-title" style="font-size:12px;font-weight:800;line-height:1.25;flex:1;min-width:0">${escHtml(w.label)}</span>
         <button onclick="overviewOpen('${w.id}')" draggable="false" title="Ouvrir la page ${escHtml(w.label)}" style="flex-shrink:0;font-size:10.5px;font-weight:800;color:var(--cyan);background:none;border:none;cursor:pointer;padding:2px 0;white-space:nowrap">Voir →</button>
       </div>
       <div id="ovBody_${w.id}">${overviewBodyHtml(res)}</div>
