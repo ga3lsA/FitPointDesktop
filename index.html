@@ -4790,8 +4790,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.380';
-const FPA_BUILD_ISO = '2026-12-27T10:22:34Z';
+const FPA_VERSION   = 'v30.381';
+const FPA_BUILD_ISO = '2026-12-27T10:39:51Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -6910,12 +6910,16 @@ async function loadDeezerChart(){
   if(typeof renderIedrHomeWidgets === 'function') renderIedrHomeWidgets();
 }
 
-// ── DEEZER FUTURS HITS — playlist éditoriale officielle Deezer/Digster ─────
+// ── DEEZER FUTURS HITS — playlist éditoriale officielle de Deezer ─────
 // Repère les titres émergents avant qu'ils ne percent (utile en amont du
 // Comité d'Écoute). Même mécanisme que Deezer France : proxy perso Apps
 // Script (même déploiement, ID de playlist différent), repli sur les
 // proxies CORS publics.
-const DEEZER_FUTURS_HITS_PLAYLIST_ID = '974979777'; // playlist officielle "Futurs Hits" (Digster France)
+// Jusqu'à v30.380, FPA lisait 974979777 : une playlist du même nom, mais éditée par Digster (Universal).
+const DEEZER_FUTURS_HITS_PLAYLIST_ID = '1602108955'; // « Futurs Hits », éditeurs de Deezer France
+let futursHitsSrc = '', futursHitsDay = '';   // playlist d'origine et jour du dernier chargement
+/** Relevé Futurs Hits d'une semaine archivée, s'il vient bien de la même playlist (sinon tout passerait pour une entrée). */
+const fhWeek = w => w && w.fh && w.fhSrc === DEEZER_FUTURS_HITS_PLAYLIST_ID ? w.fh : null;
 const DEEZER_FUTURS_HITS_URL = 'https://api.deezer.com/playlist/' + DEEZER_FUTURS_HITS_PLAYLIST_ID;
 
 let futursHitsData     = {};   // {rang: {a, t}}
@@ -6936,7 +6940,7 @@ async function loadFutursHitsChart(){
   }
   const chart = await fetchFutursHitsViaProxy();
   if(chart){
-    futursHitsData = chart;
+    futursHitsData = chart; futursHitsSrc = DEEZER_FUTURS_HITS_PLAYLIST_ID; futursHitsDay = new Date().toDateString();
     futursHitsLoaded = true;
     futursHitsDateUsed = new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'});
     if(activeChartTab === 'fh') showToast('Playlist Futurs Hits chargée ✓','success');
@@ -27193,7 +27197,7 @@ function switchChartTab(tab){
   // Chargement à la demande du classement Deezer (uniquement quand on visite l'onglet)
   if(tab === 'dzfr' && !deezerLoaded && !deezerLoading) loadDeezerChart();
   // Chargement à la demande de Futurs Hits (uniquement quand on visite l'onglet)
-  if(tab === 'fh' && !futursHitsLoaded && !futursHitsLoading) loadFutursHitsChart();
+  if(tab === 'fh' && (!futursHitsLoaded || (futursHitsDay && futursHitsDay !== new Date().toDateString())) && !futursHitsLoading) loadFutursHitsChart();
   // Chargement à la demande d'une playlist clé Deezer (uniquement quand on visite l'onglet)
   if(tab.startsWith('dzkp_')){
     const dzkpId = tab.slice(5);
@@ -27690,7 +27694,7 @@ function renderChartTable(){
     </button>`;
 
   } else if(activeChartTab === 'fh'){
-    // ── Futurs Hits (playlist éditoriale Deezer/Digster) ──
+    // ── Futurs Hits (playlist éditoriale de Deezer France) ──
     titleEl.innerHTML = logoImg(LOGO_DEEZER, 'Deezer', 16) + ' Futurs Hits — Deezer';
     isEmpty = !futursHitsLoaded || Object.keys(futursHitsData).length === 0;
     if(!isEmpty){
@@ -43896,8 +43900,8 @@ async function computeRadarRows(){
     // parmi ses Playlists clés (voir findSpotifyFutursHitsPlaylist) ; si
     // aucune ne porte ce nom, ce volet du critère reste silencieux.
     const curFHDz  = futursHitsLoaded ? findInChart(futursHitsData, r.title, r.artist) : null;
-    const prevFHDz = prevData.fh ? findInChart(prevData.fh, r.title, r.artist) : null;
-    if(curFHDz && !prevFHDz){
+    const prevFH = fhWeek(prevData), prevFHDz = prevFH ? findInChart(prevFH, r.title, r.artist) : null;
+    if(curFHDz && !prevFHDz && (prevFH || !prevData.fh)){
       gains.push({icon:'🚀', label:'Entrée Futurs Hits (Deezer)', gain: PLAYLIST_ENTRY_BONUS, from:'–', to:curFHDz});
     }
     const spFHPlaylist = findSpotifyFutursHitsPlaylist();
@@ -46988,6 +46992,7 @@ async function saveCurrentChartsWeek(customDateStr, onProgress) {
     dzDate       : deezerDateUsed || null,
     fh           : futursHitsLoaded ? futursHitsData : null,
     fhDate       : futursHitsDateUsed || null,
+    fhSrc        : futursHitsLoaded ? futursHitsSrc || null : null,
     spFH         : (spFHPlaylist && spFHPlaylist.tracks && spFHPlaylist.tracks.length) ? keyPlaylistTracksToChart(spFHPlaylist.tracks) : null,
     spFHDate     : (spFHPlaylist && spFHPlaylist.fetchedAt) || null,
     bbUS         : billboardLoaded ? billboardData : null,
@@ -47057,7 +47062,7 @@ const CLEAR_SOURCE_FIELDS = {
   spSE:    ['spSE', 'spSEDate'],
   spNL:    ['spNL', 'spNLDate'],
   dzFR:    ['dzFR', 'dzDate'],
-  fh:      ['fh', 'fhDate'],
+  fh:      ['fh', 'fhDate', 'fhSrc'],
   bbUS:    ['bbUS', 'bbDate'],
   bbG200:  ['bbG200', 'bbG200Date'],
   amUS:    ['amUS', 'amUSDate'],
@@ -47094,7 +47099,7 @@ async function restoreChartsWeek(date) {
     if (entry.shzDate) shazamDateUsed  = entry.shzDate;
     if (entry.spotify) { spotifyData   = entry.spotify;   spotifyLoaded   = true; spotifyDateUsed = entry.spotifyDate || ''; }
     if (entry.dzFR)    { deezerData    = entry.dzFR;      deezerLoaded    = true; deezerDateUsed  = entry.dzDate || ''; }
-    if (entry.fh)      { futursHitsData = entry.fh;        futursHitsLoaded = true; futursHitsDateUsed = entry.fhDate || ''; }
+    if (entry.fh)      { futursHitsData = entry.fh;        futursHitsLoaded = true; futursHitsDateUsed = entry.fhDate || ''; futursHitsSrc = entry.fhSrc || ''; futursHitsDay = ''; }
     if (entry.bbUS)    { billboardData = entry.bbUS;      billboardLoaded = true; billboardDateUsed = entry.bbDate || ''; }
     if (entry.bbG200)  { billboardGlobalData = entry.bbG200; billboardGlobalLoaded = true; billboardGlobalDateUsed = entry.bbG200Date || ''; }
     if (entry.amUS)    { appleMusicState.us.data = entry.amUS; appleMusicState.us.loaded = true; appleMusicState.us.dateUsed = entry.amUSDate || ''; }
@@ -56007,7 +56012,7 @@ const RDG_SOURCES = [
   { id:'kpFutur',  label:'Spotify Futur Hits',     short:'Futur Hits',     logo:() => LOGO_SPOTIFY, def:10, cur:() => RDG_FROM_KP(RDG_KP(/futur/i)), needKp:/futur/i },
   { id:'kpRadar',  label:'Spotify Radar',          short:'Radar',          logo:() => LOGO_SPOTIFY, def:10, cur:() => RDG_FROM_KP(RDG_KP(/radar/i)), needKp:/radar/i },
   { id:'kpViral',  label:'Spotify Viral Hits',     short:'Viral Hits',     logo:() => LOGO_SPOTIFY, def:10, cur:() => RDG_FROM_KP(RDG_KP(/viral/i)), needKp:/viral/i },
-  { id:'dzFutur',  label:'Deezer Futurs Hits',     short:'Deezer Futurs',  logo:() => LOGO_DEEZER,  def:10, week:'fh', cur:() => (futursHitsLoaded ? futursHitsData : null) }
+  { id:'dzFutur', hist:'dzFutur_' + DEEZER_FUTURS_HITS_PLAYLIST_ID,  label:'Deezer Futurs Hits',     short:'Deezer Futurs',  logo:() => LOGO_DEEZER,  def:10, week:'fh', cur:() => (futursHitsLoaded && futursHitsSrc === DEEZER_FUTURS_HITS_PLAYLIST_ID ? futursHitsData : null) }
 ];
 let rdgHist = null, rdgHistLoaded = false, rdgShowCfg = false, rdgLastResult = null;
 function rdgToday(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -56050,7 +56055,7 @@ function rdgRecordToday(){
   RDG_SOURCES.forEach(s => {
     let top = null; try{ top = rdgTop(s.cur()); }catch(e){}
     if(!top || !top.length) return;
-    const h = rdgHist[s.id] || (rdgHist[s.id] = {});
+    const h = rdgHist[s.hist || s.id] || (rdgHist[s.hist || s.id] = {});
     if(JSON.stringify(h[day]) !== JSON.stringify(top)){ h[day] = top; changed = true; }
     Object.keys(h).forEach(d => { if(d < keep) delete h[d]; });
   });
@@ -56064,14 +56069,14 @@ function rdgRecordToday(){
 /** Référence « semaine précédente » d'une source : relevé à J-7 (ou entre
  *  J-5 et J-9), sinon semaine archivée sur Drive pour les sources hebdo. */
 async function rdgReference(s){
-  const day = rdgToday(), h = rdgHist[s.id] || {};
+  const day = rdgToday(), h = rdgHist[s.hist || s.id] || {};
   for(const k of [7,6,8,5,9]){ const d = rdgAddDays(day, -k); if(h[d]) return { date:d, top:h[d] }; }
   if(s.week && typeof DRIVE_SYNC_URL !== 'undefined' && DRIVE_SYNC_URL){
     try{
       if(!chartsHistoryLoaded) await loadChartsIndex();
       const lim = rdgAddDays(day, -5);
       const w = (chartsHistoryIndex || []).find(x => x.date <= lim);
-      if(w){ const e = await loadChartsWeek(w.date); const top = e && rdgTop(e[s.week]); if(top && top.length) return { date:w.date, top }; }
+      if(w){ const e = await loadChartsWeek(w.date); const top = e && rdgTop(s.week === 'fh' ? fhWeek(e) : e[s.week]); if(top && top.length) return { date:w.date, top }; }
     }catch(e){}
   }
   return null;
