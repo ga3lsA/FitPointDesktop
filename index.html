@@ -614,7 +614,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
         </button>
         <button id="artistsTabBtn" class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();rsxOpen()" title="Présence des artistes sur Instagram, TikTok, YouTube et Facebook">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 4.5a4 4 0 0 1 0 7"/><path d="M19 15a7 7 0 0 1 3 6"/></svg>
-          Artistes
+          Social
         </button>
         <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();fpaIsrcDupOpen()" title="Même enregistrement (même ISRC) sous plusieurs écritures : fusionner">
           <span style="font-size:11px">🔗</span>
@@ -4860,8 +4860,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.387';
-const FPA_BUILD_ISO = '2026-12-27T13:43:12Z';
+const FPA_VERSION   = 'v30.388';
+const FPA_BUILD_ISO = '2026-12-27T13:50:32Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -60322,7 +60322,7 @@ async function fqWeb(){
 }
 </script>
 <script id="fpaArtistsJs">
-/* ══ Datas → Artistes : présence sur les réseaux sociaux (v30.387) ═════════
+/* ══ Datas → Social : présence sur les réseaux sociaux (v30.387) ═════════
    1) recherche libre d'un artiste, présent ou non dans FPA ;
    2) artistes actuels de la station (Playlist, Comité, Marketing ; sans golds ni
       recurrents) + artistes suivis, classés par progression.
@@ -60383,7 +60383,7 @@ function rsxOpen(name){
   const o = new MutationObserver(() => { if(!window.artistsPageOpen || !P.some(p => p.style.display !== 'none')) return; window.artistsPageOpen = false; rsxEl().style.display = 'none'; syncDatasTabBtnStyle(); });
   P.forEach(p => o.observe(p, { attributes: true, attributeFilter: ['style'] })); })();
 function rsxShell(){
-  rsxEl().innerHTML = `<div style="margin-bottom:16px"><h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);margin:0">Artistes sur les réseaux</h2><div class="rsx-m" id="rsxSub"></div></div>
+  rsxEl().innerHTML = `<div style="margin-bottom:16px"><h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);margin:0">Social</h2><div class="rsx-m" id="rsxSub"></div></div>
     <div class="rsx-card" style="padding:15px 16px;margin-bottom:18px"><label class="rsx-h" for="rsxQ">Quelle est la présence d'un artiste ?</label>
       <form onsubmit="event.preventDefault();rsxLook(document.getElementById('rsxQ').value)" style="display:flex;gap:8px;margin-top:9px"><input id="rsxQ" class="rsx-in" style="flex:1" type="search" list="rsxNames" autocomplete="off" placeholder="N'importe quel artiste, même absent de FPA"><datalist id="rsxNames"></datalist><button class="rsx-btn go">Voir</button></form><div id="rsxOne"></div></div>
     <div id="rsxTop"></div>
