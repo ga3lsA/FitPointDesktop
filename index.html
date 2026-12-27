@@ -456,6 +456,20 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
   .fq-t{font-size:14.5px}.fq-a{font-size:13px}.fq-c{font-size:11px}.fq-row{padding:11px 13px}
 }
 </style>
+<style id="fpaArtistsCss">
+#pageArtists{max-width:1240px;margin:0 auto;padding:26px 20px 60px}
+.rsx-card{background:var(--white);border:1.5px solid var(--border);border-radius:12px}
+.rsx-btn{font-family:inherit;font-size:12px;font-weight:700;padding:8px 13px;border-radius:8px;border:1.5px solid var(--border);background:var(--white);color:var(--text2);cursor:pointer}
+.rsx-btn.on{background:var(--cyan-light);border-color:var(--cyan);color:var(--navy)}.rsx-btn.go{background:var(--navy);border-color:var(--navy);color:#fff}
+.rsx-in{font-family:inherit;font-size:13px;padding:9px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--white);color:var(--navy);min-width:0;box-sizing:border-box}
+.rsx-h{font-size:14px;font-weight:800;color:var(--navy)}.rsx-m{font-size:11.5px;color:var(--muted)}
+.rsx-r{display:grid;grid-template-columns:minmax(170px,1.6fr) 92px 78px repeat(4,minmax(78px,1fr));gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);width:100%;box-sizing:border-box;text-align:left;font-family:inherit;font-size:12.5px;color:var(--text2);background:none;border-left:none;border-right:none;border-top:none;border-radius:0}
+button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{color:var(--navy);font-weight:800}.rsx-r>span{min-width:0}
+.rsx-r.hd{font-size:10.5px;font-weight:800;color:var(--muted);padding:9px 14px}.rsx-r.hd button{all:unset;cursor:pointer}.rsx-r.hd button.on{color:var(--navy)}
+.rsx-up{color:var(--green-text);font-weight:800}.rsx-dn{color:#CC2222;font-weight:800}.rsx-k{display:none;font-size:10.5px;color:var(--muted)}
+.rsx-bar{display:flex;height:8px;gap:2px;border-radius:4px;overflow:hidden}.rsx-bar i{display:block;min-width:2px}
+@media (max-width:760px){#pageArtists{padding:16px 12px 40px}.rsx-r{grid-template-columns:1fr 1fr;gap:5px 10px}.rsx-r>span:first-child{grid-column:1/-1}.rsx-r.hd{display:none}.rsx-k{display:inline;margin-right:5px}.rsx-in{font-size:16px}#rsxF{width:100%!important;margin-left:0!important}}
+</style>
 </head>
 <body>
 
@@ -597,6 +611,10 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           Historique
           <span id="historyBadgeProxy" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
+        </button>
+        <button id="artistsTabBtn" class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();rsxOpen()" title="Présence des artistes sur Instagram, TikTok, YouTube et Facebook">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 4.5a4 4 0 0 1 0 7"/><path d="M19 15a7 7 0 0 1 3 6"/></svg>
+          Artistes
         </button>
         <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();fpaIsrcDupOpen()" title="Même enregistrement (même ISRC) sous plusieurs écritures : fusionner">
           <span style="font-size:11px">🔗</span>
@@ -2477,6 +2495,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 </div>
 
 <!-- PAGE ANALYSE — programmation musicale exhaustive hebdomadaire ──────────── -->
+<!-- PAGE ARTISTES (réseaux sociaux) — remplie par fpaArtistsJs -->
+<div id="pageArtists" style="display:none"></div>
 <div id="pageAnalyse" style="display:none">
   <div style="max-width:1400px;margin:0 auto;padding:24px 16px 60px">
 
@@ -4840,8 +4860,8 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.386';
-const FPA_BUILD_ISO = '2026-12-27T13:07:37Z';
+const FPA_VERSION   = 'v30.387';
+const FPA_BUILD_ISO = '2026-12-27T13:43:12Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -12361,7 +12381,7 @@ function toggleHistoryPage(){
 function syncDatasTabBtnStyle(){
   const btn = document.getElementById('datasTabBtn');
   if(!btn) return;
-  if(rawDataPageOpen || historyPageOpen){
+  if(rawDataPageOpen || historyPageOpen || window.artistsPageOpen){
     btn.style.borderColor = 'var(--cyan)';
     btn.style.color       = 'var(--navy)';
     btn.style.background  = 'var(--cyan-light)';
@@ -47904,6 +47924,7 @@ loadLatestAirplayOnStartup();
     categ:    toggleCategPage,
     comite:   toggleComitePage,
     playlist: togglePlaylistPage,
+    artists: () => { window.fpaReopenArtists = true; },
     marketing: () => { window.fpaReopenMarketing = true; togglePlaylistPage(); },   // affichée plus bas, une fois le module Marketing chargé
     quotas:   toggleQuotasPage,
     analyse:  toggleAnalysePage
@@ -56213,7 +56234,7 @@ async function fpaStorageFreeAll(){
   var DOC = document.documentElement;
   var started = false, running = false, timer = null, lastRun = 0, mo = null;
   var syncGroups = {};             // clé -> [éléments défilants synchronisés]
-  var PAGE_IDS = ['pageUpload','pageConfig','pageResults','pageHistory','pageDecision','pageComite','pagePlaylist','pageQuotas','pageAnalyse','pageCateg','pageRawData','pageCharts'];
+  var PAGE_IDS = ['pageUpload','pageConfig','pageResults','pageHistory','pageDecision','pageComite','pagePlaylist','pageQuotas','pageAnalyse','pageArtists','pageCateg','pageRawData','pageCharts'];
 
   /* ── Libellés courts de la barre basse ─────────────────────────────── */
   var LABELS = {homeTabBtn:'FitScore', backBtn:'Modifier', chartsTabBtn:'Classements', decisionTabBtn:'Décision',
@@ -56902,7 +56923,7 @@ async function fpaStorageFreeAll(){
     }
     // « Plus » allumé quand on est sur une rubrique qu'il contient
     var more = document.getElementById('mMoreBtn');
-    var on = ['pageResults','pageAnalyse','pageRawData','pageHistory','pageCateg','pageQuotas'].some(function(id){ return vis(document.getElementById(id)); });
+    var on = ['pageResults','pageAnalyse','pageArtists','pageRawData','pageHistory','pageCateg','pageQuotas'].some(function(id){ return vis(document.getElementById(id)); });
     if(more) more.classList.toggle('m2-active', on);
   }
   function openMore(){
@@ -59801,11 +59822,14 @@ const socOld = (iso, days) => !iso || Date.now() - Date.parse(iso) > days * SOC_
 
 /* ── Mémoire et partage ── */
 function socMerge(a, b){   // b complète a : la fiche la plus récente l'emporte, partie par partie
+  Object.entries((b && b.follow) || {}).forEach(([k, y]) => { const F = a.follow = a.follow || {}; if(!F[k] || (y.at || '') > F[k].at) F[k] = y; });
   Object.entries((b && b.artists) || {}).forEach(([k, y]) => {
     const x = a.artists[k]; if(!y || typeof y !== 'object') return;
     if(!x){ a.artists[k] = y; return; }
     if((y.at || '') > (x.at || '')) ['name','q','desc','at','auto','alts'].forEach(f => { x[f] = y[f]; });
+    if(!x.link && y.link) x.link = y.link;
     Object.entries(y.net || {}).forEach(([n, v]) => { const c = (x.net = x.net || {})[n]; if(!c || (v.at || '') > (c.at || '')) x.net[n] = v; });
+    Object.entries(y.nh || {}).forEach(([n, v]) => { x.nh = x.nh || {}; x.nh[n] = v.h === (x.nh[n] || v).h ? { h: v.h, d: Object.assign({}, v.d, (x.nh[n] || {}).d) } : (x.nh[n]); });
     const my = y.manAt || '', mx = x.manAt || '';
     if(my > mx){ x.man = y.man; x.manAt = y.manAt; x.pick = y.pick; x.yt = y.yt; x.hist = y.hist; }   // correction plus récente : sa chaîne remplace l'ancienne
     else if(my === mx){ if(((y.yt || {}).at || '') > ((x.yt || {}).at || '')) x.yt = y.yt; x.hist = Object.assign({}, y.hist, x.hist); }
@@ -59887,8 +59911,16 @@ async function socYt(path, p){
     console.warn('Réseaux sociaux — YouTube', e.message); throw e;
   }
 }
-const socChan = c => ({ id: c.id, title: (c.snippet || {}).title || '', hidden: !!(c.statistics || {}).hiddenSubscriberCount, subs: (c.statistics || {}).hiddenSubscriberCount || (c.statistics || {}).subscriberCount == null ? null : +c.statistics.subscriberCount });
+const socChan = c => ({ about: ((c.snippet || {}).description || ''), id: c.id, title: (c.snippet || {}).title || '', hidden: !!(c.statistics || {}).hiddenSubscriberCount, subs: (c.statistics || {}).hiddenSubscriberCount || (c.statistics || {}).subscriberCount == null ? null : +c.statistics.subscriberCount });
+/** Comptes cités dans la description de la chaîne : retenus seulement s'ils ressemblent au nom de l'artiste (pas ceux du label). */
+function socLinks(name, txt){
+  const c = t => socKey(t).replace(/ /g, ''), me = c(name), out = {}; if(me.length < 3) return out;
+  [['ig', /instagram\.com\/([\w.]{2,40})/ig], ['tt', /tiktok\.com\/@([\w.]{2,40})/ig], ['fb', /facebook\.com\/([\w.\-]{3,60})/ig]].forEach(([k, re]) => {
+    let m; while(!out[k] && (m = re.exec(txt || ''))){ const h = m[1].replace(/\.+$/, ''), x = c(h); if(x.length >= 3 && (x.includes(me) || (x.length > 4 && me.includes(x)))) out[k] = h; } });
+  return out;
+}
 function socYtSet(rec, c, src){
+  const ln = socLinks(rec.name, c.about); if(Object.keys(ln).length) rec.link = ln; delete c.about;
   rec.yt = Object.assign({}, c, { at: socNow(), src });
   if(c.subs != null) (rec.hist = rec.hist || {})[socNow().slice(0, 10)] = c.subs;
 }
@@ -59901,7 +59933,7 @@ async function socYoutube(rec){
   if(man && !ids) list = ((await socYt('channels', { part, forHandle: '@' + man })) || {}).items;
   else if(ids && ids.length) list = ((await socYt('channels', { part, id: ids.join(',') })) || {}).items;
   else if(rec.yt && rec.yt.id && rec.yt.src === 'search'){ list = ((await socYt('channels', { part, id: rec.yt.id })) || {}).items; src = 'search'; }
-  else if(!rec.ytNoneAt || socOld(rec.ytNoneAt, 14)){
+  else if(!soc.noSearch && (!rec.ytNoneAt || socOld(rec.ytNoneAt, 14))){   // noSearch : relevé en série, les 100 recherches du jour sont gardées pour les demandes à l'unité
     // Pas de chaîne connue : recherche, acceptée seulement si le nom de la chaîne est celui de l'artiste
     const r = await socYt('search', { part:'snippet', type:'channel', maxResults:'5', q: rec.name }); if(!r) return;
     const clean = t => socKey(t).replace(/\b(officiel|officielle|official|music|musique|vevo|tv|channel|chaine)\b/g, '').replace(/\s+/g, ''), want = clean(rec.name);
@@ -59946,7 +59978,9 @@ async function socCounts(names, repaint){
     Object.entries(r.data || {}).forEach(([k, o]) => Object.entries(o).forEach(([h, n]) => (recs[k + '|' + h] || []).forEach(rec => {
       const old = socNet(rec, k), v = { h, n, at: socNow() };
       if(old && old.n != null){ if(n == null) v.n = old.n; v.p = old.n; v.pa = old.at; }
-      (rec.net = rec.net || {})[k] = v; })));
+      (rec.net = rec.net || {})[k] = v;
+      if(n != null){ const H = rec.nh = rec.nh || {}; if(!H[k] || H[k].h !== h) H[k] = { h, d: old && old.n != null ? { [old.at.slice(0, 10)]: old.n } : {} };   // courbe : 24 relevés au plus
+        H[k].d[v.at.slice(0, 10)] = n; Object.keys(H[k].d).sort().slice(0, -24).forEach(j => delete H[k].d[j]); } })));
     soc.netErr = r.done ? errs.concat(r.errors || [])[0] || '' : 'relevé trop long, nouvel essai plus tard';
     if(soc.netErr) soc.netStop = Date.now() + 600000;
     socSave();
@@ -59994,7 +60028,7 @@ async function socRender(artist){
   try{ names = await socResolve(artist); if(!live()) return; await Promise.all(names.map(n => socLoad(n))); }catch(e){ err = true; console.warn('Réseaux sociaux', e); }
   if(!live()) return;
   if(!names.length) names = [titleCaseDisplay(artist)];
-  soc.names = names;
+  soc.names = Object.assign(names.slice(), { 100: soc.names[100], 101: soc.names[101] });   // 100 et 101 : page Artistes
   const cards = names.map((n, i) => socCardHtml(n, i, err)).join('');
   el.innerHTML = head + `<div style="display:grid;gap:10px">${cards}</div>`;
   // Laissé 3 s : passer vite d'une fiche à l'autre ne consomme pas le crédit gratuit
@@ -60002,7 +60036,7 @@ async function socRender(artist){
 }
 function socHandle(rec, k){
   const m = socManual(rec, k); if(m !== null) return m;
-  if(k !== 'yt') return (rec.auto || {})[k] || '';
+  if(k !== 'yt') return (rec.auto || {})[k] || (rec.link || {})[k] || '';
   return (rec.yt && rec.yt.id) || ((rec.auto || {}).yt || [])[0] || '';
 }
 function socTrend(rec){
@@ -60096,6 +60130,7 @@ async function socRefresh(i, force){
   socSave();
   try{ await socLoad(name, force); }catch(e){ err = true; }
   if(card && card.isConnected) card.outerHTML = socCardHtml(name, i, err);
+  if(i >= 100 && typeof rsxRefresh === 'function') rsxRefresh();
 }
 /** Une fois par semaine : abonnés YouTube de tous les artistes déjà consultés, par lots de 50 (1 unité par lot). */
 async function socWeekly(){
@@ -60272,7 +60307,7 @@ async function fqWeb(){
   });
   main.then(async ({ a }) => { if(!a){ put('art', none); return; }
     try{ const r = await socLoad(a); const f = [r && r.yt && r.yt.subs != null ? ['YouTube', r.yt.subs] : 0, ...['ig','tt','fb'].map(k => { const n = r && socNet(r, k); return n && n.n != null ? [({ ig:'Instagram', tt:'TikTok', fb:'Facebook' })[k], n.n] : 0; })].filter(Boolean);
-      put('art', `<strong>${escHtml(a)}</strong>${r && r.desc ? ` <small>${escHtml(r.desc)}</small>` : ''}<br>${f.length ? f.map(([l, n]) => `${l} <strong>${formatSubscriberCount(n)}</strong>`).join(' · ') + ' <small>abonnés</small>' : '<small>abonnés inconnus</small>'}`); }catch(x){ put('art', ko('Wikidata ne répond pas')); } });
+      put('art', `<strong>${escHtml(a)}</strong> <button type="button" onclick="fqClose();rsxOpen('${jsAttrEscape(a)}')" style="border:none;background:none;padding:0;color:var(--text2);text-decoration:underline;font-size:11px;cursor:pointer;font-family:inherit">sa présence</button>${r && r.desc ? ` <small>${escHtml(r.desc)}</small>` : ''}<br>${f.length ? f.map(([l, n]) => `${l} <strong>${formatSubscriberCount(n)}</strong>`).join(' · ') + ' <small>abonnés</small>' : '<small>abonnés inconnus</small>'}`); }catch(x){ put('art', ko('Wikidata ne répond pas')); } });
   // YouTube : le clip le plus vu parmi les premiers résultats qui portent bien ce titre
   (async () => { if(!YOUTUBE_API_KEY){ put('yt', ko('clé YouTube absente de ce poste')); return; }
     try{ const r = await socYt('search', { part:'snippet', type:'video', maxResults:'8', q }); if(!r){ put('yt', ko(soc.ytErr || 'indisponible pour le moment')); return; }
@@ -60285,6 +60320,202 @@ async function fqWeb(){
     try{ const r = await genCall('/api/search/song', { q, per_page: 5 }), h = (((r.sections || [])[0] || {}).hits || []).map(x => genSongFrom(x)).filter(x => x && fqOk(q, x.title + ' ' + x.artist))[0];
       put('ge', h ? (h.pv != null ? `<strong>${fqNum(h.pv)}</strong> pages vues` : '<small>présent, encore peu consulté</small>') + (/^https:\/\/genius\.com\//.test(h.url) ? ` <a href="${escHtml(h.url)}" target="_blank" rel="noopener" style="color:var(--text2)">voir ↗</a>` : '') : none); }catch(x){ put('ge', ko('Genius ne répond pas')); } })();
 }
+</script>
+<script id="fpaArtistsJs">
+/* ══ Datas → Artistes : présence sur les réseaux sociaux (v30.387) ═════════
+   1) recherche libre d'un artiste, présent ou non dans FPA ;
+   2) artistes actuels de la station (Playlist, Comité, Marketing ; sans golds ni
+      recurrents) + artistes suivis, classés par progression.
+   Mêmes données que le bloc « Réseaux sociaux » de Song Metrics (soc.data). */
+const RSX_N = [['ig','Instagram','#C13584'],['tt','TikTok','#374151'],['yt','YouTube','#D90000'],['fb','Facebook','#1666D9']];
+const RSX_COST = { ig: 0.0026, tt: 0.005, fb: 0.012 };   // dollars par compte (offre gratuite Apify : 5 $ par mois)
+const rsx = { src: 'all', q: '', sort: 'g', open: '', one: '', oneBusy: false, dz: {}, list: [], busy: '', stop: false, lim: 60 };
+window.artistsPageOpen = false;
+
+/* ── Données ── */
+/** Noms d'artistes d'un titre, sans attendre le réseau : « A & B » reste entier si on sait que c'est un groupe. */
+function rsxSplit(artist){
+  const out = [];
+  String(artist || '').split(SOC_FEAT).map(x => x.replace(/[()\[\]]/g, '').trim()).filter(Boolean).forEach(p => {
+    const r = soc.data.artists[socKey(p)];
+    if(!SOC_SEP.test(p) || !r || !r.at || r.q || r.man) out.push(p); else p.split(SOC_SEP).map(x => x.trim()).filter(Boolean).forEach(x => out.push(x)); });
+  return out;
+}
+function rsxBuild(){
+  const st = ACTIVE_STATION, M = new Map(), old = new Map();
+  const add = (title, artist, src) => {
+    if(!artist) return; const k = comiteKey(title, artist); if(!old.has(k)){ let a = null; try{ a = fpaSongAge(title, artist); }catch(e){} old.set(k, fpaIsOldAge(a)); }
+    if(old.get(k)) return;
+    rsxSplit(artist).forEach(n => { const key = socKey(n); if(!key) return; let e = M.get(key); if(!e) M.set(key, e = { key, name: n, src: new Set(), titles: new Set() }); e.src.add(src); e.titles.add(title); });
+  };
+  playlistTitles.filter(t => t.station === st).forEach(t => add(t.title, t.artist, 'Playlist'));
+  comiteTitles.filter(t => comiteEntryStation(t) === st).forEach(t => add(t.title, t.artist, 'Comité'));
+  try{ const d = mktGet(st); (d.pool || []).forEach(t => add(t.title, t.artist, 'Marketing')); (d.montages || []).forEach(m => m.onAir !== false && mktSongsOf(m).forEach(t => add(t.title, t.artist, 'Marketing'))); }catch(e){}
+  Object.entries(soc.data.follow || {}).forEach(([key, f]) => { if(!f.on) return; let e = M.get(key); if(!e) M.set(key, e = { key, name: f.name, src: new Set(), titles: new Set() }); e.src.add('Suivis'); });
+  return rsx.list = [...M.values()].map(e => Object.assign(e, rsxStats(e.name)));
+}
+/** Abonnés par réseau et progression ramenée à 30 jours. */
+function rsxStats(name){
+  const rec = soc.data.artists[socKey(name)] || null, v = {}, d = {}; let tot = null, base = 0, gain = 0;
+  if(rec) RSX_N.forEach(([k]) => {
+    let n = null, p = null, days = 0;
+    if(k === 'yt'){ if(rec.yt && rec.yt.subs != null){ n = rec.yt.subs; const J = Object.keys(rec.hist || {}).sort(), a = J[0], b = J[J.length - 1]; if(J.length > 1){ days = (Date.parse(b) - Date.parse(a)) / SOC_DAY; if(days >= 6){ p = rec.hist[a]; } } } }
+    else { const x = socNet(rec, k); if(x && x.n != null){ n = x.n; if(x.p != null){ days = (Date.parse(x.at) - Date.parse(x.pa)) / SOC_DAY; if(days >= 6) p = x.p; } } }
+    if(n == null) return;
+    v[k] = n; tot = (tot || 0) + n; if(p){ const g = (n - p) * 30 / days; d[k] = g / p * 100; base += p; gain += g; }
+  });
+  return { rec, v, d, tot, g: base ? gain / base * 100 : null };
+}
+const rsxPct = g => g == null ? '<span style="color:var(--muted)">—</span>' : `<span class="${g >= 0.05 ? 'rsx-up' : g <= -0.05 ? 'rsx-dn' : ''}">${g > 0 ? '+' : g < 0 ? '−' : ''}${Math.abs(g).toLocaleString('fr-FR', { maximumFractionDigits: Math.abs(g) < 10 ? 1 : 0 })} %</span>`;
+const rsxF = n => formatSubscriberCount(n);
+/** Part (en %) des artistes de la station qui ont moins d'abonnés que n. */
+function rsxRank(k, n, self){ const L = rsx.list.filter(e => e.key !== self).map(e => k === 'tot' ? e.tot : e.v[k]).filter(x => x != null); return L.length < 8 || n == null ? null : Math.round(L.filter(x => x < n).length * 100 / L.length); }
+
+/* ── Page ── */
+const rsxEl = () => document.getElementById('pageArtists');
+function rsxOpen(name){
+  if(!window.artistsPageOpen){ goHome(); document.getElementById('pageUpload').style.display = 'none'; window.artistsPageOpen = true; rsxEl().style.display = 'block'; syncDatasTabBtnStyle(); window.scrollTo(0, 0); }
+  saveLastOpenPage('artists'); rsx.open = ''; rsxShell();
+  Promise.race([soc.pulled || (soc.pulled = socPull()), new Promise(r => setTimeout(r, 2500))]).then(socReady).then(() => { rsxRefresh(); if(name) rsxLook(name); rsxFindAccounts(); });
+}
+// Une autre page s'affiche : celle-ci se retire
+(() => { const P = ['pageUpload','pageConfig','pageResults','pageHistory','pageDecision','pageComite','pagePlaylist','pageQuotas','pageAnalyse','pageCateg','pageRawData','pageCharts'].map(id => document.getElementById(id)).filter(Boolean);
+  const o = new MutationObserver(() => { if(!window.artistsPageOpen || !P.some(p => p.style.display !== 'none')) return; window.artistsPageOpen = false; rsxEl().style.display = 'none'; syncDatasTabBtnStyle(); });
+  P.forEach(p => o.observe(p, { attributes: true, attributeFilter: ['style'] })); })();
+function rsxShell(){
+  rsxEl().innerHTML = `<div style="margin-bottom:16px"><h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);margin:0">Artistes sur les réseaux</h2><div class="rsx-m" id="rsxSub"></div></div>
+    <div class="rsx-card" style="padding:15px 16px;margin-bottom:18px"><label class="rsx-h" for="rsxQ">Quelle est la présence d'un artiste ?</label>
+      <form onsubmit="event.preventDefault();rsxLook(document.getElementById('rsxQ').value)" style="display:flex;gap:8px;margin-top:9px"><input id="rsxQ" class="rsx-in" style="flex:1" type="search" list="rsxNames" autocomplete="off" placeholder="N'importe quel artiste, même absent de FPA"><datalist id="rsxNames"></datalist><button class="rsx-btn go">Voir</button></form><div id="rsxOne"></div></div>
+    <div id="rsxTop"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px"><div id="rsxTabs" style="display:flex;flex-wrap:wrap;gap:6px"></div><input id="rsxF" class="rsx-in" type="search" placeholder="Filtrer la liste" aria-label="Filtrer la liste" style="margin-left:auto;width:170px;padding:7px 11px" oninput="rsx.q=this.value;rsxRows()"></div>
+    <div id="rsxJob"></div><div class="rsx-card" id="rsxRows" data-m-scroll style="overflow:hidden"></div>`;
+  rsx.q = '';
+}
+function rsxRefresh(){ if(!window.artistsPageOpen || !document.getElementById('rsxRows')) return; rsxBuild(); rsxOneHtml(); rsxTop(); rsxTabs(); rsxJob(); const ed = document.getElementById('socEdit101'); if(!(ed && ed.innerHTML)) rsxRows(); }   // une correction en cours de saisie n'est pas effacée
+function rsxTop(){
+  const L = rsx.list, K = L.filter(e => e.tot != null).length;
+  document.getElementById('rsxSub').textContent = STATION_LABELS[ACTIVE_STATION] + ' · ' + L.length + ' artiste' + (L.length > 1 ? 's' : '') + ' actuel' + (L.length > 1 ? 's' : '') + ' ou suivi' + (L.length > 1 ? 's' : '') + ' · ' + K + ' avec des abonnés relevés';
+  document.getElementById('rsxNames').innerHTML = L.map(e => `<option value="${escHtml(titleCaseDisplay(e.name))}">`).join('');
+  const up = L.filter(e => e.g != null && e.g >= 0.5 && e.tot >= 1000).sort((a, b) => b.g - a.g).slice(0, 4), el = document.getElementById('rsxTop');
+  el.innerHTML = up.length ? `<div class="rsx-h" style="margin-bottom:8px">Ça monte <span class="rsx-m" style="font-weight:600">progression sur 30 jours</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;margin-bottom:18px">${up.map(e => { const b = Object.entries(e.d).map(([k, p]) => [k, p, e.v[k]]).sort((x, y) => y[1] * y[2] - x[1] * x[2])[0]; return `<button class="rsx-card" onclick="rsxLook('${jsAttrEscape(e.name)}')" style="padding:12px 14px;text-align:left;cursor:pointer;font-family:inherit"><div style="font-size:13px;font-weight:800;color:var(--navy)">${escHtml(titleCaseDisplay(e.name))}</div><div style="font-size:20px">${rsxPct(e.g)}</div><div class="rsx-m">surtout sur ${RSX_N.find(n => n[0] === b[0])[1]}</div></button>`; }).join('')}</div>`
+    : K ? `<div class="rsx-m" style="margin:0 0 16px">Les progressions s'afficheront dès qu'un second relevé existera : une semaine après le premier pour YouTube, un mois pour les autres réseaux.</div>` : '';
+}
+function rsxTabs(){
+  const L = rsx.list, n = s => s === 'all' ? L.length : L.filter(e => e.src.has(s)).length;
+  document.getElementById('rsxTabs').innerHTML = [['all','Tous'],['Playlist','Playlist'],['Comité','Comité'],['Marketing','Marketing'],['Suivis','Suivis']].map(([k, l]) => `<button class="rsx-btn${rsx.src === k ? ' on' : ''}" aria-pressed="${rsx.src === k}" onclick="rsx.src='${k}';rsx.lim=60;rsxTabs();rsxRows()">${l} ${n(k)}</button>`).join('');
+}
+function rsxRows(){
+  const q = norm(rsx.q), val = e => rsx.sort === 'g' ? e.g : rsx.sort === 't' ? e.tot : rsx.sort === 'n' ? null : e.v[rsx.sort];
+  let L = rsx.list.filter(e => (rsx.src === 'all' || e.src.has(rsx.src)) && (!q || norm(e.name).includes(q)));
+  // Progression : à défaut de second relevé, le total départage
+  L.sort((a, b) => rsx.sort === 'n' ? a.name.localeCompare(b.name) : (val(b) ?? -1e15) - (val(a) ?? -1e15) || (b.tot || -1) - (a.tot || -1) || a.name.localeCompare(b.name));
+  const H = (k, l) => `<button class="${rsx.sort === k ? 'on' : ''}" onclick="rsx.sort='${k}';rsxRows()">${l}${rsx.sort === k ? ' ▾' : ''}</button>`, more = L.length - rsx.lim;
+  document.getElementById('rsxRows').innerHTML = `<div class="rsx-r hd"><span>${H('n','Artiste')}</span><span>${H('t','Total')}</span><span title="Progression ramenée à 30 jours">${H('g','30 jours')}</span>${RSX_N.map(([k, l]) => `<span>${H(k, l)}</span>`).join('')}</div>`
+    + (L.slice(0, rsx.lim).map(e => { const cell = ([k, l]) => { const h = e.rec && socHandle(e.rec, k), busy = h && soc.jobs[k + '|' + h]; return `<span><span class="rsx-k">${l}</span>${e.v[k] != null ? `<b>${rsxF(e.v[k])}</b>` : busy ? '⏳' : h && k !== 'yt' && socNet(e.rec, k) ? '<span title="Compte connu, mais le réseau n\'a pas donné de nombre" style="color:var(--muted)">introuvable</span>' : h ? '<span title="Compte connu, abonnés pas encore relevés" style="color:var(--muted)">à relever</span>' : '<span style="color:var(--muted)">—</span>'}</span>`; };
+      return `<button class="rsx-r" aria-expanded="${rsx.open === e.key}" onclick="rsxToggle('${jsAttrEscape(e.key)}')"><span><b style="font-size:13px">${escHtml(titleCaseDisplay(e.name))}</b><br><span class="rsx-m">${[...e.src].join(' · ')}</span></span><span><span class="rsx-k">Total</span><b>${e.tot != null ? rsxF(e.tot) : '—'}</b></span><span><span class="rsx-k">30 j</span>${rsxPct(e.g)}</span>${RSX_N.map(cell).join('')}</button>${rsx.open === e.key ? `<div id="rsxDetail" style="padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg)"></div>` : ''}`; }).join('')
+      || `<div style="padding:26px;text-align:center" class="rsx-m">${rsx.list.length ? 'Aucun artiste ne correspond.' : 'Aucun artiste actuel : ajoutez des titres à la Playlist ou au Comité d\'Écoute, ou cherchez un artiste ci-dessus pour le suivre.'}</div>`)
+    + (more > 0 ? `<div style="padding:12px;text-align:center"><button class="rsx-btn" onclick="rsx.lim+=100;rsxRows()">Afficher ${Math.min(100, more)} de plus</button></div>` : '');
+  if(rsx.open) rsxDetail();
+}
+
+/* ── Détail d'un artiste de la liste ── */
+function rsxToggle(k){ rsx.open = rsx.open === k ? '' : k; rsxRows(); }
+function rsxSpark(pts, color){   // pts : [[date, n]…]
+  if(pts.length < 2) return ''; const v = pts.map(p => p[1]), a = Math.min(...v), b = Math.max(...v), t0 = Date.parse(pts[0][0]), t1 = Date.parse(pts[pts.length - 1][0]) || t0 + 1;
+  const xy = pts.map(p => [4 + (Date.parse(p[0]) - t0) / Math.max(1, t1 - t0) * 132, 34 - (b > a ? (p[1] - a) / (b - a) : .5) * 28]);
+  return `<svg width="140" height="40" viewBox="0 0 140 40" role="img" aria-label="${rsxF(v[0])} puis ${rsxF(v[v.length - 1])}"><polyline points="${xy.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${xy[xy.length - 1][0]}" cy="${xy[xy.length - 1][1]}" r="3" fill="${color}"/></svg>`;
+}
+function rsxCurves(rec){
+  const L = RSX_N.map(([k, l, c]) => { const P = k === 'yt' ? Object.entries((rec && rec.hist) || {}) : Object.entries(((rec && rec.nh || {})[k] || {}).d || {}); P.sort(); return P.length > 1 ? `<div><div class="rsx-m">${l} · ${P[0][0].split('-').reverse().slice(0, 2).join('/')} → ${P[P.length - 1][0].split('-').reverse().slice(0, 2).join('/')}</div>${rsxSpark(P, c)}</div>` : ''; }).filter(Boolean);
+  return L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px">${L.join('')}</div>` : '';
+}
+/** Titres de l'artiste dans FPA (catalogue de la recherche). */
+function rsxTitles(name){ const w = ' ' + norm(name) + ' '; return [...fq.cat.values()].filter(e => (' ' + e.na + ' ').includes(w)).sort((a, b) => b.w - a.w); }
+function rsxTitlesHtml(name){
+  const T = rsxTitles(name); if(!T.length) return `<div class="rsx-m" style="margin-top:12px">${fq.building || !fq.at ? 'Recherche de ses titres dans FPA…' : 'Aucun titre dans FPA.'}</div>`;
+  return `<div class="rsx-m" style="margin:12px 0 5px">${T.length} titre${T.length > 1 ? 's' : ''} dans FPA</div><div style="display:flex;flex-wrap:wrap;gap:6px">${T.slice(0, 10).map(e => `<button class="rsx-btn" style="font-size:11.5px;padding:5px 10px" title="${escHtml([...e.src.keys()].map(x => x.trim()).join(' · '))}" onclick="tevNavList=[];tevNavIndex=-1;openTevByInfo({title:'${jsAttrEscape(e.t)}',artist:'${jsAttrEscape(e.a)}'})">${escHtml(titleCaseDisplay(e.t))}</button>`).join('')}${T.length > 10 ? `<span class="rsx-m" style="align-self:center">+${T.length - 10}</span>` : ''}</div>`;
+}
+/** Passages de l'artiste sur la station, 8 dernières semaines de programmation gardées sur ce poste. */
+async function rsxPlays(name){
+  await analyseHistoryCacheLoad(); const st = ACTIVE_STATION, w = ' ' + norm(name) + ' ', out = [];
+  for(const x of ((analyseLoadHistory() || {})[st] || []).slice().sort(analyseWeekCmp).slice(-8)){ const d = await analyseLoadWeekDetailLocal(st, x.weekLabel); if(d && d.rows) out.push([x.weekLabel, d.rows.reduce((n, r) => n + ((' ' + norm(r.artist || '') + ' ').includes(w) ? +r.nbDiffs || 0 : 0), 0)]); }
+  return out;
+}
+function rsxPlaysHtml(P){ const m = Math.max(...P.map(p => p[1]), 0); if(!m) return ''; return `<div class="rsx-m" style="margin:12px 0 5px">Passages par semaine sur ${escHtml(STATION_LABELS[ACTIVE_STATION])}</div><div style="display:flex;gap:6px;align-items:flex-end;height:58px">${P.map(([l, n]) => `<div title="${escHtml(l)} : ${n} passages" style="width:30px;text-align:center"><div style="font-size:10px;font-weight:700;color:var(--navy)">${n}</div><div style="height:${Math.round(n / m * 38) + 1}px;background:var(--cyan);border-radius:3px 3px 0 0"></div></div>`).join('')}</div>`; }
+function rsxDetail(){
+  const el = document.getElementById('rsxDetail'), e = rsx.list.find(x => x.key === rsx.open); if(!el || !e) return; const key = e.key;
+  soc.names[101] = e.name; fqBuild().then(() => { const t = document.getElementById('rsxT'); if(t && rsx.open === key) t.innerHTML = rsxTitlesHtml(e.name); });
+  el.innerHTML = socCardHtml(e.name, 101) + rsxCurves(e.rec) + `<div id="rsxP"></div><div id="rsxT">${rsxTitlesHtml(e.name)}</div>${rsxFollowBtn(e.name)}`;
+  rsxPlays(e.name).then(P => { const p = document.getElementById('rsxP'); if(p && rsx.open === key) p.innerHTML = rsxPlaysHtml(P); }).catch(() => {});
+}
+const rsxFollows = name => { const f = (soc.data.follow || {})[socKey(name)]; return !!(f && f.on); };
+function rsxFollowBtn(name){ const on = rsxFollows(name); return isAdmin() ? `<div style="margin-top:13px"><button class="rsx-btn${on ? ' on' : ''}" aria-pressed="${on}" onclick="rsxFollow('${jsAttrEscape(name)}')">${on ? '★ Artiste suivi' : '☆ Suivre cet artiste'}</button></div>` : ''; }
+function rsxFollow(name){ if(!requireAdmin()) return; const on = !rsxFollows(name); (soc.data.follow = soc.data.follow || {})[socKey(name)] = { name, on, at: socNow() }; socSave(); showToast(on ? '★ ' + escHtml(titleCaseDisplay(name)) + ' est suivi' : escHtml(titleCaseDisplay(name)) + ' n\'est plus suivi', 'success'); rsxRefresh(); }
+
+/* ── Recherche : la présence d'un artiste ── */
+async function rsxLook(name){
+  name = String(name || '').trim(); if(!name) return; const inp = document.getElementById('rsxQ'); if(!inp) return;
+  inp.value = titleCaseDisplay(name); rsx.one = name; rsx.oneBusy = true; rsx.oneErr = false; rsxOneHtml(); inp.scrollIntoView({ block:'center', behavior:'smooth' }); fqBuild();
+  const me = () => rsx.one === name;
+  // Deezer : photo et fans, utile pour un artiste encore absent de Wikidata
+  if(rsx.dz[name] === undefined) fqDeezer('search/artist', { q: name, limit: 5 }).then(r => { const n = socKey(name); rsx.dz[name] = (r.data || []).filter(x => socKey(x.name) === n).sort((a, b) => b.nb_fan - a.nb_fan)[0] || null; if(me()) rsxOneHtml(); }).catch(() => {});
+  try{ await socLoad(name); }catch(e){ rsx.oneErr = true; } if(!me()) return;
+  rsx.oneBusy = false; rsxRefresh();
+  await socCounts([name], () => { if(me()) rsxRefresh(); });
+}
+function rsxOneHtml(){
+  const el = document.getElementById('rsxOne'); if(!el || !rsx.one){ if(el) el.innerHTML = ''; return; }
+  const ed = document.getElementById('socEdit100'); if(ed && ed.innerHTML && soc.names[100] === rsx.one) return;   // correction en cours de saisie
+  const name = rsx.one, k = socKey(name), s = rsxStats(name), dz = rsx.dz[name], st = STATION_LABELS[ACTIVE_STATION]; soc.names[100] = name;
+  if(rsx.oneBusy && !s.rec){ el.innerHTML = '<div class="rsx-m" style="margin-top:12px">⏳ Recherche de ses comptes officiels…</div>'; return; }
+  const parts = RSX_N.filter(([n]) => s.v[n] != null), big = parts.slice().sort((a, b) => s.v[b[0]] - s.v[a[0]])[0], rk = rsxRank('tot', s.tot, k), have = RSX_N.filter(([n]) => s.rec && socHandle(s.rec, n)).length;
+  const lines = [];
+  if(s.tot != null && parts.length > 1) lines.push(`${big[1]} pèse <b>${Math.round(s.v[big[0]] * 100 / s.tot)} %</b> de ses abonnés.`);
+  if(s.tot != null && parts.length === 4 && rk != null) lines.push(`Son total dépasse celui de <b>${rk} %</b> des artistes actuels d'${ACTIVE_STATION === 'RFM' ? 'e RFM' : st}.`.replace("d'e RFM", 'de RFM'));
+  if(have < 4) lines.push(have ? `<b>${have} réseau${have > 1 ? 'x' : ''} sur 4</b> identifié${have > 1 ? 's' : ''} : les autres existent peut-être, à compléter avec le crayon.` : 'Aucun compte officiel identifié. Cherchez-le sur les réseaux ci-dessous, puis ajoutez ses comptes avec le crayon.');
+  const cmp = parts.map(([n, l]) => [l, rsxRank(n, s.v[n], k)]).filter(x => x[1] != null);
+  const e = encodeURIComponent(name), ln = (u, l) => `<a class="fq-l" target="_blank" rel="noopener" href="${u}${e}">${l} ↗</a>`;
+  el.innerHTML = `<div style="margin-top:15px;padding-top:15px;border-top:1px solid var(--border)">
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${dz && dz.picture_medium && !/\/artist\/\//.test(dz.picture_medium) ? `<img src="${escHtml(dz.picture_medium)}" alt="" style="width:54px;height:54px;border-radius:50%;object-fit:cover">` : ''}<div style="min-width:0"><div class="rsx-h" style="font-size:17px">${escHtml(titleCaseDisplay(name))}</div><div class="rsx-m" style="font-size:12.5px">${s.tot != null ? `<b style="color:var(--navy);font-size:15px">${rsxF(s.tot)}</b> abonnés au total` : 'abonnés pas encore relevés'}${s.g != null ? ' · ' + rsxPct(s.g) + ' en 30 jours' : ''}${dz ? ` · ${rsxF(dz.nb_fan)} fans sur Deezer` : ''}</div></div></div>
+    ${parts.length > 1 ? `<div class="rsx-bar" style="margin-bottom:9px">${parts.map(([n, l, c]) => `<i title="${l} : ${rsxF(s.v[n])}" style="flex:${s.v[n]};background:${c}"></i>`).join('')}</div>` : ''}
+    ${lines.length ? `<div style="font-size:12.5px;color:var(--text2);line-height:1.6;margin-bottom:10px">${lines.join(' ')}</div>` : ''}
+    ${socCardHtml(name, 100, rsx.oneErr)}
+    ${cmp.length ? `<div class="rsx-m" style="margin-top:10px">Plus d'abonnés que : ${cmp.map(([l, r]) => `<b style="color:var(--navy)">${r} %</b> des artistes de la station sur ${l}`).join(' · ')}</div>` : ''}
+    ${rsxCurves(s.rec)}${rsxTitlesHtml(name)}
+    ${have < 4 ? `<div style="margin-top:12px">${ln('https://www.instagram.com/explore/search/keyword/?q=', 'Instagram')}${ln('https://www.tiktok.com/search/user?q=', 'TikTok')}${ln('https://www.youtube.com/results?search_query=', 'YouTube')}${ln('https://www.facebook.com/search/pages/?q=', 'Facebook')}</div>` : ''}
+    ${rsxFollowBtn(name)}</div>`;
+}
+
+/* ── Relevés en série ── */
+/** Comptes officiels des artistes pas encore cherchés (Wikidata, gratuit), un par un en arrière-plan. */
+async function rsxFindAccounts(){
+  if(rsx.busy || !isAdmin()) return; const todo = rsx.list.filter(e => !e.rec || socOld(e.rec.at, e.rec.q ? 60 : 14)); if(!todo.length) return;
+  rsx.busy = 'acc'; rsx.stop = false; let i = 0, ko = 0; soc.noSearch = true;
+  try{ for(const e of todo){ if(rsx.stop || !window.artistsPageOpen || ko > 3) break; rsx.msg = `Recherche des comptes officiels : ${++i} sur ${todo.length}`; rsxJob(); try{ await socLoad(e.name); ko = 0; }catch(x){ ko++; } if(i % 10 === 0) rsxRefresh(); await new Promise(r => setTimeout(r, rsx.pace ?? 250)); } }
+  finally{ soc.noSearch = false; rsx.busy = ''; rsx.msg = ko > 3 ? 'Wikidata ne répond pas : la recherche des comptes reprendra à la prochaine ouverture.' : ''; rsxRefresh(); }
+}
+function rsxDue(){ return rsx.list.filter(e => e.rec && ['ig','tt','fb'].some(k => socNetDue(e.rec, k))); }
+const rsxCost = L => L.reduce((s, e) => s + ['ig','tt','fb'].reduce((t, k) => t + (socNetDue(e.rec, k) ? RSX_COST[k] : 0), 0), 0);
+function rsxJob(){
+  const el = document.getElementById('rsxJob'); if(!el) return; const D = rsxDue(), box = h => `<div class="rsx-card" style="padding:10px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:12.5px;color:var(--text2)">${h}</div>`;
+  if(rsx.busy) el.innerHTML = box(`<span>⏳ ${escHtml(rsx.msg || '')}</span>${rsx.busy === 'cnt' ? '<button class="rsx-btn" style="margin-left:auto" onclick="rsx.stop=true;rsx.msg=\'Arrêt après le relevé en cours…\';rsxJob()">Arrêter</button>' : ''}`);
+  else if(isAdmin() && D.length && socProxyUrl()) el.innerHTML = box(`<span>${rsx.msg ? escHtml(rsx.msg) + ' ' : ''}<b style="color:var(--navy)">${D.length} artiste${D.length > 1 ? 's' : ''}</b> à relever sur Instagram, TikTok ou Facebook <span class="rsx-m">environ ${rsxCost(D).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $ du crédit gratuit</span></span><button class="rsx-btn go" style="margin-left:auto" onclick="rsxCountAll()">Relever</button>`);
+  else el.innerHTML = rsx.msg ? box(escHtml(rsx.msg)) : '';
+}
+/** Abonnés Instagram / TikTok / Facebook, 5 artistes à la fois (limite du script Google), les plus visibles d'abord. */
+async function rsxCountAll(){
+  if(rsx.busy || !requireAdmin()) return; const o = { Playlist: 0, Suivis: 1, Comité: 2, Marketing: 3 }, D = rsxDue().sort((a, b) => Math.min(...[...a.src].map(x => o[x])) - Math.min(...[...b.src].map(x => o[x])));
+  rsx.busy = 'cnt'; rsx.stop = false; soc.netStop = 0; soc.netErr = ''; let n = 0, hard = 0;
+  try{ for(let i = 0; i < D.length && !rsx.stop; i += 5){ rsx.msg = `Relevé des abonnés : ${n} sur ${D.length}. Vous pouvez changer de page, mais gardez FPA ouvert.`; rsxJob();
+      await socCounts(D.slice(i, i + 5).map(e => e.name), () => rsxRefresh()); n = Math.min(D.length, i + 5);
+      if(soc.netErr){ if(/plafond|crédit|clé/.test(soc.netErr) || ++hard > 2) break; soc.netStop = 0; } else hard = 0; } }
+  finally{ rsx.busy = ''; const e = soc.netErr; rsx.msg = /plafond du jour/.test(e) ? 'Limite du jour atteinte : relancez demain pour la suite.' : e ? 'Relevé interrompu : ' + e + '.' : ''; if(!e && !rsx.stop) showToast('✓ Abonnés relevés', 'success'); rsxRefresh(); }
+}
+// Changement de station
+(() => { const f = window.toggleActiveStation; if(typeof f === 'function') window.toggleActiveStation = function(){ const r = f.apply(this, arguments); try{ if(window.artistsPageOpen){ rsx.open = ''; rsx.src = 'all'; rsxRefresh(); rsxFindAccounts(); } }catch(e){} return r; }; })();
+// Playlist ou Comité modifiés, ou arrivés du Drive après l'ouverture : la liste suit
+['updatePlaylistBadge','updateComiteBadge'].forEach(f => { const g = window[f]; if(typeof g === 'function') window[f] = function(){ const r = g.apply(this, arguments); if(window.artistsPageOpen){ clearTimeout(rsx.tm); rsx.tm = setTimeout(() => { rsxRefresh(); rsxFindAccounts(); }, 400); } return r; }; });
+if(window.fpaReopenArtists) setTimeout(() => rsxOpen(), 0);
 </script>
 </body>
 </html>
