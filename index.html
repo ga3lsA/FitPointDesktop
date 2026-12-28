@@ -4887,8 +4887,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.393';
-const FPA_BUILD_ISO = '2026-12-28T11:33:21Z';
+const FPA_VERSION   = 'v30.394';
+const FPA_BUILD_ISO = '2026-12-28T11:52:32Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -10692,6 +10692,7 @@ function sortByDiffusions(){
 const plyQueue = [];
 function plyId(u){ const m = String(u || '').match(/track[\/:]([A-Za-z0-9]{22})(?![A-Za-z0-9])/); return m ? m[1] : ''; }
 /** Clés d'un titre : une par artiste crédité (l'ordre des noms varie d'une source à l'autre). */
+const PLY_SEP = /\s*(?:,|&|\/|;|\+|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bx\b|\bet\b|\band\b)\s*/i;
 function plyKeys(title, artist){
   const t = norm(String(title || '').replace(/[\(\[]\s*(?:feat|ft|with|w\/|avec)[\s.][^\)\]]*[\)\]]/ig, ' ').replace(/\s(?:feat|ft)\.?\s.+$/i, '')); if(!t) return [];
   const full = norm(artist || ''), P = String(artist || '').split(/\s*(?:,|&|\/|;|\+|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bx\b|\bet\b|\band\b)\s*/i).map(norm).filter(Boolean).slice(0, 4);
@@ -10699,8 +10700,8 @@ function plyKeys(title, artist){
 }
 function plyLearn(title, artist, id){
   if(!id || !title || !artist) return; if(typeof ply === 'undefined'){ if(plyQueue.length < 5000) plyQueue.push([title, artist, id]); return; }
-  const d = Math.floor(Date.now() / 864e5); let n = 0;
-  plyKeys(title, artist).forEach(k => { const o = ply.ids[k]; if(!o || (o[0] === id && o[1] < d - 6)){ ply.ids[k] = [id, d]; n++; } }); if(n) plyStore();
+  const d = Math.floor(Date.now() / 864e5), inv = (String(title).match(/[\(\[]\s*(?:feat|ft|with|w\/|avec)[\s.]+([^\)\]]+)/i) || [])[1]; let n = 0;   // inv : invités cités dans le titre
+  plyKeys(title, artist + (inv ? ', ' + inv : '')).concat(plyKeys(title, artist).slice(0, 1)).forEach(k => { const o = ply.ids[k]; if(!o || o[3] || (o[0] === id && o[1] < d - 6)){ ply.ids[k] = [id, d, String(title).trim().slice(0, 140)]; n++; } }); if(n) plyStore();
 }
 function plyLearnCell(title, artist, el){ try{ const a = el.querySelector('a[href*="track/"]'); if(a) plyLearn(title, artist, plyId(a.getAttribute('href'))); }catch(e){} }
 function spotifyLink(artist, title){
@@ -54557,7 +54558,14 @@ async function kwsArtistIds(artist){
   if(ids.length) return ids;
   const idx = await kwsArtistIndex(false);
   keys.forEach(k => { if(idx && idx[k] && !ids.includes(idx[k])) ids.push(idx[k]); });
+  if(!ids.length && idx){ const K = kwsKnownNames(artist, idx); if(K.all) K.names.forEach(n => { if(!ids.includes(idx[n])) ids.push(idx[n]); }); }
   return ids;
+}
+/** « TAME IMPALA JENNIE » → tame impala, jennie : noms connus écrits à la suite, le plus long d'abord. all : tout le texte est couvert. */
+function kwsKnownNames(artist, map, more){
+  const W = norm(artist || '').split(' ').filter(Boolean), names = []; let all = true;
+  for(let i = 0; i < W.length;){ let j = W.length; for(; j > i; j--){ const n = W.slice(i, j).join(' '); if(n.length > 2 && (map[n] || (more && more.has(n)))){ names.push(n); break; } } if(j > i) i = j; else { all = false; i++; } }
+  return { names, all: all && names.length > 0 };
 }
 
 /* ── Page « titres » d'un artiste ──────────────────────────────────── */
@@ -54647,9 +54655,9 @@ async function kworbStreamsFor(title, artist){
     const page = await kwsArtistSongs(id);
     if(!page) continue;
     fetched++;
-    const song = kwsMatchSong(page.songs, title);
+    const duo = plyBest(page.songs, title, artist), song = duo && duo.sc > 1 ? page.songs.find(x => x.id === duo.id) : kwsMatchSong(page.songs, title);   // « Tame Impala Jennie » : la version avec Jennie
     if(!song) continue;
-    const e = kwsRecord(song, page.date, title, artist); plyLearn(title, artist, song.id);
+    const e = kwsRecord(song, page.date, title, artist);
     return Object.assign({ status:'ok', trackId: song.id, artistId: id, kworbTitle: song.title, url: 'https://kworb.net/spotify/artist/' + id + '_songs.html' }, kwsMetrics(e, page.date));
   }
   return { status: fetched ? 'notrack' : 'error', error: fetched ? '' : 'page kworb de l\'artiste inaccessible (proxy kworb)', artistIds: ids };
@@ -60597,13 +60605,13 @@ if(window.fpaReopenArtists) setTimeout(() => rsxOpen(), 0);
    partagé entre les postes (Drive : analyse_spotify_links).
    Le bouton lecture est celui de Spotify : lancer le titre par programme peut
    le limiter à un extrait, c'est donc une option. */
-const PLY_IDB = 'fpa_spotify_ids_v1', PLY_DRIVE = 'analyse_spotify_links', PLY_VERS = /\b(live|remix|acoustic|acoustique|instrumental|karaoke|sped up|slowed|nightcore)\b/i;
-const ply = { ids: {}, man: {}, ready: null, run: 0, cur: null, api: null, pulled: null };
+const PLY_IDB = 'fpa_spotify_ids_v2', PLY_DRIVE = 'analyse_spotify_links', PLY_VERS = /^(live|remix|acoustic|acoustique|unplugged|instrumental|karaoke|sped|slowed|nightcore|demo|cover|extended|dub|reprise|cappella|orchestral|symphonique)$/, PLY_NEUTRE = /^(radio|edit|version|original|originale|single|album|remaster|remastered|mix|from|the|soundtrack|motion|picture|bande|du|film|de|extrait|bof|\d{4})$/;
+const ply = { ids: {}, man: {}, art: {}, raw: {}, trace: null, ready: null, run: 0, cur: null, api: null, pulled: null };
 /* plyLearn, plyLearnCell et plyId sont définis plus haut (fpaPlayerIds). */
 function plyReady(){
   return ply.ready || (ply.ready = (async () => {
+    try{ const v0 = await idbGet('fpa_spotify_ids_v1'); if(v0){ ply.man = plyManMerge(ply.man, v0.man); idbSet('fpa_spotify_ids_v1', null).catch(() => {}); } }catch(e){}
     try{ const v = await idbGet(PLY_IDB); if(v){ ply.ids = Object.assign(v.ids || {}, ply.ids); ply.man = plyManMerge(ply.man, v.man); } }catch(e){}
-    try{ await kwsIdbInit(); Object.entries(kwsHist()).forEach(([id, e]) => plyLearn(e.t, e.a, id)); }catch(e){}   // titres de la Playlist déjà suivis
     plyQueue.splice(0).forEach(x => plyLearn(...x));
   })());
 }
@@ -60624,34 +60632,80 @@ async function plyPush(){
 }
 
 /* ── Retrouver le titre ── */
+const plyIn = (big, small) => !!small && (' ' + big + ' ').includes(' ' + small + ' ');
+/** Le titre `cand` est-il bien le titre cherché ? 1 = identique, 1,1 = la version faite avec un artiste demandé
+ *  (« Dracula » par Tame Impala Jennie → « Dracula - JENNIE Remix »), 0 = non, dont live et remix non demandés. */
+function plyScore(title, artist, cand){
+  const cut = t => String(t || '').replace(/[\(\[]\s*(?:feat|ft|with|w\/|avec)[\s.][^\)\]]*[\)\]]/ig, ' ').replace(/\s(?:feat|ft)\.?\s.+$/i, ''), A = cut(title), C = cut(cand), a = norm(A), c = norm(C); if(!a || !c) return 0;
+  if(a === c) return 1;
+  const W = a.split(' '), V = c.split(' '), plus = V.filter(w => !W.includes(w)), moins = W.filter(w => !V.includes(w)), who = norm(artist).split(' ');
+  if(norm(artCleanTitle(A)) === norm(artCleanTitle(C))){
+    const ex = plus.filter(w => !PLY_VERS.test(w) && !PLY_NEUTRE.test(w)); if(moins.some(w => PLY_VERS.test(w))) return 0;
+    if(ex.length && ex.every(w => who.includes(w))) return 1.1;
+    return plus.some(w => PLY_VERS.test(w)) ? 0 : ex.length ? 0.9 : 0.95;
+  }
+  if(a.replace(/ /g, '') === c.replace(/ /g, '')) return 0.95;
+  return W.length === V.length && a.length > 4 && W.every((w, i) => w === V[i] || (w.length > 3 && fqNear(w, V[i]))) ? 0.88 : 0;
+}
+function plyBest(L, title, artist){ let b = null; L.forEach(x => { const sc = plyScore(title, artist, x.title); if(sc >= 0.85 && (!b || sc > b.sc || (sc === b.sc && (x.total || 0) > (b.total || 0)))) b = { id: x.id, sc, total: x.total || 0 }; }); return b; }
+/** Titre déjà relevé. sur : tous les artistes demandés sont bien crédités dessus. */
 function plyKnown(title, artist){
-  const K = plyKeys(title, artist); for(const k of K) if(ply.man[k]) return ply.man[k].id;
-  for(const k of K) if(ply.ids[k]) return ply.ids[k][0];
-  if(PLY_VERS.test(title)) return '';                       // une version live ou remix n'est pas remplacée par l'original
-  for(const k of plyKeys(artCleanTitle(title), artist)) if(ply.man[k] || ply.ids[k]) return ply.man[k] ? ply.man[k].id : ply.ids[k][0];
-  return '';
+  for(const k of plyKeys(title, artist)) if(ply.man[k]) return { id: ply.man[k].id, sc: 2, sur: true };
+  const x = ply.ids[plyKeys(title, artist)[0]]; if(x && x[3]) return { id: x[0], sc: 2, sur: true };   // déjà cherché sous ce nom exact
+  const who = norm(artist), H = new Map();
+  Object.entries(ply.ids).forEach(([k, e]) => { if(e[3]) return; const i = k.lastIndexOf('|'), a = k.slice(i + 1); if(!plyIn(who, a) && !plyIn(a, who)) return; const sc = plyScore(title, artist, e[2] || k.slice(0, i)); if(sc < 0.85) return;
+    const h = H.get(e[0]) || { id: e[0], sc: 0, w: new Set() }; h.sc = Math.max(h.sc, sc); a.split(' ').forEach(w => h.w.add(w)); H.set(e[0], h); });
+  const b = [...H.values()].sort((x, y) => y.sc - x.sc || y.w.size - x.w.size)[0]; if(!b) return null;
+  b.sur = b.sc > 1 || who.split(' ').every(w => b.w.has(w) || /^(et|and|x|feat|ft|vs|the)$/.test(w)); return b;
 }
-async function plyArtistIds(artist){
-  let ids = []; try{ ids = await kwsArtistIds(artist); }catch(e){}
-  if(!ids.length) for(const n of [...new Set([String(artist || '').trim(), artMainArtist(artist)])]){ if(!n) continue; try{ const w = await socWikidata(n); if(w && w.sp){ ids = [w.sp]; break; } }catch(e){} }
-  return ids;
+/** Noms à essayer : séparés par « & », « feat. »…, et noms connus collés sans séparateur (« TAME IMPALA JENNIE »). */
+async function plyNames(artist){
+  const out = plyKeys('x', artist).map(k => k.slice(2)); let map = {}; try{ map = await kwsArtistIndex(false) || {}; }catch(e){}
+  String(artist || '').split(PLY_SEP).concat(artist).forEach(x => { ply.raw[norm(x)] = String(x).trim(); });
+  const L = kwsKnownNames(artist, map, new Set(Object.keys(ply.ids).map(k => k.slice(k.lastIndexOf('|') + 1))));
+  return { names: [...new Set(out.concat(L.names))], map };
 }
+async function plyArtistId(name, map){
+  const man = kwsLoad(KWS_MAP_KEY, {}); if(man[name] || map[name]) return man[name] || map[name]; if(ply.art[name] !== undefined) return ply.art[name];
+  // Un autre titre du même artiste est connu : sa page donne l'identifiant de l'artiste
+  const k = Object.keys(ply.ids).find(x => x.endsWith('|' + name)); let id = '';
+  if(k){ const A = await kwsFetch('https://open.spotify.com/embed/track/' + ply.ids[k][0], plyParseTrackArtists); id = ((A || []).find(x => norm(x.name) === name) || {}).id || ''; }
+  if(!id) try{ const w = await socWikidata(ply.raw[name] || name); id = (w && w.sp) || ''; }catch(e){ return ''; }
+  return ply.art[name] = id;
+}
+const plyEntity = html => { const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); return m ? JSON.parse(m[1])?.props?.pageProps?.state?.data?.entity || null : null; };
+function plyParseTrackArtists(html){ const L = (plyEntity(html)?.artists || []).map(a => ({ name: a.name || '', id: (String(a.uri || '').match(/artist[:\/]([A-Za-z0-9]{22})/) || [])[1] })).filter(a => a.id); return L.length ? L : null; }
 /** Titres phares d'un artiste, lus sur sa page intégrée Spotify. */
-function plyParseArtist(html){
-  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); if(!m) return null;
-  const L = (JSON.parse(m[1])?.props?.pageProps?.state?.data?.entity?.trackList || []).map(t => ({ id: plyId(t.uri), title: t.title || t.name || '', total: 0 })).filter(t => t.id && t.title);
-  return L.length ? L : null;
+function plyParseArtist(html){ const L = (plyEntity(html)?.trackList || []).map(t => ({ id: plyId(t.uri), title: t.title || t.name || '', total: 0 })).filter(t => t.id && t.title); return L.length ? L : null; }
+/** Cherche le titre chez chaque artiste. T garde la trace des étapes, affichée si rien n'est trouvé. */
+async function plyByArtists(names, map, title, artist, T){
+  let best = null; const co = norm(artist).split(' ').length;
+  for(const n of names){
+    if(T.done.has(n) || T.done.size > 5) continue; T.done.add(n); const a = await plyArtistId(n, map); if(!a) continue;
+    if(!T.artist) T.artist = { id: a, name: n };
+    const p = await kwsArtistSongs(a); let b = null; if(p){ T.read += p.songs.length; b = plyBest(p.songs, title, artist); }
+    if(!b){ const L = await kwsFetch('https://open.spotify.com/embed/artist/' + a, plyParseArtist); if(L){ T.read += L.length; b = plyBest(L, title, artist); } }
+    if(b && (!best || b.sc > best.sc)) best = b;
+    if(best && (best.sc > 1 || n.split(' ').length === co)) break;      // version exacte, ou artiste seul
+  }
+  return best;
 }
 async function plyResolve(title, artist){
-  await plyReady();
-  if(!title){ const a = (await plyArtistIds(artist))[0]; return a ? { kind: 'artist', id: a } : null; }
-  let id = plyKnown(title, artist); if(id) return { kind: 'track', id };
-  const A = await plyArtistIds(artist);
-  for(const a of A){ const p = await kwsArtistSongs(a), x = p && kwsMatchSong(p.songs, title); if(x){ plyLearn(title, artist, x.id); return { kind: 'track', id: x.id }; } }
-  for(const a of A.slice(0, 2)){ const L = await kwsFetch('https://open.spotify.com/embed/artist/' + a, plyParseArtist), x = L && kwsMatchSong(L, title); if(x){ plyLearn(title, artist, x.id); return { kind: 'track', id: x.id }; } }
-  id = plyKnown(title, artist);                              // relevé entre-temps par un classement
-  return id ? { kind: 'track', id } : null;
+  await plyReady(); const T = ply.trace = { done: new Set(), read: 0, artist: null, dz: false };
+  if(!title){ const { names, map } = await plyNames(artist); for(const n of names){ const a = await plyArtistId(n, map); if(a) return { kind: 'artist', id: a }; } return null; }
+  const k = plyKnown(title, artist); if(k && k.sur) return { kind: 'track', id: k.id };
+  const { names, map } = await plyNames(artist); let b = await plyByArtists(names, map, title, artist, T);
+  if(!b && !k){   // Deezer remet le nom et le titre au propre (fautes, noms collés, artistes inversés)
+    let L = []; try{ L = (await fqDeezer('search', { q: artCleanTitle(title) + ' ' + String(artist).replace(/[&,\/+;]/g, ' '), limit: 15 })).data || []; T.dz = true; }catch(e){}
+    const who = norm(artist), N = [...new Set(L.filter(x => x.artist && (plyScore(title, artist, x.title) >= 0.85 || plyScore(title, artist, artCleanTitle(x.title)) >= 0.85) && (isrcArtistMatch(artist, x.artist.name) || norm(x.artist.name).split(' ').every(w => who.split(' ').some(v => v === w || (w.length > 3 && fqNear(v, w)))))).map(x => { const n = norm(x.artist.name); ply.raw[n] = x.artist.name; return n; }))].slice(0, 3);
+    b = await plyByArtists(N, map, title, artist, T);
+  }
+  if(k && (!b || b.sc <= k.sc)) b = k; if(!b) b = plyKnown(title, artist);        // ou relevé entre-temps par un classement
+  if(b){ plyLearnAs(title, artist, b.id); return { kind: 'track', id: b.id }; }
+  return T.artist ? { kind: 'artist', id: T.artist.id, approx: true } : null;
 }
+/** Retient le résultat sous le nom exact utilisé dans FPA : le clic suivant est immédiat. */
+function plyLearnAs(title, artist, id){ const k = plyKeys(title, artist)[0]; if(k){ ply.ids[k] = [id, Math.floor(Date.now() / 864e5), String(title).slice(0, 140), 1]; plyStore(); } }
 
 /* ── Fenêtre ── */
 const PLY_IC = { opt: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', app: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', min: '<polyline points="6 9 12 15 18 9"/>', x: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>' };
@@ -60682,7 +60736,7 @@ async function plyOpen(title, artist){
   const F = document.getElementById('plyFrame'); F.innerHTML = '<div class="ply-msg">⏳ Recherche du titre sur Spotify…</div>';
   plyPull(); let r = null; try{ r = await plyResolve(title, artist); }catch(e){ console.warn('Lecteur Spotify', e); }
   if(run !== ply.run) return;                                 // un autre titre a été demandé entre-temps
-  if(r) plyPlay(r.kind, r.id); else plyMissing();
+  if(r){ plyPlay(r.kind, r.id); if(r.approx) plyOptions(true, plyWhy()); } else plyMissing();
 }
 function plyHeadSet(){
   const c = ply.cur, q = (c.artist + ' ' + c.title).trim();
@@ -60691,7 +60745,12 @@ function plyHeadSet(){
 }
 function plyMissing(){
   const c = ply.cur; document.getElementById('plyFrame').innerHTML = `<div class="ply-msg"><div>FPA n'a pas trouvé ce titre tout seul.</div><a class="ply-go" href="spotify:search:${encodeURIComponent((c.artist + ' ' + c.title).trim())}">Le chercher dans Spotify</a>${c.title ? '<div>puis collez son lien ci-dessous, une seule fois.</div>' : ''}</div>`;
-  if(c.title) plyOptions(true);
+  if(c.title) plyOptions(true, plyWhy());
+}
+/** Ce que la recherche a donné, en clair : utile pour comprendre un échec. */
+function plyWhy(){
+  const T = ply.trace || {}; if(T.artist) return `Titre non trouvé. Artiste reconnu : ${titleCaseDisplay(T.artist.name)}, ${T.read ? T.read + ' titres lus sans correspondance.' : 'mais sa liste de titres est injoignable.'} Voici ses titres phares.`;
+  return `Artiste non reconnu : ${titleCaseDisplay((ply.cur || {}).artist || '')}.`;
 }
 function plyFrame(kind, id){
   const f = document.createElement('iframe'); f.title = 'Lecteur Spotify'; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
@@ -60717,9 +60776,9 @@ function plyMini(v){
   document.getElementById('plyMiniBtn').setAttribute('aria-expanded', !on);
 }
 function plyClose(){ ply.run++; ply.cur = null; document.getElementById('plyFrame').replaceChildren(); plyOptions(false); plyBox().classList.remove('on'); document.body.classList.remove('ply-on', 'ply-mini'); }
-function plyOptions(v){
+function plyOptions(v, why){
   const o = document.getElementById('plyOpt'), on = v === undefined ? o.hidden : v; o.hidden = !on; document.getElementById('plyOptBtn').setAttribute('aria-expanded', on); if(!on) return; plyMini(false);
-  o.innerHTML = `${ply.cur && ply.cur.title ? `<label for="plyLink">Ce n'est pas le bon titre ? Collez son lien Spotify (Partager, Copier le lien) :</label>
+  o.innerHTML = `${why ? `<div style="margin-bottom:7px;color:#fff;font-weight:600">${escHtml(why)}</div>` : ''}${ply.cur && ply.cur.title ? `<label for="plyLink">Ce n'est pas le bon titre ? Collez son lien Spotify (Partager, Copier le lien) :</label>
     <form style="display:flex;gap:7px;margin:6px 0 9px" onsubmit="event.preventDefault();plyFix()"><input id="plyLink" type="text" autocomplete="off" placeholder="https://open.spotify.com/track/…"><button class="ply-go">OK</button></form>` : ''}
     <label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${plyDirect() ? 'checked' : ''} onchange="plySetDirect(this.checked)" style="margin-top:2px"><span>Lancer la musique dès le premier clic. Spotify peut alors se limiter à un extrait.</span></label>`;
 }
