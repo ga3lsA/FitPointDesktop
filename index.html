@@ -473,6 +473,56 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 .rsx-bar{display:flex;height:8px;gap:2px;border-radius:4px;overflow:hidden}.rsx-bar i{display:block;min-width:2px}
 @media (max-width:760px){#pageArtists{padding:16px 12px 40px}.rsx-r{grid-template-columns:1fr 1fr;gap:5px 10px}.rsx-r>span:first-child{grid-column:1/-1}.rsx-r.hd{display:none}.rsx-k{display:inline;margin-right:5px}.rsx-in{font-size:16px}#rsxF{width:100%!important;margin-left:0!important}}
 </style>
+<style id="fpaArtistCardCss">
+/* Fiche Artiste Metrics (v30.401) */
+#armCard{background:var(--white);border-radius:16px;box-shadow:0 20px 60px rgba(11,29,58,.25);width:100%;max-width:1080px;max-height:92vh;overflow:hidden;display:flex;flex-direction:column}
+#armHeader{padding:14px 24px;flex-shrink:0;background:#0B1D3A}
+#armLogos{display:flex;align-items:center;justify-content:center;gap:28px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+#armKind{text-align:center;font-family:var(--font-display);font-size:14px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:#3FE3F0;margin-bottom:12px}
+#armTop{display:flex;align-items:center;gap:14px}
+#armPhoto{width:76px;height:76px;border-radius:50%;overflow:hidden;flex-shrink:0;background:var(--cyan-light);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--navy)}
+#armPhoto img{width:100%;height:100%;object-fit:cover;display:block}
+#armTitle{font-family:var(--font-display);font-size:22px;font-weight:800;color:#fff;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+#armSub{font-size:13px;color:rgba(255,255,255,.7);margin-top:3px}#armExportDate{color:rgba(255,255,255,.7)!important}
+#armPlay{display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--cyan);border-radius:4px;width:21px;height:19px}
+#armTools{display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative}
+.arm-b{display:flex;align-items:center;gap:6px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;padding:0 12px;height:32px;font-family:inherit;font-size:12px;font-weight:700;color:var(--text2);cursor:pointer}.arm-b:hover{border-color:var(--cyan);color:var(--navy)}
+#armShareMenu,#armPick{background:var(--white);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 8px 20px rgba(11,29,58,.16);padding:6px}
+#armShareMenu{position:absolute;top:38px;right:0;z-index:10;min-width:170px}#armPick{position:fixed;z-index:650;min-width:190px;max-width:290px}#armPick .arm-m{padding:4px 10px 5px}
+#armShareMenu button,#armPick button{display:block;width:100%;text-align:left;padding:9px 10px;border:none;background:none;border-radius:7px;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--navy);cursor:pointer}#armShareMenu button:hover,#armPick button:hover{background:var(--bg)}#armHeader #armShareMenu button,#tevHeader #tevShareMenu button{color:#0B1D3A!important;background:none!important}#armHeader #armShareMenu button:hover,#tevHeader #tevShareMenu button:hover{background:#EEF2F8!important}
+#armBody{flex:1;overflow-y:auto;padding:18px 24px 28px;min-height:0}
+#armKpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin-bottom:8px}
+#armKpi button{font-family:inherit;text-align:left;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:10px 11px;cursor:pointer;min-width:0;display:flex;flex-direction:column;justify-content:flex-start}#armKpi button:hover{border-color:var(--cyan)}
+#armKpi span{font-size:11px;font-weight:700;color:var(--text2)}#armKpi b,#armKpi b span{font-family:var(--font-display);font-size:19px;font-weight:800;color:var(--navy)}#armKpi b{display:block;margin:2px 0;white-space:nowrap}#armKpi i{font-style:normal;font-family:var(--font-body,inherit);font-size:10.5px;font-weight:600;color:var(--muted);margin:0 5px 0 3px}#armKpi small{font-size:11px;color:var(--muted);display:block;line-height:1.35}#armKpi small span{font-size:11px}
+.arm-sec{padding-top:20px}.arm-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:14.5px;font-weight:800;color:var(--navy);padding-bottom:7px;margin-bottom:10px;border-bottom:1.5px solid var(--border)}.arm-h>span{font-size:12px;font-weight:600;color:var(--muted)}.arm-h>span b{color:var(--navy)}
+.arm-s{font-size:12.5px;font-weight:800;color:var(--navy);margin:12px 0 7px}#armC_dig>.arm-s:first-child,#armC_air>.arm-s:first-child,#armC_ant>.arm-s:first-child{margin-top:0}.arm-m{font-size:11.5px;font-weight:500;color:var(--muted)}
+.arm-x{overflow-x:auto;border:1.5px solid var(--border);border-radius:12px;-webkit-overflow-scrolling:touch}@media (min-width:761px){.arm-x.free{overflow:visible}.arm-x.free .arm-tb{border-radius:11px}.arm-x.free .arm-tb tr:first-child th:first-child{border-top-left-radius:11px}.arm-x.free .arm-tb tr:first-child th:last-child{border-top-right-radius:11px}}
+.arm-tb{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--white)}
+.arm-tb th{font-size:11px;font-weight:700;color:var(--text2);padding:7px 7px;white-space:nowrap;background:var(--bg);vertical-align:bottom}.arm-tb thead tr:last-child th,.arm-tb th[rowspan]{border-bottom:1.5px solid var(--border)}
+.arm-tb td{padding:7px 7px;border-top:1px solid var(--border);color:var(--text2)}.arm-tb tbody tr:first-child td{border-top:none}.arm-tb tbody tr{cursor:pointer}.arm-tb tbody tr:hover td{background:var(--bg)}
+.arm-tb .t{text-align:left;padding-left:13px;min-width:170px;max-width:270px}.arm-tb .i{padding:7px 0 7px 9px;width:20px}.arm-tb .s{text-align:left}.arm-tb td.s{font-size:12px}.arm-tb .w{white-space:nowrap;text-align:left;max-width:190px}.arm-tb .w>div:first-child{overflow:hidden;text-overflow:ellipsis}
+.arm-tb .n{text-align:center;white-space:nowrap}.arm-tb td.n{font-size:13.5px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;min-width:38px}.arm-tb td.n .arm-m{font-size:11px}.arm-tb .g{border-left:1px solid var(--border)}.arm-tb td.own{background:var(--cyan-light)}
+.arm-tb tfoot td{background:var(--bg);border-top:1.5px solid var(--border);font-weight:700}.arm-tb tfoot td.t{font-size:11.5px;color:var(--text2)}
+.arm-t{font-size:13px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arm-a{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-top:2px;overflow:hidden;white-space:nowrap}.arm-f{font-size:9px;font-weight:800;border-radius:20px;padding:1px 6px}
+.arm-sw{display:inline-flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden}.arm-sw button{font-family:inherit;font-size:11.5px;font-weight:700;padding:5px 11px;border:none;background:var(--white);color:var(--text2);cursor:pointer}.arm-sw button.on{background:var(--navy);color:#fff}
+.arm-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;font-weight:600;color:var(--text2);margin-bottom:4px}.arm-lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.arm-bars{display:flex;gap:5px;align-items:flex-end;margin:0 0 12px;max-width:900px}.arm-bars>div{flex:1;min-width:0;max-width:52px;text-align:center}.arm-bars b{font-size:10.5px;color:var(--navy)}.arm-bars>div>div{display:flex;flex-direction:column;gap:1px;border-bottom:1.5px solid var(--border)}.arm-bars i{display:block}.arm-bars i:first-child{border-radius:3px 3px 0 0}.arm-bars span{font-size:10px;color:var(--muted);display:block;height:15px;white-space:nowrap}
+.arm-src{display:flex;flex-direction:column;border:1.5px solid var(--border);border-radius:12px;overflow:hidden}.arm-src>div{display:flex;gap:10px;align-items:center;padding:6px 13px;border-top:1px solid var(--border)}.arm-src>div:first-child{border-top:none}.arm-src>div>span{flex:0 0 185px;font-size:12.5px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:7px}.arm-src>div>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+.arm-c{font-family:inherit;font-size:12px;font-weight:600;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:3px 9px;cursor:pointer;text-align:left}.arm-c b{color:var(--navy);font-weight:800;margin-right:3px}.arm-c:hover{border-color:var(--cyan)}
+.arm-now{background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--text2);line-height:1.5}.arm-now b{color:var(--navy)}
+.arm-mv{font-size:12.5px;color:var(--text2);line-height:1.75}.arm-mv b{color:var(--navy)}
+.arm-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px}.arm-new a{display:flex;gap:10px;align-items:center;border:1.5px solid var(--border);border-radius:12px;padding:8px;text-decoration:none;min-width:0}.arm-new a:hover{border-color:var(--cyan)}.arm-new img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}.arm-new div{min-width:0}.arm-new b{font-size:12.5px;color:var(--navy);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tevArtist{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}#tevArtist:hover{color:var(--navy);text-decoration-style:solid}
+#armBody button:focus-visible,#armBody a:focus-visible,.arm-b:focus-visible,#armPick button:focus-visible,#tevArtist:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.fq-g{font-size:11px;font-weight:700;color:var(--muted);padding:8px 13px 4px;background:var(--white)}.fq-row.art{display:flex;align-items:center;gap:10px}.fq-row.art .fq-a{margin:0}.fq-ic{width:32px;height:32px;border-radius:50%;background:var(--cyan-light);color:var(--navy);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+@media (max-width:760px){
+  #armHeader{padding:10px 12px!important;margin-bottom:0!important}#armLogos{display:none}#armKind{font-size:11px;letter-spacing:.18em;margin-bottom:7px}
+  #armPhoto{width:46px;height:46px;font-size:16px}#armTop{gap:10px}#armTitle{font-size:17px}#armSub{font-size:12px;margin-top:1px}#armTools{gap:6px}.arm-b{height:38px;min-width:40px;justify-content:center}#armShareBtn span{display:none}#armShareMenu{top:44px}
+  #armBody{padding:12px 0 20px}#armKpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#armKpi b,#armKpi b span{font-size:17px}#armKpi i{margin:0 3px 0 2px;font-size:10px}
+  .arm-tb .t{min-width:138px;max-width:170px;position:sticky;left:0;z-index:1;background:var(--white)}.arm-tb th.t,.arm-tb tfoot td.t{background:var(--bg)}.arm-tb .i{display:none}.arm-t{white-space:normal}.arm-a{flex-wrap:wrap}.arm-tb .s{min-width:190px}
+  .arm-src>div{flex-direction:column;align-items:flex-start;gap:5px;padding:8px 12px}.arm-src>div>span{flex:none}.arm-c{font-size:13px;padding:5px 10px}.arm-bars{gap:3px}.arm-bars b{font-size:9px}.arm-sw button{padding:8px 13px}
+}
+</style>
 <style id="fpaPlayerCss">
 #plyBox{position:fixed;right:18px;bottom:18px;width:348px;max-width:calc(100vw - 16px);z-index:3500;background:#0B1D3A;color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 14px 44px rgba(11,29,58,.42);overflow:hidden;visibility:hidden;opacity:0;transform:translateY(18px);transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .26s;font-family:inherit}
 #plyBox.on{visibility:visible;opacity:1;transform:none;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s}
@@ -495,6 +545,14 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 @media (max-width:760px){#plyBox{left:8px;right:8px;width:auto;bottom:calc(var(--m-tab,60px) + var(--m-safe-b,0px) + 8px)}#plyBox .ply-b{width:38px;height:38px}#plyOpt input[type=text]{font-size:16px}body.ply-on #toast{bottom:calc(var(--m-tab) + var(--m-safe-b) + 240px)!important}body.ply-on.ply-mini #toast{bottom:calc(var(--m-tab) + var(--m-safe-b) + 72px)!important}}
 @media (prefers-reduced-motion:reduce){#plyBox,#plyFold{transition:none!important}}
 @media print{#plyBox{display:none!important}}
+</style>
+<style id="fpaProgHebdoCss">
+/* Prog hebdo : résultats Ensemble et P1 à la même taille, un filet entre les critères */
+.an-n{padding:8px 6px;text-align:center;white-space:nowrap;min-width:50px;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
+.an-t td.an-g{border-left:1px solid var(--border)}
+.an-t th.an-g{background-image:linear-gradient(var(--border),var(--border))!important;background-size:1px calc(100% - 2.5px)!important;background-repeat:no-repeat!important;background-position:0 0!important}
+.an-t th[colspan].an-g{background-size:1px 100%!important}
+.an-t thead tr:nth-child(2) th.m-sticky0{top:27px!important}
 </style>
 </head>
 <body>
@@ -3487,7 +3545,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
             </a>
           </div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:3px">
-            <div id="tevArtist" style="font-size:13px;color:var(--text2)"></div>
+            <div id="tevArtist" role="button" tabindex="0" title="Ouvrir la fiche Artiste Metrics" onclick="armFromSong(event)" onkeydown="if(event.key==='Enter'&&event.target===this){event.preventDefault();armFromSong(event)}" style="font-size:13px;color:var(--text2)"></div>
             <span id="tevEditArtistBtn" style="display:none;cursor:pointer;color:var(--muted);font-size:11px" title="Corriger l'orthographe de l'artiste dans la Playlist" onclick="tevEditNameField('artist')">✏️</span>
             <span id="tevCategoryBadge"></span>
             <span id="tevLifecycleBadge"></span>
@@ -4887,8 +4945,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.399';
-const FPA_BUILD_ISO = '2026-12-28T15:27:19Z';
+const FPA_VERSION   = 'v30.401';
+const FPA_BUILD_ISO = '2026-12-28T19:41:59Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -24442,6 +24500,8 @@ function analyseSortedFilteredRows(){
       case 'nbDiffs':    return r.nbDiffs || 0;
       case 'pot':        return (r.search && (fpaIsP1() ? r.search.potP1 : r.search.potTous)) ?? null;
       case 'fam':        return (r.search && (fpaIsP1() ? r.search.famP1 : r.search.famTous)) ?? null;
+      case 'potTous': case 'potP1': case 'burnCOTous': case 'burnCOP1': case 'famTous': case 'famP1': case 'burnOMTTous': case 'burnOMTP1':
+                         return (r.search && r.search[analyseSortKey]) ?? null;
       case 'fit':        return (r.fpa && r.fpa.fit) ?? null;
       case 'spu':        return (r.fpa && r.fpa.spu) ?? null;
       case 'artist':     return r.artist.toLowerCase();
@@ -24473,6 +24533,13 @@ function analyseSort(key){
   renderAnalyseTableArea();
 }
 
+/** Résultats de recherche : une colonne Ensemble et une colonne P1 par critère. */
+const ANALYSE_PAIRS = [
+  { label:'Pot Score', crit:'pot',  ens:'potTous',     p1:'potP1' },
+  { label:'Burn CO',   crit:'burn', ens:'burnCOTous',  p1:'burnCOP1' },
+  { label:'Fam Score', crit:'fam',  ens:'famTous',     p1:'famP1' },
+  { label:'Burn OMT',  crit:'burn', ens:'burnOMTTous', p1:'burnOMTP1' }
+];
 function analyseRowHtml(r){
   const evoIcon = (r.rangPrec === 'E' || r.rangPrec === 'RE')
     ? '<span style="color:#0DA76B;font-weight:800;font-size:10px">' + (r.rangPrec === 'E' ? 'NOUVEAU' : 'RENTRÉE') + '</span>'
@@ -24497,16 +24564,13 @@ function analyseRowHtml(r){
       <div style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(titleCaseDisplay(r.title))}</div>
       <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typeof formatBadgeHtml === 'function' ? formatBadgeHtml(r.title, r.artist) : ''}${escHtml(titleCaseDisplay(r.artist))}</div>
     </td>
-    <td style="padding:8px 10px;text-align:center">${evoIcon}</td>
-    <td style="padding:8px 10px;text-align:right;font-weight:700">${r.nbDiffs}</td>
-    <td style="padding:8px 10px;text-align:right;white-space:nowrap">${fpaColorize('pot', s.potTous, analyseFmtScore(s.potTous))}<span style="color:var(--muted);font-size:9px"> / ${fpaColorize('pot', s.potP1, analyseFmtScore(s.potP1), false)}</span></td>
-    <td style="padding:8px 10px;text-align:right;white-space:nowrap">${fpaColorize('burn', s.burnCOTous, analyseFmtScore(s.burnCOTous))}<span style="color:var(--muted);font-size:9px"> / ${fpaColorize('burn', s.burnCOP1, analyseFmtScore(s.burnCOP1), false)}</span></td>
-    <td style="padding:8px 10px;text-align:right;white-space:nowrap">${fpaColorize('fam', s.famTous, analyseFmtScore(s.famTous))}<span style="color:var(--muted);font-size:9px"> / ${fpaColorize('fam', s.famP1, analyseFmtScore(s.famP1), false)}</span></td>
-    <td style="padding:8px 10px;text-align:right;white-space:nowrap">${fpaColorize('burn', s.burnOMTTous, analyseFmtScore(s.burnOMTTous))}<span style="color:var(--muted);font-size:9px"> / ${fpaColorize('burn', s.burnOMTP1, analyseFmtScore(s.burnOMTP1), false)}</span></td>
-    <td style="padding:8px 10px;text-align:right">${fpaColorize('fit', fpa.fit, analyseFmtScore(fpa.fit))}</td>
-    <td style="padding:8px 10px;text-align:right">${analyseFmtScore(fpa.spu)}</td>
-    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.genre||'')}" placeholder="Genre" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','genre')" style="width:100px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
-    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.label||'')}" placeholder="Label" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','label')" style="width:110px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
+    <td style="padding:8px 10px;text-align:center;white-space:nowrap">${evoIcon}</td>
+    <td style="padding:8px 14px 8px 10px;text-align:right;font-weight:700">${r.nbDiffs}</td>
+    ${ANALYSE_PAIRS.map(p => [p.ens, p.p1].map((k, i) => `<td class="an-n${i ? '' : ' an-g'}">${fpaColorize(p.crit, s[k], analyseFmtScore(s[k]))}</td>`).join('')).join('')}
+    <td class="an-n an-g">${fpaColorize('fit', fpa.fit, analyseFmtScore(fpa.fit))}</td>
+    <td class="an-n">${analyseFmtScore(fpa.spu)}</td>
+    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.genre||'')}" placeholder="Genre" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','genre')" style="width:86px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
+    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.label||'')}" placeholder="Label" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','label')" style="width:94px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
     <td style="padding:6px 10px" onclick="event.stopPropagation()"><input type="date" value="${escHtml(r.dateEntree||'')}" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','${dateField}')" style="font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
   </tr>`;
 }
@@ -24526,7 +24590,7 @@ function renderAnalyseTableBody(){
   });
   tbody.innerHTML = rows.length
     ? (rows.length > FIRST + 40 ? rows.slice(0, FIRST) : rows).map(analyseRowHtml).join('')
-    : `<tr><td colspan="15" style="padding:22px;text-align:center;color:var(--muted);font-size:12.5px">Aucun titre ne correspond à ce filtre.</td></tr>`;
+    : `<tr><td colspan="20" style="padding:22px;text-align:center;color:var(--muted);font-size:12.5px">Aucun titre ne correspond à ce filtre.</td></tr>`;
   const countEl = document.getElementById('analyseRowCount');
   if(countEl) countEl.textContent = rows.length + ' / ' + analyseRows.length + ' titre' + (analyseRows.length>1?'s':'');
 }
@@ -24539,10 +24603,17 @@ function renderAnalyseTableArea(){
   // collé sous le header applicatif fixe (68px), fond blanc, majuscules
   // grasses, filet cyan épais, ombre portée légère.
   const STICKY_TOP = '68px';
-  const baseThStyle = `position:sticky;top:${STICKY_TOP};z-index:10;background:var(--white);padding:9px 10px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;border-bottom:2.5px solid var(--cyan);box-shadow:0 3px 10px rgba(11,29,58,.08)`;
-  const th = (key, label, align) => `<th onclick="analyseSort('${key}')" style="${baseThStyle};text-align:${align||'left'};cursor:pointer;color:${analyseSortKey===key?'var(--navy)':'var(--text2)'};user-select:none" title="Trier">${label}${arrow(key)}</th>`;
-  const thPlain = (label, align, width) => `<th style="${baseThStyle};text-align:${align||'left'};color:var(--text2)${width?';width:'+width:''}">${label}</th>`;
-  area.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12.5px;background:var(--white)">
+  // Deux niveaux : le critère, puis Ensemble et P1. La 2e ligne se colle sous la 1re (H1).
+  const H1 = 27, bar = 'box-shadow:inset 0 -2.5px 0 var(--cyan),0 5px 8px -4px rgba(11,29,58,.14)';
+  const base = `position:sticky;background:var(--white);font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap`;
+  const full = `${base};top:${STICKY_TOP};z-index:11;padding:9px 10px 11px;vertical-align:bottom;${bar}`;
+  const sortAttr = key => `onclick="analyseSort('${key}')" aria-sort="${analyseSortKey === key ? (analyseSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}"`;
+  const col = key => analyseSortKey === key ? 'var(--navy)' : 'var(--text2)';
+  const th = (key, label, align, cls) => `<th rowspan="2" ${sortAttr(key)}${cls ? ` class="${cls}"` : ''} style="${full};text-align:${align||'left'};cursor:pointer;color:${col(key)};user-select:none" title="Trier">${label}${arrow(key)}</th>`;
+  const thPlain = (label, align, width) => `<th rowspan="2" style="${full};text-align:${align||'left'};color:var(--text2)${width?';width:'+width:''}">${label}</th>`;
+  const thGroup = p => `<th colspan="2" class="an-g" style="${base};top:${STICKY_TOP};z-index:11;height:${H1}px;box-sizing:border-box;padding:9px 10px 0;text-align:center;color:var(--navy)">${p.label}</th>`;
+  const thSub = (p, k, label, first) => `<th ${sortAttr(k)} class="an-s${first ? ' an-g' : ''}" style="${base};top:${parseInt(STICKY_TOP, 10) + H1}px;z-index:10;padding:4px 6px 11px;text-align:center;cursor:pointer;color:${col(k)};user-select:none;${bar}" title="Trier : ${p.label}, ${first ? 'cible Ensemble' : 'P1'}">${label}${arrow(k)}</th>`;
+  area.innerHTML = `<table class="an-t" style="width:100%;border-collapse:collapse;font-size:12.5px;background:var(--white)">
     <thead><tr>
       ${th('rang','Rg','right')}
       ${thPlain('Rg-1','right')}
@@ -24551,15 +24622,14 @@ function renderAnalyseTableArea(){
       ${th('title','Titre / Artiste')}
       ${thPlain('Évo.','center')}
       ${th('nbDiffs','Nb. Diffs','right')}
-      ${th('pot','Pot Score Ens./P1','right')}
-      ${thPlain('Burn CO Ens./P1','right')}
-      ${th('fam','Fam Score Ens./P1','right')}
-      ${thPlain('Burn OMT Ens./P1','right')}
-      ${th('fit','Fit Score','right')}
-      ${th('spu','SPU','right')}
-      ${th('genre','Genre')}
+      ${ANALYSE_PAIRS.map(thGroup).join('')}
+      ${th('fit','Fit Score','center','an-g')}
+      ${th('spu','SPU','center')}
+      ${th('genre','Genre','left','an-g')}
       ${th('label','Label')}
       ${th('dateEntree',"Date d'entrée")}
+    </tr><tr>
+      ${ANALYSE_PAIRS.map(p => thSub(p, p.ens, 'Ens.', true) + thSub(p, p.p1, 'P1', false)).join('')}
     </tr></thead>
     <tbody id="analyseTableBody"></tbody>
   </table>`;
@@ -26273,8 +26343,9 @@ async function captureTevElement(el, scale = 2){
  *  scrollable (overflow-y:auto) mais html2canvas restitue naturellement sa
  *  hauteur complète de contenu (scrollHeight), pas seulement la portion
  *  visible à l'écran — puis les recolle sur un unique canvas avant export. */
-async function exportTevFiche(format){
-  const menu = document.getElementById('tevShareMenu');
+async function exportTevFiche(format, pre){
+  pre = pre || 'tev';   // 'arm' : fiche Artiste Metrics
+  const menu = document.getElementById(pre + 'ShareMenu');
   if(menu) menu.style.display = 'none';
 
   try{ await fpaNeedLib('html2canvas'); }catch(e){}
@@ -26283,9 +26354,9 @@ async function exportTevFiche(format){
     return;
   }
 
-  const card   = document.getElementById('tevCard');
-  const header = document.getElementById('tevHeader');
-  const body   = document.getElementById('tevBody');
+  const card   = document.getElementById(pre + 'Card');
+  const header = document.getElementById(pre + 'Header');
+  const body   = document.getElementById(pre + 'Body');
   if(!card || !header || !body) return;
 
   showToast('⏳ Génération de la fiche…', 'success');
@@ -26294,7 +26365,7 @@ async function exportTevFiche(format){
   const dateLabel = now.toLocaleDateString('fr-FR', {day:'2-digit', month:'long', year:'numeric'})
     + ' à ' + now.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
   const dateFile = now.toISOString().slice(0, 10); // AAAA-MM-JJ, pour un tri correct des fichiers
-  const dateEl = document.getElementById('tevExportDate');
+  const dateEl = document.getElementById(pre + 'ExportDate');
   if(dateEl){
     dateEl.textContent = '🗓️ Données extraites le ' + dateLabel;
     dateEl.style.display = 'block';
@@ -26337,8 +26408,8 @@ async function exportTevFiche(format){
     ctx.drawImage(headerCanvas, 0, 0);
     ctx.drawImage(bodyCanvas, 0, headerCanvas.height);
 
-    const title  = (document.getElementById('tevTitle')?.textContent  || 'titre').trim();
-    const artist = (document.getElementById('tevArtist')?.textContent || '').trim();
+    const title  = (document.getElementById(pre + 'Title')?.textContent  || 'titre').trim();
+    const artist = pre === 'arm' ? 'Artiste Metrics' : (document.getElementById(pre + 'Artist')?.textContent || '').trim();
     const safeName = ((artist ? title + ' - ' + artist : title) + ' - FPA - ' + dateFile)
       .replace(/[\\/:*?"<>|]/g, '')
       .trim()
@@ -60265,7 +60336,7 @@ async function socRender(artist){
   try{ names = await socResolve(artist); if(!live()) return; await Promise.all(names.map(n => socLoad(n))); }catch(e){ err = true; console.warn('Réseaux sociaux', e); }
   if(!live()) return;
   if(!names.length) names = [titleCaseDisplay(artist)];
-  soc.names = Object.assign(names.slice(), { 100: soc.names[100], 101: soc.names[101] });   // 100 et 101 : page Artistes
+  soc.names = Object.assign(names.slice(), { 100: soc.names[100], 101: soc.names[101], 102: soc.names[102] });   // 100 et 101 : page Social ; 102 : Artiste Metrics
   const cards = names.map((n, i) => socCardHtml(n, i, err)).join('');
   el.innerHTML = head + `<div style="display:grid;gap:10px">${cards}</div>`;
   // Laissé 3 s : passer vite d'une fiche à l'autre ne consomme pas le crédit gratuit
@@ -60437,7 +60508,8 @@ function fqBuild(){
       for(const w of ((analyseLoadHistory() || {})[st] || []).slice().sort(analyseWeekCmp)){ const d = await analyseLoadWeekDetailLocal(st, w.weekLabel); (d && d.rows || []).forEach(r => add(r.title, r.artist, 'Programmation ' + FQ_ST[st], 'ap', 1, 'dernière : ' + w.weekLabel)); await breathe(); }
     });
     await part(async () => { for(const [d, w] of Object.entries(chartsHistoryWeeks || {}).sort()){ for(const [k, m] of Object.entries(w || {})){ if(!m || typeof m !== 'object' || Array.isArray(m)) continue; Object.values(m).forEach(e => { if(e && typeof e === 'object') add(e.t || e.title, e.a || e.artist, 'Archives classements', '', 1, 'semaine du ' + d.split('-').reverse().join('/')); }); await breathe(); } } });
-    fq.cat = cat; fq.at = Date.now(); fqCount();
+    let ix = null; try{ ix = await armBuild(cat, breathe); }catch(e){ console.warn('Recherche — artistes', e); }
+    fq.cat = cat; fq.at = Date.now(); if(ix) arm.ix = ix; fqCount();
   })().catch(e => console.warn('Recherche — catalogue', e)).finally(() => { fq.building = null; if(fq.inp && fqOpen() && !fq.web) fqRender(); });
 }
 /** Une lettre de différence au plus (« louanne » → « louane »). */
@@ -60470,17 +60542,22 @@ function fqRender(){
   if(!fq.inp) return; const q = fq.inp.value.trim(); fq.web = 0;
   if(norm(q).length < 2){ fqClose(); return; }
   if(!fq.cat.size){ fqShow('<div class="fq-foot" style="font-size:12px;color:var(--muted)">⏳ Préparation de la recherche…</div>'); return; }
-  const { L, near } = fqFind(q), max = fq.all ? 80 : 8; fq.list = L.slice(0, max); fq.sel = Math.min(fq.sel, fq.list.length - 1);
+  const { L, near } = fqFind(q), max = fq.all ? 80 : 8, A = armFind(q, fq.all ? 12 : 3, near || !L.length), nq = norm(q);
+  // Les artistes d'abord, sauf si c'est exactement un titre
+  const T = L.slice(0, max), art = A.map(x => ({ art: x })), swap = L.length && L[0].nt === nq && !(A[0] && A[0].nn === nq); fq.list = swap ? T.concat(art) : art.concat(T); fq.sel = Math.min(fq.sel, fq.list.length - 1);
   const chips = e => { const S = [...e.src.entries()].sort((a, b) => b[1].w - a[1].w); return S.slice(0, 5).map(([l, x]) => `<span class="fq-c ${x.cls}">${escHtml(l.trim())}</span>`).join('') + (S.length > 5 ? `<span class="fq-c">+${S.length - 5}</span>` : ''); };
   const tip = e => [...e.src.entries()].map(([l, x]) => l.trim() + (x.info ? ' (' + x.info + ')' : '')).join(' · ');
   const head = near && L.length ? '<div class="fq-foot" style="font-size:11px;color:var(--muted);padding-bottom:4px">Orthographe proche :</div>' : '';
-  fqShow(head + fq.list.map((e, i) => `<button type="button" class="fq-row${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="${escHtml(tip(e))}"><div class="fq-t">${escHtml(titleCaseDisplay(e.t))}</div><div class="fq-a">${escHtml(titleCaseDisplay(e.a))}</div><div>${chips(e)}</div></button>`).join('')
-    + `<div class="fq-foot">${L.length ? '' : `<div style="font-size:12px;color:var(--text2);margin-bottom:9px">Aucun titre dans FPA pour « ${escHtml(q)} »${fq.building ? ', recherche encore en préparation…' : '.'}</div>`}
+  const grp = i => { const e = fq.list[i], p = fq.list[i - 1]; return A.length && (!p || !!p.art !== !!e.art) ? `<div class="fq-g">${e.art ? (A.length > 1 ? 'Artistes' : 'Artiste') : 'Titres'}</div>` : ''; };
+  const who = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+  fqShow(head + fq.list.map((e, i) => grp(i) + (e.art ? `<button type="button" class="fq-row art${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="Ouvrir la fiche Artiste Metrics"><span class="fq-ic">${who}</span><span><span class="fq-t" style="display:block">${escHtml(titleCaseDisplay(e.art.n))}</span><span class="fq-a" style="display:block">Artiste · ${e.art.nb} titre${e.art.nb > 1 ? 's' : ''} dans FPA</span></span></button>` : `<button type="button" class="fq-row${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="${escHtml(tip(e))}"><div class="fq-t">${escHtml(titleCaseDisplay(e.t))}</div><div class="fq-a">${escHtml(titleCaseDisplay(e.a))}</div><div>${chips(e)}</div></button>`)).join('')
+    + `<div class="fq-foot">${L.length || A.length ? '' : `<div style="font-size:12px;color:var(--text2);margin-bottom:9px">Aucun titre dans FPA pour « ${escHtml(q)} »${fq.building ? ', recherche encore en préparation…' : '.'}</div>`}
       ${L.length > max && !fq.all ? `<button type="button" class="fq-web" style="margin-bottom:7px" onclick="fq.all=true;fqRender()">Voir ${L.length > 80 ? 'les 80 premiers sur ' + L.length : 'les ' + L.length + ' titres'}</button>` : ''}
       <button type="button" class="fq-web" onclick="fqWeb()">🌐 Signaux web pour « ${escHtml(q)} »</button></div>`);
 }
 function fqPick(i){
   const e = fq.list[i]; if(!e) return; fqClose(); if(fq.inp) fq.inp.blur();
+  if(e.art){ armOpen(e.art.n); return; }
   tevNavList = []; tevNavIndex = -1; openTevByInfo({ title: e.t, artist: e.a });
 }
 function fqBind(id){
@@ -60704,9 +60781,10 @@ function rsxPlaysHtml(P){ const m = Math.max(...P.map(p => p[1]), 0); if(!m) ret
 function rsxDetail(){
   const el = document.getElementById('rsxDetail'), e = rsx.list.find(x => x.key === rsx.open); if(!el || !e) return; const key = e.key;
   soc.names[101] = e.name; fqBuild().then(() => { const t = document.getElementById('rsxT'); if(t && rsx.open === key) t.innerHTML = rsxTitlesHtml(e.name); });
-  el.innerHTML = socCardHtml(e.name, 101) + rsxCurves(e.rec) + `<div id="rsxP"></div><div id="rsxT">${rsxTitlesHtml(e.name)}</div>${rsxFollowBtn(e.name)}`;
+  el.innerHTML = socCardHtml(e.name, 101) + rsxCurves(e.rec) + `<div id="rsxP"></div><div id="rsxT">${rsxTitlesHtml(e.name)}</div>${armBtn(e.name)}${rsxFollowBtn(e.name)}`;
   rsxPlays(e.name).then(P => { const p = document.getElementById('rsxP'); if(p && rsx.open === key) p.innerHTML = rsxPlaysHtml(P); }).catch(() => {});
 }
+const armBtn = name => arm.ix.arts.has(armKey(name)) ? `<div style="margin-top:13px"><button class="rsx-btn" onclick="armOpen('${jsAttrEscape(name)}')">🎤 Fiche Artiste Metrics</button></div>` : '';
 const rsxFollows = name => { const f = (soc.data.follow || {})[socKey(name)]; return !!(f && f.on); };
 function rsxFollowBtn(name){ const on = rsxFollows(name); return isAdmin() ? `<div style="margin-top:13px"><button class="rsx-btn${on ? ' on' : ''}" aria-pressed="${on}" onclick="rsxFollow('${jsAttrEscape(name)}')">${on ? '★ Artiste suivi' : '☆ Suivre cet artiste'}</button></div>` : ''; }
 function rsxFollow(name){ if(!requireAdmin()) return; const on = !rsxFollows(name); (soc.data.follow = soc.data.follow || {})[socKey(name)] = { name, on, at: socNow() }; socSave(); showToast(on ? '★ ' + escHtml(titleCaseDisplay(name)) + ' est suivi' : escHtml(titleCaseDisplay(name)) + ' n\'est plus suivi', 'success'); rsxRefresh(); }
@@ -60742,7 +60820,7 @@ function rsxOneHtml(){
     ${cmp.length ? `<div class="rsx-m" style="margin-top:10px">Plus d'abonnés que : ${cmp.map(([l, r]) => `<b style="color:var(--navy)">${r} %</b> des artistes de la station sur ${l}`).join(' · ')}</div>` : ''}
     ${rsxCurves(s.rec)}${rsxTitlesHtml(name)}
     ${have < 4 ? `<div class="rsx-m" style="margin-top:12px">Chercher sur : ${ln('https://www.instagram.com/explore/search/keyword/?q=', socLogo('ig', 15))}${ln('https://www.tiktok.com/search/user?q=', socLogo('tt', 15))}${ln('https://www.youtube.com/results?search_query=', socLogo('yt', 15))}${ln('https://www.facebook.com/search/pages/?q=', socLogo('fb', 15))}</div>` : ''}
-    ${rsxFollowBtn(name)}</div>`;
+    ${armBtn(name)}${rsxFollowBtn(name)}</div>`;
 }
 
 /* ── Relevés en série ── */
@@ -60775,6 +60853,336 @@ async function rsxCountAll(){
 // Playlist ou Comité modifiés, ou arrivés du Drive après l'ouverture : la liste suit
 ['updatePlaylistBadge','updateComiteBadge'].forEach(f => { const g = window[f]; if(typeof g === 'function') window[f] = function(){ const r = g.apply(this, arguments); if(window.artistsPageOpen){ clearTimeout(rsx.tm); rsx.tm = setTimeout(() => { rsxRefresh(); rsxFindAccounts(); }, 400); } return r; }; });
 if(window.fpaReopenArtists) setTimeout(() => rsxOpen(), 0);
+</script>
+<script id="fpaArtistCardJs">
+/* ══ Fiche Artiste Metrics (v30.401) ═══════════════════════════════════════
+   Ouverte depuis la recherche (artistes seuls) ou le nom d'artiste de Song
+   Metrics. Tout vient de ce que FPA possède déjà : catalogue de la recherche,
+   vagues Call Out / OMT, airplay, programmation, classements et playlists,
+   réseaux sociaux ; Deezer (photo, sorties) et kworb (streams) en complément. */
+const arm = { ix: { arts: new Map(), cred: new Map(), solo: new Map(), disp: new Map() }, tok: 0, name: '', key: '', st: '', G: [], tg: new Map(), more: {}, res: {}, T: {} };
+
+/* ── Qui chante ? « Marc Lavoine Et Louane » : deux artistes ; « Bigflo & Oli » : un seul ── */
+const ARM_KEEP = new RegExp('(^|[^\\p{L}\\p{N}])(' + ['AC|DC','Earth|Wind|Fire','Tyler|The Creator','Crosby|Stills|Nash|Young','Crosby|Stills|Nash','Emerson|Lake|Palmer','Peter|Paul|Mary','Blood|Sweat|Tears','Simon|Garfunkel','Bigflo|Oli','Florence|The Machine','Mumford|Sons','Tones|I','Kool|The Gang','Angus|Julia Stone','Hall|Oates','Lil Nas|X']
+  .map(x => x.split('|').join('\\s*(?:,\\s*&|,|&|\\/|\\+|\\band\\b|\\bet\\b|\\s)\\s*')).join('|') + ')(?![\\p{L}\\p{N}])', 'giu');
+const ARM_AMB = /\s+(?:[&+]|x|vs\.?|et|and)\s+(?=[^\s&+])/i, ARM_TFEAT = /[(\[]\s*(?:feat|ft|featuring|with|w\/)\.?\s+([^)\]]+)[)\]]/i;
+const armKey = n => norm(n).replace(/^the (?=.)/, '').replace(/ (?:et|and) /g, ' ');
+const armTk = t => isrcTitleKey(t || '').replace(/\s+/g, '') || norm(t || '');
+/** Morceaux séparés à coup sûr (virgule, « feat. ») ; b : ce que « & », « et », « x » pourraient encore séparer. */
+function armParts(artist){
+  const K = [], s = String(artist || '').replace(ARM_KEEP, (m, a, b) => a + '\uE000' + (K.push(b) - 1) + '\uE001');
+  const back = x => x.replace(/\uE000(\d+)\uE001/g, (m, i) => K[i]).replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.split(SOC_FEAT).flatMap(p => (p || '').split(/\s*[,;\/]\s*/)).map(p => ({ w: back(p), b: p.split(ARM_AMB).map(back).filter(Boolean) })).filter(p => norm(p.w));
+}
+/** Artistes crédités d'un titre : [{ k, n }]. Le featuring écrit dans le titre compte aussi. */
+function armCred(a, t, ix){
+  ix = ix || arm.ix; const f = t && t.length > 5 ? (ARM_TFEAT.exec(t) || [])[1] || '' : '', id = a + '\u0001' + f, m = ix.cred.get(id); if(m) return m;
+  const out = [], add = n => { const k = armKey(n); if(k && !out.some(x => x.k === k)) out.push({ k, n }); };
+  [a, f].forEach(s => s && armParts(s).forEach(p => {
+    if(p.b.length > 1){   // groupe connu, ou aucun des noms vu seul ailleurs : le nom reste entier
+      const g = soc.data.artists[socKey(p.w)];
+      if(g && (g.q || g.man)) add(p.w); else if((g && g.at) || p.b.some(b => ix.solo.has(norm(b)))) p.b.forEach(add); else add(p.w);
+      return;
+    }
+    const w = norm(p.w);   // « TAME IMPALA JENNIE » : noms connus écrits à la suite
+    if(w.split(' ').length > 2){ const K = kwsKnownNames(p.w, {}, { has: n => n !== w && ix.solo.has(n) }); if(K.all && K.names.length > 1 && K.names.some(n => n.includes(' '))){ K.names.forEach(n => add(ix.disp.get(n) || n)); return; } }
+    add(p.w);
+  }));
+  ix.cred.set(id, out); return out;
+}
+const armNice = n => (n.match(/[^\x00-\x7F]/g) || []).length * 5 + (n !== n.toUpperCase() ? 3 : 0);
+/** Répertoire des artistes, construit avec le catalogue de la recherche (par petites tranches). */
+async function armBuild(cat, breathe){
+  try{ await socReady(); }catch(e){}
+  const ix = { arts: new Map(), cred: new Map(), solo: new Map(), disp: new Map() }, seen = new Set(); let i = 0;
+  for(const e of cat.values()){
+    if(e.a && !seen.has(e.a)){ seen.add(e.a); armParts(e.a).forEach(p => { if(p.b.length === 1){ const k = norm(p.w), d = ix.disp.get(k); ix.solo.set(k, 1); if(!d || armNice(p.w) > armNice(d)) ix.disp.set(k, p.w); } }); }
+    if(++i % 200 === 0) await breathe();
+  }
+  for(const e of cat.values()){
+    if(e.a) armCred(e.a, e.t, ix).forEach(c => { let x = ix.arts.get(c.k); if(!x) ix.arts.set(c.k, x = { k: c.k, n: c.n, E: [], w: 0 }); if(armNice(c.n) > armNice(x.n)) x.n = c.n; x.E.push(e); x.w += e.w; });
+    if(++i % 200 === 0) await breathe();
+  }
+  ix.arts.forEach(x => { x.nn = norm(x.n); x.nb = new Set(x.E.map(e => armTk(e.t))).size; });
+  return ix;
+}
+/** Artistes dont le nom correspond à la recherche, les plus présents dans FPA d'abord. */
+function armFind(q, max, near){
+  const T = fqTokens(q), nq = T.join(' '); if(!T.length) return [];
+  let L = [...arm.ix.arts.values()].filter(x => T.every(t => (' ' + x.nn).includes(' ' + t)));
+  if(!L.length && near && T.some(t => t.length > 3)) L = [...arm.ix.arts.values()].filter(x => { const W = x.nn.split(' '); return T.every(t => W.some(w => w === t || (t.length > 3 && fqNear(t, w)))); });
+  const sc = x => (x.nn === nq || x.k === nq ? 200 : 0) + (x.nn.startsWith(nq) ? 60 : 0) + Math.min(x.w, 100);
+  return L.map(x => [sc(x), x]).sort((a, b) => b[0] - a[0] || a[1].nn.localeCompare(b[1].nn)).slice(0, max).map(x => x[1]);
+}
+
+/* ── Fenêtre ── */
+const armEl = id => document.getElementById(id), armShown = () => { const m = armEl('modalArtist'); return !!m && m.style.display === 'flex'; };
+const ARM_ST = { EUROPE2: 'Europe 2', RFM: 'RFM' }, armTC = s => escHtml(titleCaseDisplay(s || '')), armN = n => n == null ? '—' : Math.round(n).toLocaleString('fr-FR'), armPl = (n, s) => armN(n) + ' ' + s + (n > 1 ? 's' : '');
+function armShell(){
+  if(armEl('modalArtist')) return; const m = document.createElement('div'); m.id = 'modalArtist'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'armTitle');
+  m.setAttribute('style', 'display:none;position:fixed;inset:0;background:rgba(11,29,58,.55);z-index:595;align-items:center;justify-content:center;padding:24px'); m.addEventListener('click', e => { if(e.target === m) armClose(); });
+  const ic = p => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  m.innerHTML = `<div id="armCard"><div id="armHeader"><div id="armLogos"></div><div id="armKind">🎤 Artiste Metrics</div>
+      <div id="armTop"><div id="armPhoto"></div><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px"><div id="armTitle"></div><a id="armPlay" href="#" target="_blank" rel="noopener" title="Écouter l'artiste sur Spotify" aria-label="Écouter l'artiste sur Spotify" data-html2canvas-ignore="true" onclick="return plyClick(event,this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></a></div><div id="armSub"></div><div id="armExportDate" style="display:none;font-size:11px;color:var(--muted);margin-top:4px"></div></div>
+      <div id="armTools" data-html2canvas-ignore="true"><button type="button" class="arm-b" id="armShareBtn" aria-label="Partager" aria-haspopup="true" onclick="armShare(event)">${ic('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/>')} <span>Partager</span></button><div id="armShareMenu" style="display:none"><button type="button" onclick="exportTevFiche('png','arm')">🖼️ Exporter en PNG</button><button type="button" onclick="exportTevFiche('pdf','arm')">📄 Exporter en PDF</button></div>
+        <button type="button" class="arm-b" style="width:32px;padding:0;justify-content:center;font-size:16px" aria-label="Fermer" onclick="armClose()">×</button></div></div></div>
+    <div id="armBody" data-m-scroll></div></div>`;
+  document.body.appendChild(m);
+}
+function armShare(ev){ ev.stopPropagation(); const s = armEl('armShareMenu'); s.style.display = s.style.display === 'none' ? 'block' : 'none'; }
+function armClose(){ arm.tok++; const m = armEl('modalArtist'); if(m) m.style.display = 'none'; const s = armEl('armShareMenu'); if(s) s.style.display = 'none'; document.body.style.overflow = ''; }
+document.addEventListener('click', e => { const s = armEl('armShareMenu'); if(s && s.style.display !== 'none' && !e.target.closest('#armShareMenu')) s.style.display = 'none'; const p = armEl('armPick'); if(p && !e.target.closest('#armPick,#tevArtist')) p.remove(); });
+// Échap ferme une seule fenêtre à la fois : la fiche titre ou le graphique d'abord, puis la fiche artiste
+document.addEventListener('keydown', e => { if(e.key !== 'Escape' || !armShown()) return; e.preventDefault(); const s = armEl('armShareMenu'); if(s.style.display !== 'none'){ s.style.display = 'none'; return; } if(!['modalTitleEvolution', 'modalHistChart'].some(id => (armEl(id) || { style: {} }).style.display === 'flex')) armClose(); }, true);
+// Une fiche titre refermée laisse la fiche artiste ouverte derrière elle : la page du dessous reste immobile
+['closeTitleEvolutionModal', 'closeHistChartModal'].forEach(n => { const f = window[n]; if(typeof f === 'function') window[n] = function(){ const r = f.apply(this, arguments); if(armShown()) document.body.style.overflow = 'hidden'; return r; }; });
+
+const ARM_SECS = [['tit', '🎵 Titres dans FPA'], ['co', '📋 Résultats Call Out'], ['om', '💗 Résultats OMT'], ['air', '📻 Airplay'], ['ant', '🎙️ Sur nos antennes'], ['dig', '🎧 Digital'], ['soc', '📣 Abonnés'], ['str', '📈 Streams Spotify'], ['new', '💿 Dernières sorties']];
+async function armOpen(name){
+  name = String(name || '').trim(); if(!armKey(name)) return; armShell(); const tok = ++arm.tok, live = () => arm.tok === tok;
+  Object.assign(arm, { name, key: armKey(name), st: ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2', more: {}, res: {}, T: {}, wk: null, ant: null, dz: null, live: false, G: [], tg: new Map() });
+  armEl('armTitle').textContent = titleCaseDisplay(name); armEl('armSub').textContent = ''; armEl('armPhoto').innerHTML = armInit(name);
+  const pl = armEl('armPlay'); pl.href = 'https://open.spotify.com/search/' + encodeURIComponent(name); pl.dataset.plyT = ''; pl.dataset.plyA = name;
+  try{ populateTevLogosRow(); armEl('armLogos').innerHTML = armEl('tevLogosRow').innerHTML; }catch(e){}
+  armEl('armBody').innerHTML = `<div id="armKpi"></div>` + ARM_SECS.map(([k, l]) => `<section class="arm-sec" id="armS_${k}"><div class="arm-h">${l}<span id="armH_${k}"></span></div><div id="armC_${k}"><div class="arm-m">⏳ Chargement…</div></div></section>`).join('');
+  armEl('modalArtist').style.display = 'flex'; document.body.style.overflow = 'hidden'; armEl('armBody').scrollTop = 0;
+  if(!arm.ix.arts.size) await fqBuild(); if(!live()) return;
+  const step = f => { try{ f(); }catch(e){ console.warn('Artiste Metrics', e); } }, job = p => p.catch(e => console.warn('Artiste Metrics', e));
+  armCollect(); step(armTitles); step(armAir); step(armDigital); step(armTiles);
+  await new Promise(r => setTimeout(r, 0)); if(!live()) return;   // la fenêtre s'affiche avant les calculs de recherche
+  step(armCo); step(armOm); step(armTitles); step(armTiles);
+  await Promise.all([job(armWeeks(live)), job(armAntenne(live)), job(armSocial(live)), job(armStreams(live)), job(armMoves(live))]);
+}
+const armInit = n => `<span>${escHtml((titleCaseDisplay(n).match(/[\p{L}\p{N}]+/gu) || ['?']).slice(0, 2).map(w => w[0]).join(''))}</span>`;
+function armPut(k, html, note){ const c = armEl('armC_' + k), h = armEl('armH_' + k); if(c) c.innerHTML = html; if(h) h.innerHTML = note || ''; }
+const armNone = t => `<div class="arm-m">${t}</div>`;
+/** Coupe une longue liste ; « Voir tout » la déplie. */
+function armCut(k, L, n){ return arm.more[k] ? L : L.slice(0, n); }
+const armMore = (k, L, n, fn, l) => L.length > n && !arm.more[k] ? `<button type="button" class="rsx-btn" data-html2canvas-ignore="true" style="margin-top:9px" onclick="arm.more['${k}']=1;${fn}()">${l || 'Voir les ' + L.length + ' titres'}</button>` : '';
+const armRow = (t, a) => `<tr data-evotitle="${evoAttr(t, a)}" onclick="openTitleEvolutionModal(this)" title="Ouvrir la fiche Song Metrics">`;
+const armTbl = (head, rows, foot, cls) => `<div class="arm-x${cls || ''}"><table class="arm-tb"><thead>${head}</thead><tbody>${rows}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
+/** Titre, et les autres artistes crédités quand il n'est pas seul. */
+function armCell(t, a, extra){ const o = armCred(a || '', t).filter(c => c.k !== arm.key).map(c => armTC(c.n)); return `<td class="t"><div class="arm-t">${armTC(t)}</div>${o.length || extra ? `<div class="arm-a">${extra || ''}${o.length ? 'avec ' + o.join(', ') : ''}</div>` : ''}</td>`; }
+
+/* ── Titres de l'artiste ── */
+function armCollect(){
+  const x = arm.ix.arts.get(arm.key), G = arm.tg = new Map(); if(x){ arm.name = x.n; armEl('armTitle').textContent = titleCaseDisplay(x.n); }
+  const put = e => { const k = armTk(e.t); let g = G.get(k); if(!g) G.set(k, g = { k, E: [], src: new Map(), w: 0, co: new Set() }); if(g.E.includes(e)) return; g.E.push(e); g.w += e.w; e.src.forEach((s, l) => { if(!g.src.has(l)) g.src.set(l, s); }); armCred(e.a, e.t).forEach(c => g.co.add(c.k)); };
+  ((x && x.E) || []).forEach(put);
+  // Même titre écrit ailleurs avec un seul des artistes (« Dracula », Tame Impala, pour la fiche de Jennie)
+  [...G.values()].forEach(g => [...g.co].forEach(c => c !== arm.key && ((arm.ix.arts.get(c) || {}).E || []).forEach(e => { if(armTk(e.t) === g.k) put(e); })));
+  const rk = e => (e.src.has('Playlist E2') || e.src.has('Playlist RFM') ? 1000 : 0) + (e.src.has('Call Out') || e.src.has('OMT') ? 100 : 0) + e.w + armNice(e.t);
+  G.forEach(g => { g.E.sort((a, b) => rk(b) - rk(a)); g.t = g.E[0].t; g.a = g.E[0].a; g.pl = [...g.src.keys()].some(l => l.startsWith('Playlist ')) ? 1 : 0; });
+  arm.G = [...G.values()].sort((a, b) => b.pl - a.pl || b.w - a.w || a.t.localeCompare(b.t));
+}
+/** Cette ligne d'un classement ou d'un airplay est-elle de l'artiste ? */
+function armHas(t, a){ if(!t) return false; const C = armCred(a || '', t); if(C.some(c => c.k === arm.key)) return true; const g = arm.tg.get(armTk(t)); return !!g && C.some(c => g.co.has(c.k)); }
+function armTitles(){
+  const L = arm.G; if(!L.length){ armPut('tit', armNone('Aucun titre dans FPA.')); return; }
+  const chips = g => { const S = [...g.src.entries()].sort((a, b) => b[1].w - a[1].w); return S.slice(0, 5).map(([l, x]) => `<span class="fq-c ${x.cls}" title="${escHtml(x.info || '')}">${escHtml(l.trim())}</span>`).join('') + (S.length > 5 ? `<span class="fq-c" title="${escHtml(S.slice(5).map(s => s[0].trim()).join(' · '))}">+${S.length - 5}</span>` : ''); };
+  const R = arm.res[arm.st], cum = (g, f) => { const v = g.E.map(e => (getSongDiffusion(e.t, e.a) || {})[f]).filter(n => n != null); return v.length ? Math.max(...v) : null; };
+  const rows = armCut('tit', L, 12).map(g => { let age = ''; try{ age = fpaAgeBadgeHtml(fpaSongAge(g.t, g.a), { small: true }); }catch(e){} const f = getTitleFormat(g.t, g.a, arm.st), fit = R && R.fit.get(g.k), e2 = cum(g, 'europe2'), rf = cum(g, 'rfm');
+    return armRow(g.t, g.a) + `<td class="i" onclick="event.stopPropagation()">${spotifyLink(g.a, g.t)}</td><td class="i" data-html2canvas-ignore="true" onclick="event.stopPropagation()">${comiteCheckbox(g.t, g.a)}</td>${armCell(g.t, g.a, age + (f && FMT_VALUES[f] ? `<span class="arm-f" style="background:${FMT_VALUES[f].bg};color:${FMT_VALUES[f].fg}">${FMT_VALUES[f].label}</span>` : ''))}<td class="s">${chips(g)}</td><td class="n g">${fpaColorize('fit', fit, armN(fit))}</td><td class="n g">${armN(e2)}</td><td class="n">${armN(rf)}</td></tr>`; }).join('');
+  armPut('tit', armTbl(`<tr><th rowspan="2" class="i"></th><th rowspan="2" class="i" data-html2canvas-ignore="true"></th><th rowspan="2" class="t">Titre</th><th rowspan="2" class="s">Présent dans</th><th rowspan="2" class="n g">Fit</th><th colspan="2" class="n g" title="Passages cumulés donnés par l'institut dans les fichiers Call Out et OMT">Passages cumulés</th></tr><tr><th class="n g">Europe 2</th><th class="n">RFM</th></tr>`, rows, '', ' free') + armMore('tit', L, 12, 'armTitles'), armPl(L.length, 'titre'));
+}
+
+/* ── Recherche : Call Out et OMT, avec les mêmes règles que Song Metrics ── */
+function armResearch(st){
+  if(arm.res[st]) return arm.res[st]; const R = { co: [], om: [], fit: new Map(), ref: {} };
+  fpaWithStation(st, () => {
+    const pull = (E, k) => { const o = {}; E.forEach(e => { let s; try{ s = fpaSeriesToday(analyseSeriesCached(e.t, e.a)[k]); }catch(x){ return; } Object.entries(s).forEach(([f, P]) => { const A = o[f] = o[f] || []; P.forEach(p => { if(p.val != null && p.val !== '' && !A.some(y => y.name === p.name)) A.push(p); }); }); }); Object.values(o).forEach(A => A.sort(sortVagues)); return o; };
+    const last = A => { const p = A && A.length ? analyseNearestPriorEntry(A) || A[A.length - 1] : null; return p && isFinite(+p.val) ? +p.val : null; };
+    arm.G.forEach(g => {
+      const C = g.E.filter(e => e.src.has('Call Out')), M = g.E.filter(e => e.src.has('OMT')); if(!C.length && !M.length) return;
+      const line = (o, a, b) => { const A = (o[a] || []).length ? o[a] : o[b] || [], z = A[A.length - 1]; return z ? { g, n: A.length, wave: z.name || '', date: fpaVagueDate(z) || '', S: A.map(p => +p.val), v: [last(o[a]), last(o[b])], burn: [last(o.burnTous), last(o.burnP1)].map(analyseNormPct), inc: [last(o.incTous), last(o.incP1)].map(analyseNormPct) } : null; };
+      const c = C.length && line(pull(C, 'co'), 'potTous', 'potP1'), m = M.length && line(pull(M, 'omt'), 'famTous', 'famP1'); if(c) R.co.push(c); if(m) R.om.push(m);
+      if(c || m) for(const e of g.E){ let f = null; try{ f = fpaRefFit(e.t, e.a); }catch(x){} if(f && f.value != null){ R.fit.set(g.k, f.value); break; } }
+    });
+    // Moyenne de tous les titres testés sur la station, pour situer l'artiste
+    if(R.co.length || R.om.length) try{ const V = Object.values(mktSuggIndex().titles).map(e => e.vals); ['potTous', 'potP1', 'famTous', 'famP1'].forEach(f => { const A = V.map(v => v[f]).filter(n => n != null); R.ref[f] = A.length > 9 ? A.reduce((s, n) => s + n, 0) / A.length : null; }); }catch(e){}
+  });
+  const by = (a, b) => b.date.localeCompare(a.date) || (b.v[0] ?? -1) - (a.v[0] ?? -1); R.co.sort(by); R.om.sort(by);
+  return arm.res[st] = R;
+}
+const armAvg = L => { const A = L.filter(n => n != null); return A.length ? A.reduce((s, n) => s + n, 0) / A.length : null; };
+function armSpark(S){ if(S.length < 2) return ''; const a = Math.min(...S), b = Math.max(...S), p = S.map((v, i) => [3 + i / (S.length - 1) * 74, 21 - (b > a ? (v - a) / (b - a) : .5) * 16]); return `<svg width="80" height="24" viewBox="0 0 80 24" role="img" aria-label="de ${Math.round(S[0])} à ${Math.round(S[S.length - 1])}"><polyline points="${p.map(x => x.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${p[p.length - 1][0]}" cy="${p[p.length - 1][1]}" r="2.8" fill="var(--cyan)"/></svg>`; }
+function armSetSt(st){ arm.st = st; armCo(); armOm(); armTitles(); armTiles(); }
+function armScores(k, L, lab, crit, inc, refA){
+  const st = arm.st, ot = st === 'RFM' ? 'EUROPE2' : 'RFM', sw = `<span class="arm-sw" role="group" aria-label="Station" data-html2canvas-ignore="true">${['EUROPE2', 'RFM'].map(s => `<button type="button" aria-pressed="${s === st}" class="${s === st ? 'on' : ''}" onclick="armSetSt('${s}')">${ARM_ST[s]}</button>`).join('')}</span>`;
+  if(!L.length){ const n = armResearch(ot)[k].length; armPut(k, armNone(`Aucun titre testé sur ${ARM_ST[st]}.${n ? ` ${armPl(n, 'titre')} testé${n > 1 ? 's' : ''} sur ${ARM_ST[ot]}.` : ''}`), n ? sw : ''); return; }
+  const pair = (c, p, g) => p.map((v, i) => `<td class="n${i ? '' : ' g'}">${fpaColorize(c, v, armN(v))}</td>`).join(''), fit = arm.res[st].fit, fn = k === 'co' ? 'armCo' : 'armOm';
+  const rows = armCut(k, L, 10).map(r => armRow(r.g.t, r.g.a) + armCell(r.g.t, r.g.a) + pair(crit, r.v) + pair('burn', r.burn) + (inc ? pair('inconnu', r.inc) : '') + `<td class="n g">${fpaColorize('fit', fit.get(r.g.k), armN(fit.get(r.g.k)))}</td><td class="w g"><div>${escHtml(r.wave)}</div><div class="arm-m">${r.n > 1 ? r.n + ' vagues' : '1 vague'}</div></td><td class="w">${armSpark(r.S)}</td></tr>`).join('');
+  const mean = (l, v, b, i, f) => `<tr><td class="t">${l}</td>${v.map((x, j) => `<td class="n${j ? '' : ' g'}">${armN(x)}</td>`).join('')}${b ? b.concat(i || []).map((x, j) => `<td class="n${j % 2 ? '' : ' g'}">${armN(x)}</td>`).join('') : `<td class="g" colspan="${inc ? 4 : 2}"></td>`}<td class="n g">${f == null ? '' : armN(f)}</td><td class="g" colspan="2"></td></tr>`, m2 = f => [0, 1].map(i => armAvg(L.map(r => r[f][i])));
+  const foot = (L.length > 1 ? mean('Moyenne de l\'artiste', m2('v'), m2('burn'), inc ? m2('inc') : null, armAvg(L.map(r => fit.get(r.g.k)))) : '') + (refA.some(x => x != null) ? mean('Moyenne ' + ARM_ST[st] + ', tous titres', refA) : '');
+  const G = [lab, 'Burn'].concat(inc ? ['Inconnu'] : []);
+  armPut(k, armTbl(`<tr><th rowspan="2" class="t">Titre</th>${G.map(x => `<th colspan="2" class="n g">${x}</th>`).join('')}<th rowspan="2" class="n g">Fit</th><th rowspan="2" class="w g">Dernière vague</th><th rowspan="2" class="w">Évolution</th></tr><tr>${G.map(() => '<th class="n g">Ens.</th><th class="n">P1</th>').join('')}</tr>`, rows, foot) + armMore(k, L, 10, fn), sw);
+}
+function armCo(){ const R = armResearch(arm.st); armScores('co', R.co, 'Pot Score', 'pot', true, [R.ref.potTous, R.ref.potP1]); }
+function armOm(){ const R = armResearch(arm.st); armScores('om', R.om, 'Fam Score', 'fam', false, [R.ref.famTous, R.ref.famP1]); }
+
+/* ── Airplay (Muzicast) ── */
+const armRad = () => AIRPLAY_RADIOS_CHART.filter(r => !AIRPLAY_RANK_KEYS.includes(r.key)), armI = v => { const n = parseInt(v, 10); return isNaN(n) || n <= 0 ? null : n; };
+/** Lignes de l'artiste dans un airplay : un titre par ligne, la mieux diffusée si deux écritures existent. */
+function armAirRows(map){
+  const M = new Map(), R = armRad();
+  Object.entries(map || {}).forEach(([k, e]) => { if(!e || !k.includes('|||')) return; const [ka, kt] = k.split('|||'), t = e.title || kt, a = e.artist || ka; if(!armHas(t, a)) return;
+    const tot = R.reduce((s, r) => s + (armI(e[r.key]) || 0), 0), tk = armTk(t), c = M.get(tk); if(!c || tot > c.tot) M.set(tk, { tk, t, a, e, tot, rg: armI(e.rg) }); });
+  return [...M.values()].sort((x, y) => y.tot - x.tot || (x.rg || 1e9) - (y.rg || 1e9));
+}
+function armAir(){
+  const lv = arm.live && liveAirplayLoaded, L = armAirRows(lv ? liveAirplayData : airplayLoaded ? airplayData : {}), R = armRad().filter(r => r.own || L.some(x => armI(x.e[r.key]))), K = AIRPLAY_RADIOS_CHART.filter(r => AIRPLAY_RANK_KEYS.includes(r.key)).reverse();
+  if(!lv) arm.T.air = airplayLoaded ? { tot: L.reduce((s, x) => s + x.tot, 0), e2: L.reduce((s, x) => s + (armI(x.e.e2) || 0), 0), rfm: L.reduce((s, x) => s + (armI(x.e.rfm) || 0), 0) } : null;
+  const per = lv ? livePeriod : airplayPeriod, sw = liveAirplayLoaded && airplayLoaded ? `<span class="arm-sw" role="group" aria-label="Période" data-html2canvas-ignore="true"><button type="button" aria-pressed="${!lv}" class="${lv ? '' : 'on'}" onclick="arm.live=false;armAir()">Semaine</button><button type="button" aria-pressed="${lv}" class="${lv ? 'on' : ''}" onclick="arm.live=true;armAir()">Live</button></span>` : '';
+  const now = !airplayLoaded && !lv ? armNone('Airplay de la semaine pas encore chargé sur ce poste.') : !L.length ? armNone('Aucun titre dans l\'airplay ' + (lv ? 'Live' : 'de la semaine') + '.')
+    : armTbl(`<tr><th class="t">Titre</th><th class="n g">Total</th>${R.map((r, i) => `<th class="n${i ? '' : ' g'}">${airplayLabelHtml(r)}</th>`).join('')}${K.map((r, i) => `<th class="n${i ? '' : ' g'}" title="Rang">${r.key === 'rg' ? 'Rang gén.' : 'Rang ' + r.label}</th>`).join('')}</tr>`,
+      armCut('air', L, 10).map(x => armRow(x.t, x.a) + armCell(x.t, x.a) + `<td class="n g">${armN(x.tot || null)}</td>${R.map((r, i) => `<td class="n${i ? '' : ' g'}${r.own ? ' own' : ''}">${armN(armI(x.e[r.key]))}</td>`).join('')}${K.map((r, i) => `<td class="n${i ? '' : ' g'}">${armI(x.e[r.key]) ? 'n° ' + armI(x.e[r.key]) : '—'}</td>`).join('')}</tr>`).join('')) + armMore('air', L, 10, 'armAir');
+  armPut('air', `<div class="arm-s">${lv ? 'Airplay Live' : 'Cette semaine'}${per ? ` <span class="arm-m">${escHtml(per)}</span>` : ''}</div>${now}<div id="armAirPast">${arm.wk ? armAirPast() : '<div class="arm-m" style="margin-top:12px">⏳ Lecture des semaines archivées…</div>'}</div>`, sw);
+}
+/** Barres par semaine, empilées par série : S = [[libellé, couleur, valeurs]…]. */
+function armBars(W, S){
+  const T = W.map((w, i) => S.reduce((s, x) => s + (x[2][i] || 0), 0)), m = Math.max(...T, 1), k = Math.ceil(W.length / 12);
+  return `<div class="arm-lg">${S.map(x => `<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('')}</div><div class="arm-bars">${W.map((w, i) => `<div title="${escHtml(w)} : ${S.map(x => x[0].replace(/<[^>]*>/g, '') + ' ' + (x[2][i] || 0)).join(', ')}"><b>${T[i] || ''}</b><div>${S.map(x => x[2][i] ? `<i style="height:${Math.max(1, Math.round(x[2][i] / m * 62))}px;background:${x[1]}"></i>` : '').reverse().join('')}</div><span>${(W.length - 1 - i) % k ? '' : escHtml(w)}</span></div>`).join('')}</div>`;
+}
+const ARM_CH = { spotify: ['Spotify France', () => LOGO_SPOTIFY], dzFR: ['Deezer France', () => LOGO_DEEZER], amFR: ['Apple Music France', () => LOGO_APPLEMUSIC], shzFR: ['Shazam France', () => LOGO_SHAZAM], shzWW: ['Shazam Monde', () => LOGO_SHAZAM], fh: ['Futurs Hits', () => LOGO_DEEZER], spGB: ['Spotify UK', () => LOGO_SPOTIFY], spBE: ['Spotify Belgique', () => LOGO_SPOTIFY], spSE: ['Spotify Suède', () => LOGO_SPOTIFY], spNL: ['Spotify Pays-Bas', () => LOGO_SPOTIFY], amUS: ['Apple Music US', () => LOGO_APPLEMUSIC], bbUS: ['Billboard US', () => LOGO_BILLBOARD], bbG200: ['Billboard Global', () => LOGO_BILLBOARD] };
+/** Semaines de classements archivées (20 au plus) : airplay et digital passés. */
+async function armWeeks(live){
+  const X = (chartsHistoryIndex || []).slice(0, 20).reverse(), E = await Promise.all(X.map(w => loadChartsWeek(w.date).catch(() => null))); if(!live()) return;
+  const W = [];
+  for(let i = 0; i < X.length; i++){ const e = E[i]; if(!e) continue; const n = yacastWeekNumberFor(X[i].date), w = { l: n != null ? 'S' + n : X[i].date.split('-').reverse().slice(0, 2).join('/'), air: e.airplay ? armAirRows(e.airplay) : null, ch: {} };
+    Object.keys(ARM_CH).forEach(k => { if(!e[k]) return; let b = null; Object.entries(e[k]).forEach(([r, x]) => { if(!x || !/^\d+$/.test(r) || (b && +r >= b.r)) return; const t = x.t || x.title, a = x.a || x.artist; if(armHas(t, a)) b = { r: +r, t, a }; }); w.ch[k] = b; });
+    W.push(w); await fpaYield(); if(!live()) return; }
+  arm.wk = W; const p = armEl('armAirPast'); if(p) p.innerHTML = armAirPast(); const d = armEl('armDigPast'); if(d) d.innerHTML = armDigPast();
+}
+function armAirPast(){
+  const W = arm.wk.filter(w => w.air); if(!W.length) return armNone('<span style="display:block;margin-top:12px">Aucune semaine d\'airplay archivée.</span>'); const T = new Map();
+  W.forEach(w => w.air.forEach(x => { let c = T.get(x.tk); if(!c) T.set(x.tk, c = { t: x.t, a: x.a, n: 0, tot: 0, pk: -1, pl: '', rg: null, rl: '' }); c.n++; c.tot += x.tot; c.last = w.l; if(x.tot > c.pk){ c.pk = x.tot; c.pl = w.l; } if(x.rg && (!c.rg || x.rg < c.rg)){ c.rg = x.rg; c.rl = w.l; } }));
+  if(!T.size) return armNone(`<span style="display:block;margin-top:12px">Aucun passage sur les ${W.length} semaines archivées.</span>`);
+  const sum = f => W.map(w => w.air.reduce((s, x) => s + f(x), 0)), L = [...T.values()].sort((a, b) => b.tot - a.tot);
+  return `<div class="arm-s" style="margin-top:16px">Semaine après semaine <span class="arm-m">${armPl(W.length, 'semaine')} archivée${W.length > 1 ? 's' : ''}</span></div>` + armBars(W.map(w => w.l), [[stationNameHtml('EUROPE2'), STATION_BRAND_COLOR.EUROPE2, sum(x => armI(x.e.e2) || 0)], ['RFM', STATION_BRAND_COLOR.RFM, sum(x => armI(x.e.rfm) || 0)], ['Autres radios', '#94A3B8', sum(x => x.tot - (armI(x.e.e2) || 0) - (armI(x.e.rfm) || 0))]])
+    + armTbl('<tr><th class="t">Titre</th><th class="n g">Semaines</th><th class="n g">Passages</th><th class="n g">Meilleure semaine</th><th class="n g">Meilleur rang gén.</th><th class="n g">Vu en dernier</th></tr>', armCut('past', L, 8).map(c => armRow(c.t, c.a) + armCell(c.t, c.a) + `<td class="n g">${c.n}</td><td class="n g">${armN(c.tot || null)}</td><td class="n g">${c.pk > 0 ? armN(c.pk) + ` <span class="arm-m">${escHtml(c.pl)}</span>` : '—'}</td><td class="n g">${c.rg ? 'n° ' + c.rg + ` <span class="arm-m">${escHtml(c.rl)}</span>` : '—'}</td><td class="n g">${escHtml(c.last)}</td></tr>`).join('')) + armMore('past', L, 8, 'armAir');
+}
+
+/* ── Nos antennes : programmation hebdomadaire et conducteurs ── */
+async function armAntenne(live){
+  await analyseHistoryCacheLoad(); const H = analyseLoadHistory() || {}, A = arm.ant = { W: new Map(), T: new Map(), n: {}, now: [] };
+  for(const st of ['EUROPE2', 'RFM']){
+    const X = (H[st] || []).slice().sort(analyseWeekCmp), D = await Promise.all(X.map((w, i) => (i >= X.length - 8 ? analyseLoadWeekDetail : analyseLoadWeekDetailLocal)(st, w.weekLabel).catch(() => null))); if(!live()) return;
+    A.n[st] = 0;
+    for(let i = 0; i < X.length; i++){ if(!D[i] || !D[i].rows) continue; A.n[st]++; const l = X[i].weekLabel; let c = A.W.get(l); if(!c) A.W.set(l, c = { l, x: X[i] }); c[st] = 0;
+      D[i].rows.forEach(r => { if(!armHas(r.title, r.artist)) return; const n = +r.nbDiffs || 0, k = armTk(r.title); let t = A.T.get(k); if(!t) A.T.set(k, t = { t: r.title, a: r.artist, EUROPE2: 0, RFM: 0, w: { EUROPE2: 0, RFM: 0 }, last: {} }); c[st] += n; t[st] += n; t.w[st]++; t.last[st] = [l, n]; }); }
+    const P = A.W.size ? [...A.W.values()].filter(c => c[st] != null).sort((a, b) => analyseWeekCmp(a.x, b.x)) : []; A.n[st + 'L'] = P.length ? P[P.length - 1] : null;
+  }
+  // Conducteurs : dernier et prochain passage
+  try{ await dailyProgLoad(); const d = new Date(), z = n => String(n).padStart(2, '0'), now = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+    ['EUROPE2', 'RFM'].forEach(st => { let a = null, b = null; const S = (dailyProgStore || {})[st] || {}; Object.keys(S).forEach(j => (S[j].items || []).forEach(i => { const m = /^(\d{1,2})\D(\d{2})/.exec(i.time || ''), k = j + ' ' + (m ? z(m[1]) + ':' + m[2] : z(i.hour || 0) + ':00'); if((k <= now ? a && k <= a.k : b && k >= b.k) || !armHas(i.title, i.artist)) return; if(k <= now) a = { k, i }; else b = { k, i }; })); if(a || b) A.now.push([st, a, b]); });
+  }catch(e){}
+  if(live()){ armAnt(); armTiles(); }
+}
+function armAnt(){
+  const A = arm.ant; if(!A) return; const W = [...A.W.values()].sort((a, b) => analyseWeekCmp(a.x, b.x)), L = [...A.T.values()].sort((a, b) => b.EUROPE2 + b.RFM - a.EUROPE2 - a.RFM), when = x => { const [d, h] = x.k.split(' '); return `${d.split('-').reverse().slice(0, 2).join('/')} à ${h.replace(':', 'h')}, « ${armTC(x.i.title)} »`; };
+  const now = A.now.map(([st, a, b]) => `<div class="arm-now"><b>${stationNameHtml(st)}</b>${a ? ` dernier passage le ${when(a)}` : ''}${b ? `${a ? '<br>' : ' '}prochain passage prévu le ${when(b)}` : ''}</div>`).join('');
+  if(!L.length){ armPut('ant', now || armNone(W.length ? `Aucun passage dans les ${W.length} semaines de programmation gardées sur ce poste.` : 'Aucune programmation hebdomadaire sur ce poste.')); return; }
+  const V = W.slice(-16), sts = ['EUROPE2', 'RFM'].filter(st => L.some(t => t[st])), sum = st => L.reduce((s, t) => s + t[st], 0);
+  armPut('ant', (now ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">${now}</div>` : '') + `<div class="arm-s">Passages par semaine <span class="arm-m">Prog hebdo</span></div>` + armBars(V.map(w => w.l.replace(/ \d{4}$/, '')), sts.map(st => [stationNameHtml(st), STATION_BRAND_COLOR[st], V.map(w => w[st] || 0)]))
+    + armTbl(`<tr><th rowspan="2" class="t">Titre</th>${sts.map(st => `<th colspan="3" class="n g">${stationNameHtml(st)}</th>`).join('')}</tr><tr>${sts.map(() => '<th class="n g">Total</th><th class="n">Semaines</th><th class="n">Dernière</th>').join('')}</tr>`,
+      armCut('ant', L, 8).map(t => armRow(t.t, t.a) + armCell(t.t, t.a) + sts.map(st => `<td class="n g">${armN(t[st] || null)}</td><td class="n">${t.w[st] || '—'}</td><td class="n">${t.last[st] ? t.last[st][1] + ` <span class="arm-m">${escHtml(t.last[st][0].replace(/ \d{4}$/, ''))}</span>` : '—'}</td>`).join('') + '</tr>').join('')) + armMore('ant', L, 8, 'armAnt'),
+    sts.map(st => `${armN(sum(st))} sur ${ARM_ST[st]}`).join(' · ') + ', ' + armPl(W.length, 'semaine'));
+}
+
+/* ── Digital : aujourd'hui, puis semaines archivées ── */
+function armSources(){
+  const K = new Map(), radio = new Map(); DEEZER_KEY_PLAYLISTS.forEach(p => K.set(p.label, LOGO_DEEZER)); K.set('Futurs Hits', LOGO_DEEZER);
+  keyPlaylists.forEach(p => { if(!/top[\s-]*(50|100|200)/i.test(p.label || '')) K.set(p.label, LOGO_SPOTIFY); }); RADIO_TOP_SONGS_SOURCES.forEach(s => radio.set(s.label, s.logo || ''));
+  const lg = l => /shazam/i.test(l) ? LOGO_SHAZAM : /deezer/i.test(l) ? LOGO_DEEZER : /apple/i.test(l) ? LOGO_APPLEMUSIC : /itunes/i.test(l) ? LOGO_ITUNES : /billboard/i.test(l) ? LOGO_BILLBOARD : /youtube/i.test(l) ? LOGO_YOUTUBE : LOGO_SPOTIFY;
+  return chartGlobalSearchSources().map(s => ({ l: s.label, c: s.chart, nr: s.noRank, k: radio.has(s.label) ? 'ra' : K.has(s.label) ? 'pl' : 'top', logo: radio.get(s.label) || K.get(s.label) || (radio.has(s.label) ? '' : lg(s.label)) }))
+    .concat(APPLE_KEY_PLAYLISTS.filter(p => appleKeyPlaylistLoaded[p.id]).map(p => ({ l: p.label, c: appleKeyPlaylistData[p.id], k: 'pl', logo: LOGO_APPLEMUSIC })));
+}
+function armDigital(){
+  const S = armSources(), H = [];
+  S.forEach(s => { const M = new Map(); Object.entries(s.c || {}).forEach(([r, x]) => { if(!x) return; const t = x.t || x.title, a = x.a || x.artist; if(!armHas(t, a)) return; const k = armTk(t), n = /^\d+$/.test(r) ? +r : 9999; if(!M.has(k) || n < M.get(k).n) M.set(k, { n, t, a }); }); if(M.size) H.push({ s, L: [...M.values()].sort((a, b) => a.n - b.n) }); });
+  const of = k => H.filter(h => h.s.k === k).sort((a, b) => (a.s.nr ? 9999 : a.L[0].n) - (b.s.nr ? 9999 : b.L[0].n) || b.L.length - a.L.length), top = of('top'), pl = of('pl'), ra = of('ra'), b = top[0];
+  arm.T.dig = { top: top.length, pl: pl.length, ra: ra.length, best: b ? `n° ${b.L[0].n} ${b.s.l}` : '' };
+  const chip = (h, x) => `<button type="button" class="arm-c" data-evotitle="${evoAttr(x.t, x.a)}" onclick="openTitleEvolutionModal(this)" title="Ouvrir la fiche Song Metrics">${h.s.nr || x.n === 9999 ? '' : `<b>${x.n}</b> `}${armTC(x.t)}</button>`;
+  const box = (k, l, L, n) => !L.length ? '' : `<div class="arm-s">${l} <span class="arm-m">${L.length}</span></div><div class="arm-src">${armCut(k, L, n).map(h => `<div><span>${h.s.logo ? logoImg(h.s.logo, '', 15) : ''} ${escHtml(h.s.l)}</span><div>${h.L.slice(0, 12).map(x => chip(h, x)).join('')}${h.L.length > 12 ? `<span class="arm-m">+${h.L.length - 12}</span>` : ''}</div></div>`).join('')}</div>${armMore(k, L, n, 'armDigital', 'Voir les ' + L.length)}`;
+  armPut('dig', (H.length ? box('dtop', 'Classements des plateformes', top, 10) + box('dpl', 'Playlists clés', pl, 10) + box('dra', 'Radios étrangères', ra, 8) : armNone(S.length ? `Dans aucune des ${S.length} listes relevées en ce moment.` : 'Classements pas encore chargés sur ce poste.')) + `<div id="armMov">${arm.mv || ''}</div><div id="armDigPast">${arm.wk ? armDigPast() : ''}</div>`, H.length ? `présent dans ${H.length} liste${H.length > 1 ? 's' : ''} sur ${S.length}` : '');
+}
+function armDigPast(){
+  const L = Object.keys(ARM_CH).map(k => { const W = arm.wk.filter(w => k in w.ch), P = W.map(w => w.ch[k]).filter(Boolean), i = P.length ? P.reduce((a, x) => x.r < a.r ? x : a) : null; return i ? { k, n: P.length, of: W.length, b: i, l: W.find(w => w.ch[k] === i).l, S: P.map(x => -x.r) } : null; }).filter(Boolean);
+  if(!L.length) return arm.wk.length ? `<div class="arm-m" style="margin-top:12px">Dans aucun classement des ${arm.wk.length} semaines archivées.</div>` : '';
+  return `<div class="arm-s" style="margin-top:16px">Ces derniers mois <span class="arm-m">${armPl(arm.wk.length, 'semaine')} archivée${arm.wk.length > 1 ? 's' : ''}</span></div>` + armTbl('<tr><th class="t">Classement</th><th class="n g">Semaines classé</th><th class="n g">Meilleur rang</th><th class="s g">Avec</th><th class="w g">Meilleur titre par semaine</th></tr>',
+    L.map(x => armRow(x.b.t, x.b.a) + `<td class="t"><span class="arm-t" style="display:flex;align-items:center;gap:7px">${logoImg(ARM_CH[x.k][1](), '', 15)}${ARM_CH[x.k][0]}</span></td><td class="n g">${x.n} <span class="arm-m">sur ${x.of}</span></td><td class="n g">n° ${x.b.r} <span class="arm-m">${escHtml(x.l)}</span></td><td class="s g">${armTC(x.b.t)}</td><td class="w g">${armSpark(x.S)}</td></tr>`).join(''));
+}
+/** Entrées et sorties des derniers jours (relevé quotidien). */
+async function armMoves(live){
+  arm.mv = ''; if(!dailySnapshotsLoaded && DAILY_SNAPSHOT_URL) await loadDailySnapshots(); if(!live() || !dailySnapshotsLoaded || dailySnapshots.length < 2) return;
+  const a = dailySnapshots[0], b = dailySnapshots[Math.min(7, dailySnapshots.length - 1)], O = [];
+  [['charts', DAILY_CHART_SOURCES], ['playlists', DAILY_PLAYLIST_SOURCES], ['radios', DAILY_RADIO_SOURCES]].forEach(([bk, S]) => Object.entries(S).forEach(([k, l]) => { const m = [a, b].map(x => dailySnapshotRankMap(x, bk, k)); if(!m[0] || !m[1]) return;
+    const [x, y] = m.map(o => { const M = new Map(); Object.keys(o).forEach(s => { const [t, ar] = s.split('|||'); if(armHas(t, ar)) M.set(armTk(t), t); }); return M; }); x.forEach((t, z) => y.has(z) || O.push([1, t, l])); y.forEach((t, z) => x.has(z) || O.push([0, t, l])); }));
+  if(!O.length) return; const f = d => d.split('-').reverse().slice(0, 2).join('/');
+  arm.mv = `<div class="arm-s" style="margin-top:16px">Mouvements <span class="arm-m">entre le ${f(b.date)} et le ${f(a.date)}</span></div><div class="arm-mv">${O.sort((p, q) => q[0] - p[0]).map(([up, t, l]) => `<div><span class="${up ? 'rsx-up' : 'rsx-dn'}">${up ? '▲ entrée' : '▼ sortie'}</span> <b>${armTC(t)}</b> ${escHtml(l)}</div>`).join('')}</div>`;
+  const e = armEl('armMov'); if(e) e.innerHTML = arm.mv;
+}
+
+/* ── Abonnés, photo et sorties (Deezer), streams (kworb) ── */
+function armSocPaint(){
+  const ed = armEl('socEdit102'); if(!armShown() || (ed && ed.innerHTML)) return; const s = rsxStats(arm.name), d = rsx.dz[arm.name]; soc.names[102] = arm.name; arm.T.soc = s;
+  armPut('soc', socCardHtml(arm.name, 102, arm.err) + rsxCurves(s.rec) + rsxFollowBtn(arm.name), [s.tot != null ? `<b>${rsxF(s.tot)}</b> au total` : '', s.g != null ? rsxPct(s.g) + ' en 30 jours' : '', d ? rsxF(d.nb_fan) + ' fans Deezer' : ''].filter(Boolean).join(' · '));
+  const r = s.rec || {}; armEl('armSub').textContent = r.desc ? r.desc[0].toUpperCase() + r.desc.slice(1) : ''; armTiles();
+}
+async function armSocial(live){
+  const name = arm.name; arm.err = false; armDeezer(live, name);
+  await Promise.race([soc.pulled || (soc.pulled = socPull()), new Promise(r => setTimeout(r, 2500))]); await socReady(); if(!live()) return;
+  try{ await socLoad(name); }catch(e){ arm.err = true; } if(!live()) return; armSocPaint();
+  // Laissé 3 s, comme Song Metrics : une fiche seulement survolée ne consomme pas le crédit gratuit
+  setTimeout(() => { if(live()) socCounts([name], () => { if(live()) armSocPaint(); }); }, soc.wait || 3000);
+}
+['rsxFollow', 'socRefresh'].forEach(n => { const f = window[n]; if(typeof f === 'function') window[n] = function(){ const r = f.apply(this, arguments); Promise.resolve(r).then(() => { if(armShown() && soc.names[102] === arm.name) armSocPaint(); }).catch(() => {}); return r; }; });
+async function armDeezer(live, name){
+  const no = t => live() && armPut('new', armNone(t));
+  try{
+    if(rsx.dz[name] === undefined){ const r = await fqDeezer('search/artist', { q: name, limit: 5 }); rsx.dz[name] = (r.data || []).filter(x => armKey(x.name) === armKey(name)).sort((a, b) => b.nb_fan - a.nb_fan)[0] || null; }
+    const d = rsx.dz[name]; if(!live()) return; if(!d){ no('Artiste non trouvé sur Deezer.'); return; }
+    if(d.picture_medium && !/\/artist\/\//.test(d.picture_medium)) armEl('armPhoto').innerHTML = `<img id="armCover" src="${escHtml(d.picture_medium)}" alt="" crossorigin="anonymous" onerror="this.parentNode.innerHTML=armInit(arm.name)">`;
+    if(armEl('socCard102')) armSocPaint();
+    const r = await fqDeezer('artist/' + d.id + '/albums', { limit: 100 }); if(!live()) return;
+    const seen = new Set(), L = (r.data || []).filter(x => /^[12]\d{3}-\d\d-\d\d$/.test(x.release_date || '')).sort((a, b) => b.release_date.localeCompare(a.release_date)).filter(x => { const k = armTk(x.title) + x.record_type; return !seen.has(k) && seen.add(k); }).slice(0, 6);
+    if(!L.length){ no('Aucune sortie datée sur Deezer.'); return; } const TY = { single: 'Single', ep: 'EP', album: 'Album' };
+    armPut('new', `<div class="arm-new">${L.map(x => { const g = x.record_type !== 'album' && arm.tg.get(armTk(x.title)), url = /^https:\/\/www\.deezer\.com\//.test(x.link || '') ? x.link : 'https://www.deezer.com/album/' + (+x.id || 0); return `<a href="${escHtml(url)}" target="_blank" rel="noopener">${x.cover_medium ? `<img src="${escHtml(x.cover_medium)}" alt="" loading="lazy" crossorigin="anonymous" onerror="this.remove()">` : ''}<div><b>${escHtml(x.title)}</b><div class="arm-m">${TY[x.record_type] || 'Sortie'} · ${fqDate(x.release_date)}</div>${g ? '<span class="fq-c pl">dans FPA</span>' : ''}</div></a>`; }).join('')}</div>`, 'Deezer');
+  }catch(e){ no('Deezer ne répond pas.'); }
+}
+async function armStreams(live){
+  const name = arm.name; let P = null, id = ''; try{ await plyReady(); const { map } = await plyNames(name); id = await plyArtistId(norm(name), map); if(id && live()) P = await kwsArtistSongs(id); }catch(e){} if(!live()) return;
+  if(!P || !P.songs){ armPut('str', armNone(id ? 'Page des streams injoignable pour le moment.' : 'Artiste absent des relevés de streams Spotify.')); return; }
+  const day = P.songs.reduce((s, x) => s + (x.daily || 0), 0), tot = P.songs.reduce((s, x) => s + (x.total || 0), 0), L = P.songs.slice().sort((a, b) => (b.daily || 0) - (a.daily || 0)).slice(0, 8); arm.T.str = { day, tot };
+  armPut('str', armTbl('<tr><th class="t">Les plus écoutés en ce moment</th><th class="n g">Par jour</th><th class="n g">Total</th></tr>', L.map(x => { const g = arm.tg.get(armTk(x.title)); return armRow(g ? g.t : x.title, g ? g.a : name) + `<td class="t"><div class="arm-t">${escHtml(x.title)}</div>${g ? '<div class="arm-a"><span class="fq-c pl" style="margin:0">dans FPA</span></div>' : ''}</td><td class="n g">${armN(x.daily)}</td><td class="n g">${armN(x.total)}</td></tr>`; }).join('')), `${rsxF(day)} par jour · ${armBig(tot)} au total, monde, relevé du ${fqDate(P.date)}`);
+  armTiles();
+}
+const armBig = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Md' : rsxF(n);
+
+/* ── En bref ── */
+function armGo(k){ const e = armEl('armS_' + k), b = armEl('armBody'); if(!e) return; const c = armEl('armCard'), S = b.scrollHeight > b.clientHeight + 2 ? b : c; S.scrollTo({ top: S.scrollTop + e.getBoundingClientRect().top - S.getBoundingClientRect().top - 10, behavior: 'smooth' }); }
+function armTiles(){
+  const el = armEl('armKpi'); if(!el) return; const T = arm.T, R = arm.res[arm.st], two = L => [0, 1].map(i => armAvg(L.map(r => r.v[i]))), X = [], add = (k, l, v, s) => X.push(`<button type="button" onclick="armGo('${k}')"><span>${l}</span><b>${v}</b><small>${s || '&nbsp;'}</small></button>`);
+  const pl = ['E2', 'RFM'].map(s => [s, arm.G.filter(g => g.src.has('Playlist ' + s)).length]).filter(x => x[1]); add('tit', 'Titres dans FPA', armN(arm.G.length), pl.length ? 'en playlist : ' + pl.map(x => x[1] + ' ' + x[0]).join(', ') : 'aucun en playlist');
+  const duo = v => `${fpaColorize(v[2], v[0], armN(v[0]))}<i>Ens.</i> ${fpaColorize(v[2], v[1], armN(v[1]))}<i>P1</i>`;
+  if(R && R.co.length) add('co', 'Pot Score moyen', duo([...two(R.co), 'pot']), `${armPl(R.co.length, 'titre')} ${ARM_ST[arm.st]}${R.ref.potTous != null ? `, station ${armN(R.ref.potTous)}` : ''}`);
+  if(R && R.om.length) add('om', 'Fam Score moyen', duo([...two(R.om), 'fam']), `${armPl(R.om.length, 'titre')} ${ARM_ST[arm.st]}${R.ref.famTous != null ? `, station ${armN(R.ref.famTous)}` : ''}`);
+  if(T.air) add('air', 'Passages radio', armN(T.air.tot), `E2 ${T.air.e2} · RFM ${T.air.rfm} · autres ${armN(T.air.tot - T.air.e2 - T.air.rfm)}`);
+  if(T.dig) { const D = T.dig, n = D.top + D.pl + D.ra; add('dig', 'Tops et playlists', n ? armN(n) : '—', [D.top ? armPl(D.top, 'top') : '', D.pl ? armPl(D.pl, 'playlist') : '', D.ra ? armPl(D.ra, 'radio') : ''].filter(Boolean).join(', ') + (D.best ? '<br>' + escHtml(D.best) : '')); };
+  if(T.soc && T.soc.tot != null) add('soc', 'Abonnés', rsxF(T.soc.tot), T.soc.g != null ? rsxPct(T.soc.g) + ' en 30 jours' : 'tous réseaux');
+  if(T.str) add('str', 'Streams par jour', rsxF(T.str.day), armBig(T.str.tot) + ' au total');
+  el.innerHTML = X.join('');
+}
+
+/* ── Depuis Song Metrics : clic sur le nom de l'artiste ── */
+function armFromSong(ev){
+  const el = armEl('tevArtist'); if(!el || el.querySelector('input')) return; if(ev) ev.stopPropagation();
+  const a = (tevMemCur && tevMemCur.artist) || el.textContent, N = armCred(a, (tevMemCur && tevMemCur.title) || '').map(c => (arm.ix.arts.get(c.k) || c).n); arm.pick = N.length ? N : [a];
+  if(arm.pick.length < 2){ armPickGo(0); return; }
+  const o = armEl('armPick'); if(o){ o.remove(); return; } const p = document.createElement('div'), r = el.getBoundingClientRect(); p.id = 'armPick'; p.style.left = Math.min(r.left, innerWidth - 220) + 'px'; p.style.top = (r.bottom + 5) + 'px';
+  p.innerHTML = '<div class="arm-m">Artiste Metrics</div>' + arm.pick.map((n, i) => `<button type="button" onclick="armPickGo(${i})">${armTC(n)}</button>`).join(''); document.body.appendChild(p); p.querySelector('button').focus();
+}
+function armPickGo(i){ const n = arm.pick[i], p = armEl('armPick'); if(p) p.remove(); closeTitleEvolutionModal(); armOpen(n); }
 </script>
 <script id="fpaRadioMovesJs">
 /* Le résumé des entrées et sorties suit l'onglet affiché dans Classements */
