@@ -429,16 +429,17 @@ button{cursor:pointer;border:none;border-radius:8px;padding:9px 18px;transition:
 }
 </style>
 <style id="fpaSearchCss">
-/* Recherche du menu : discrète, s'élargit au clic sans déplacer le reste */
-#fqTop{position:relative;display:block;width:212px;height:28px;flex-shrink:0;cursor:text;color:var(--muted)}
+/* Recherche du menu : repliée au repos (texte tronqué, ou simple loupe si la place manque), elle ne s'élargit que dans l'espace libre ; sinon elle s'ouvre sous le menu (fqFit) */
+#fqTop{position:relative;display:block;width:126px;height:28px;flex-shrink:0;cursor:text;color:var(--muted)}
 #fqTop svg{position:absolute;right:auto;left:9px;top:7.5px;z-index:2;pointer-events:none}
 #fqTop input{position:absolute;right:0;top:0;width:100%;height:28px;box-sizing:border-box;border:1.5px solid transparent;background:var(--bg);border-radius:20px;padding:0 10px 0 28px;font-size:11.5px;font-family:inherit;color:var(--navy);transition:width .16s,border-color .16s;z-index:1}
-#fqTop input::placeholder{font-size:11px}#fqTop input:placeholder-shown::-webkit-search-cancel-button{display:none}
+#fqTop input{text-overflow:ellipsis}#fqTop input::placeholder{font-size:11px;text-overflow:ellipsis}#fqTop input:placeholder-shown::-webkit-search-cancel-button{display:none}
 #fqTop:hover input{border-color:var(--border)}
-@media (min-width:1436px) and (max-width:1540px){#appHeader{padding:0 12px!important;gap:8px!important}#appHeader>div:first-child{gap:8px!important}}
-#fqTop input:focus{width:250px;outline:none;border-color:var(--cyan);background:var(--white);box-shadow:0 4px 14px rgba(11,29,58,.12)}
-#fqTop:focus-within svg{left:auto;right:229px;color:var(--cyan)}
-@media (min-width:761px) and (max-width:1435px){#appHeader{padding:0 12px!important;gap:8px!important}#appHeader>div:first-child{gap:8px!important}#fqTop{width:30px}#fqTop input:not(:focus){padding:0;color:transparent;cursor:pointer}#fqTop input:not(:focus)::placeholder{color:transparent}#fqTop:not(:focus-within) svg{left:8.5px}}
+@media (min-width:761px) and (max-width:1540px){#appHeader{padding:0 12px!important;gap:8px!important}#appHeader>div:first-child{gap:8px!important}}
+#fqTop input:focus{width:var(--fqw,126px);outline:none;border-color:var(--cyan);background:var(--white);box-shadow:0 4px 14px rgba(11,29,58,.12)}
+#fqTop:focus-within svg{left:auto;right:calc(var(--fqw,126px) - 21px);color:var(--cyan)}
+@media (min-width:761px){#fqTop.fq-mini{width:30px}#fqTop.fq-mini input:not(:focus){padding:0;color:transparent;cursor:pointer}#fqTop.fq-mini input:not(:focus)::placeholder{color:transparent}#fqTop.fq-mini:not(:focus-within) svg{left:8.5px}
+  #fqTop.fq-drop input:focus{position:fixed;top:var(--fqy,74px);right:var(--fqx,12px);left:auto;width:280px;height:36px;font-size:13px;padding:0 14px;z-index:940;transition:none}#fqTop.fq-drop:focus-within svg{left:8.5px;right:auto}}
 #fqPanel{position:fixed;z-index:950;width:420px;max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain;background:var(--white);border:1.5px solid var(--border);border-radius:12px;box-shadow:0 14px 44px rgba(11,29,58,.2);display:none}
 .fq-row{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid var(--border);background:none;padding:9px 13px;cursor:pointer;font-family:inherit}
 .fq-row:hover,.fq-row.on{background:var(--cyan-light)}
@@ -4862,8 +4863,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.390';
-const FPA_BUILD_ISO = '2026-12-28T08:18:15Z';
+const FPA_VERSION   = 'v30.391';
+const FPA_BUILD_ISO = '2026-12-28T08:38:13Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -60264,6 +60265,20 @@ function fqBind(id){
   });
 }
 fqBind('fqTopInput'); fqBind('chartSearch');
+/** Place de la recherche dans le menu : les boutons passent toujours avant elle. */
+function fqFit(){
+  const f = document.getElementById('fqTop'), row = document.getElementById('headerTabsRow'), inp = document.getElementById('fqTopInput'); if(!f || !row || document.activeElement === inp) return;
+  f.classList.remove('fq-mini', 'fq-drop'); if(innerWidth <= 760) return;
+  if(row.scrollWidth > row.clientWidth + 1) f.classList.add('fq-mini');
+  // Espace réellement libre entre le dernier bouton et le bord droit du champ
+  const R = f.getBoundingClientRect().right, L = Math.max(0, ...[...row.children].map(b => b.getBoundingClientRect()).filter(r => r.width).map(r => r.right)), w = Math.min(250, Math.floor(R - L - 10));
+  f.style.setProperty('--fqw', Math.max(w, 30) + 'px');
+  if(w < 180){ const h = document.getElementById('appHeader').getBoundingClientRect(); f.classList.add('fq-drop'); f.style.setProperty('--fqy', (h.bottom + 6) + 'px'); f.style.setProperty('--fqx', Math.max(8, innerWidth - R) + 'px'); }
+}
+(() => { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(fqFit, 60); }; addEventListener('resize', go);
+  const o = new ResizeObserver(go); ['headerTabsRow', 'headerFixedControls'].forEach(id => { const e = document.getElementById(id); if(e){ o.observe(e); [...e.children].forEach(c => c.id !== 'fqTop' && o.observe(c)); } });
+  if(document.fonts) document.fonts.ready.then(go);
+  const i = document.getElementById('fqTopInput'); if(i){ i.closest('#fqTop').addEventListener('pointerdown', fqFit, true); i.addEventListener('blur', go); } go(); })();
 /** Nombre de titres différents réunis dans FPA, affiché dans la barre de recherche du haut. */
 function fqCount(){
   const n = fq.cat.size, el = document.getElementById('fqTopInput'); if(!el || !n) return;
