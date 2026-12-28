@@ -1909,12 +1909,12 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
     <div id="decPaneRadar" style="display:none">
 
       <!-- En-tête -->
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px;flex-wrap:wrap">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px;flex-wrap:wrap">
         <div style="display:flex;align-items:flex-start;gap:14px">
           <div style="width:4px;height:40px;background:linear-gradient(180deg,#0DA76B 0%,rgba(13,167,107,.25) 100%);border-radius:4px;flex-shrink:0"></div>
           <div>
-            <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Détection de momentum</div>
-            <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;display:flex;align-items:center;gap:10px">🎯 Radar — titres en forte progression<span class="station-logo-slot"></span></h2>
+            <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;display:flex;align-items:center;gap:10px">🎯 Radar Général<span class="station-logo-slot"></span></h2>
+            <div style="font-size:12.5px;font-weight:600;color:var(--text2);margin-top:4px">Momentum radio + digital</div>
             <button id="infoRadarBtn" onclick="toggleInfoNote('infoRadar')" style="display:flex;align-items:center;gap:4px;background:none;border:none;padding:2px 0;margin-top:3px;font-size:11px;color:var(--muted);cursor:pointer;font-weight:600">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
               Comment lire cette page
@@ -1922,7 +1922,6 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
             </button>
           </div>
         </div>
-        <div id="radarRefWeekBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;white-space:nowrap"></div>
       </div>
 
       <!-- Note explicative -->
@@ -1931,6 +1930,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
         <div style="margin-bottom:6px"><strong style="color:var(--navy)">Méthode</strong> — Un « gain » correspond à une progression du classement (rang qui diminue = position qui monte). Le classement de la radio concurrente suivie est dérivé du volume de passages de la semaine (tri décroissant), les Classements Indés Radios et Général sont repris tels quels de l'import airplay. Option « Utiliser le Live » : remplace, uniquement côté semaine actuelle, l'Airplay hebdomadaire officiel par le fichier chargé dans <strong>Classement Live</strong> pour ces 3 signaux — utile en milieu de semaine pour détecter une progression avant la sortie du classement complet. La semaine de référence (comparaison) reste toujours la dernière semaine complète sauvegardée sur Drive.</div>
         <div><strong style="color:var(--navy)">À quoi ça sert ?</strong> Repérer immédiatement les titres qui accélèrent simultanément sur plusieurs fronts (streams, découverte, concurrence) — souvent le signal le plus fiable qu'un titre mérite plus de rotation avant que la concurrence ne le programme.</div>
       </div>
+
+      <div class="rad-bar"><div id="radarRefWeekBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px"></div><button id="radarCfgBtn" class="btn-ghost" aria-expanded="false" aria-controls="radarControls" onclick="radarCfgToggle()" style="font-size:11px;padding:6px 12px;display:flex;align-items:center;gap:6px;margin-left:auto">⚙️ Réglages <svg class="info-chevron" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition:transform .2s"><polyline points="6 9 12 15 18 9"/></svg></button></div>
 
       <!-- Bandeau pas de données -->
       <div id="radarEmptyBar" style="display:none;padding:18px 22px;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;margin-bottom:18px;font-size:13px;color:var(--text2);text-align:center"></div>
@@ -4863,8 +4864,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.391';
-const FPA_BUILD_ISO = '2026-12-28T08:38:13Z';
+const FPA_VERSION   = 'v30.392';
+const FPA_BUILD_ISO = '2026-12-28T10:57:55Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -43579,11 +43580,40 @@ function radarShowEmpty(msg){
   const badge= document.getElementById('radarRefWeekBadge');
   if(bar){ bar.style.display = 'block'; bar.innerHTML = msg; }
   if(ctrl) ctrl.style.display = 'none';
+  radarCfgReady = false; radarCfgSync();
   if(sum)  sum.innerHTML = '';
   if(list) list.innerHTML = '';
   if(badge) badge.textContent = '';
 }
 
+/* Réglages du Radar Général : repliés à chaque ouverture de FPA */
+let radarCfgOpen = false, radarCfgReady = false;
+function radarCfgToggle(){ radarCfgOpen = !radarCfgOpen; radarCfgSync(); }
+function radarCfgSync(){
+  const c = document.getElementById('radarControls'), b = document.getElementById('radarCfgBtn'), g = document.getElementById('radarRefWeekBadge');
+  if(c) c.style.display = radarCfgReady && radarCfgOpen ? 'flex' : 'none';
+  if(g) g.style.display = radarCfgReady ? '' : 'none';
+  if(b){ b.style.display = radarCfgReady ? 'flex' : 'none'; radCfgBtn(b, radarCfgOpen); }
+}
+function radCfgBtn(b, open){ b.setAttribute('aria-expanded', open); const v = b.querySelector('.info-chevron'); if(v) v.style.transform = open ? 'rotate(180deg)' : ''; }
+/** Carte d'un titre, commune aux deux colonnes du Radar. badges : [{icon, label, gain, tip, highlight}] ; open : attributs HTML d'ouverture de la fiche. */
+function radCard({ title, artist, badges, total, coverId, open, extra, totalTip }){
+  return `<div class="rad-card" data-m-scroll>
+      <div class="rad-main">
+        <div id="${coverId}" class="rad-cover" aria-hidden="true">🎵</div>
+        <div class="rad-txt">
+          <div ${open} title="Ouvrir la fiche Song Metrics" style="font-size:14px;font-weight:800;color:var(--navy);margin-bottom:2px;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(11,29,58,.25);text-underline-offset:3px">${escHtml(titleCaseDisplay(title || ''))}${extra || ''}</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:8px">${escHtml(titleCaseDisplay(artist || ''))}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">${badges.map(g => `<span class="rad-badge${g.highlight ? ' hi' : ''}" title="${escHtml(g.tip)}">${g.icon} ${g.label}${g.highlight ? ' 🔥' : ' ▲ +' + g.gain}</span>`).join('')}</div>
+        </div>
+      </div>
+      <div class="rad-total" title="${escHtml(totalTip || '')}"><div>Momentum</div><b>+${total}</b></div>
+    </div>`;
+}
+/** Pochettes chargées après l'affichage ; ignorées si la liste a été refaite entre-temps. */
+function radCovers(list){   // [[coverId, titre, artiste]…]
+  list.forEach(([id, t, a]) => { const w = document.getElementById(id); fetchItunesArtwork(t, a).then(url => { if(!url || !w || !w.isConnected) return; const im = new Image(); im.alt = ''; im.onload = () => w.replaceChildren(im); im.src = url; }).catch(() => {}); });
+}
 /** Calcule les titres en forte progression pour le Radar, indépendamment de
  *  l'affichage — réutilisée par renderRadarPage() (onglet Décision → Radar)
  *  et par le résumé Radar de la home (renderHomeRadarSummary()).
@@ -43836,7 +43866,7 @@ async function renderRadarPage(){
   }
 
   bar.style.display = 'none';
-  ctrl.style.display = 'flex';
+  radarCfgReady = true; radarCfgSync();
 
   const badge = document.getElementById('radarRefWeekBadge');
   if(badge){
@@ -43859,44 +43889,12 @@ async function renderRadarPage(){
 
   if(!rows.length){ if(listEl) listEl.innerHTML=''; return; }
 
-  listEl.innerHTML = rows.map(({r, gains, totalGain}, idx) => {
-    const badges = gains.map(g => `
-      <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;background:${g.highlight?'#F3E8FF':'#E8F8F2'};border:1.5px solid ${g.highlight?'#D8B4FE':'#A8E6CE'};font-size:11px;font-weight:800;color:${g.highlight?'#7C3AED':'#0DA76B'}"
-        title="${escHtml(g.label)} : ${g.from} → ${g.to}">
-        ${g.icon} ${g.label}${g.highlight ? ' 🔥' : ' ▲ +'+g.gain}
-      </span>`).join('');
-    return `<div style="background:var(--white);border:1.5px solid #A8E6CE;border-left:4px solid #0DA76B;border-radius:12px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:var(--shadow)">
-      <div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0">
-        <div id="radarCover${idx}" style="display:none;flex-shrink:0;width:112px;height:112px;border-radius:10px;overflow:hidden;background:var(--bg);border:1.5px solid var(--border)">
-          <img src="" alt="" style="width:100%;height:100%;object-fit:cover;display:block">
-        </div>
-        <div style="min-width:0">
-          <div onclick="openTitleEvolutionModal(this)" data-evotitle="${evoAttr(r.title || '', r.artist || '')}" title="Ouvrir la fiche Song Metrics" style="font-size:14px;font-weight:800;color:var(--navy);margin-bottom:2px;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(11,29,58,.25);text-underline-offset:3px">${escHtml(titleCaseDisplay(r.title||''))}</div>
-          <div style="font-size:12px;color:var(--text2);margin-bottom:8px">${escHtml(titleCaseDisplay(r.artist||''))}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">${badges}</div>
-        </div>
-      </div>
-      <div style="flex-shrink:0;text-align:center;padding:8px 16px;background:#0DA76B;border-radius:10px">
-        <div style="font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.85)">Momentum</div>
-        <div style="font-size:18px;font-weight:800;color:#fff">+${totalGain}</div>
-      </div>
-    </div>`;
-  }).join('');
-
-  // Pochettes (API iTunes Search, JSONP, pas de proxy) : chargées en
-  // parallèle après le rendu de la liste pour ne pas ralentir l'affichage
-  // initial. getElementById renvoie null si la page a été re-rendue entre
-  // temps — le résultat est alors ignoré silencieusement.
-  rows.forEach(({r}, idx) => {
-    fetchItunesArtwork(r.title, r.artist).then(url => {
-      if(!url) return;
-      const wrap = document.getElementById('radarCover' + idx);
-      if(!wrap) return;
-      const img = wrap.querySelector('img');
-      if(img) img.src = url;
-      wrap.style.display = 'block';
-    });
-  });
+  listEl.innerHTML = rows.map(({r, gains, totalGain}, idx) => radCard({
+    title: r.title, artist: r.artist, total: totalGain, coverId: 'radarCover' + idx,
+    open: `onclick="openTitleEvolutionModal(this)" data-evotitle="${evoAttr(r.title || '', r.artist || '')}"`,
+    badges: gains.map(g => ({ icon: g.icon, label: escHtml(g.label), gain: g.gain, highlight: g.highlight, tip: g.label + ' : ' + g.from + ' → ' + g.to }))
+  })).join('');
+  radCovers(rows.map(({r}, idx) => ['radarCover' + idx, r.title, r.artist]));
 }
 
 // ── Popup de démarrage Radar ─────────────────────────────────────────────
@@ -55881,7 +55879,7 @@ const RDG_SOURCES = [
   { id:'kpViral',  label:'Spotify Viral Hits',     short:'Viral Hits',     logo:() => LOGO_SPOTIFY, def:10, cur:() => RDG_FROM_KP(RDG_KP(/viral/i)), needKp:/viral/i },
   { id:'dzFutur', hist:'dzFutur_' + DEEZER_FUTURS_HITS_PLAYLIST_ID,  label:'Deezer Futurs Hits',     short:'Deezer Futurs',  logo:() => LOGO_DEEZER,  def:10, week:'fh', cur:() => (futursHitsLoaded && futursHitsSrc === DEEZER_FUTURS_HITS_PLAYLIST_ID ? futursHitsData : null) }
 ];
-let rdgHist = null, rdgHistLoaded = false, rdgShowCfg = false, rdgLastResult = null;
+let rdgHist = null, rdgHistLoaded = false, rdgShowCfg = false, rdgLastResult = null, rdgRun = 0;
 function rdgToday(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function rdgAddDays(iso, n){ const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
 function rdgCfg(){
@@ -55961,6 +55959,8 @@ async function rdgCompute(){
     if(!ref){ status.push({ s, state:'noref' }); continue; }
     const refKeys = new Set(ref.top.filter(x => x[2] <= c.n).map(x => norm(x[0]) + '|' + norm(x[1])));
     const refTitles = new Set(ref.top.filter(x => x[2] <= c.n).map(x => norm(x[0])));
+    // Rang d'il y a une semaine, hors du top N ; absent du relevé = juste après le dernier rang relevé (51e au plus)
+    const refRank = {}, refOut = Math.max(...ref.top.map(x => x[2])) + 1; ref.top.forEach(x => { const q = norm(x[0]); if(!(q in refRank)) refRank[q] = x[2]; });
     let n = 0;
     cur.filter(x => x[2] <= c.n).forEach(([t, a, r]) => {
       const k = norm(t) + '|' + norm(a);
@@ -55968,7 +55968,9 @@ async function rdgCompute(){
       n++;
       const tk = norm(t) + '|' + norm(String(a).split(/\s*(?:&|,|\/|\s[xX]\s|\bfeat\.?\s|\bft\.?\s)\s*/i)[0] || '');
       const e = titles[tk] || (titles[tk] = { t, a, hits:[] });
-      e.hits.push({ s, rank:r });
+      // Momentum : places gagnées pour un classement ; bonus fixe pour une playlist, comme au Radar Général
+      const from = refRank[norm(t)] || null, list = /^(kp|dz)/.test(s.id);
+      e.hits.push({ s, rank:r, from, gain: list ? PLAYLIST_ENTRY_BONUS : Math.max(1, (from || Math.max(refOut, c.n + 1)) - r), list });
     });
     status.push({ s, state:'ok', n, refDate: ref.date, top: c.n });
   }
@@ -55982,46 +55984,64 @@ function rdgInPlaylist(t, a){
 async function renderRadarDigital(){
   const box = document.getElementById('rdgPanel');
   if(!box) return;
-  box.innerHTML = rdgHeaderHtml() + '<div style="padding:24px;text-align:center;color:var(--muted);font-size:12px">⏳ Recherche des entrées…</div>';
+  if(!document.getElementById('rdgList')) box.innerHTML = rdgShellHtml();
+  const el = id => document.getElementById(id), run = ++rdgRun;
+  if(!el('rdgList').children.length) el('rdgSummary').textContent = '⏳ Recherche des entrées…';
   const R = await rdgCompute();
-  const cfgHtml = rdgShowCfg ? `<div style="background:var(--white);border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px">
-      <div style="font-size:11px;font-weight:800;color:var(--navy);margin-bottom:8px">Seuils — un titre « entre » quand il apparaît dans le top N alors qu'il n'y était pas la semaine précédente</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px">
-        ${RDG_SOURCES.map(s => { const c = R.cfg[s.id]; return `<label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text2)">
-          <input type="checkbox" ${c.on ? 'checked' : ''} onchange="rdgSetCfg('${s.id}','on',this.checked)">
-          ${logoImg(s.logo(), s.label, 13)} <span style="flex:1">${s.label}</span>
-          top <input type="number" min="1" max="50" value="${c.n}" onchange="rdgSetCfg('${s.id}','n',this.value)" style="width:48px;font-size:11.5px;font-weight:800;padding:3px 5px;border-radius:6px;border:1.5px solid var(--border);text-align:center"></label>`; }).join('')}
-      </div></div>` : '';
-  const stateTxt = st => st.state === 'ok' ? `<b style="color:${st.n ? '#16a34a' : 'var(--muted)'}">${st.n}</b> <span style="color:var(--muted)">· top ${st.top} · réf. ${formatDateFr(st.refDate)}</span>`
-    : st.state === 'off' ? '<span style="color:var(--muted)">désactivé</span>'
+  if(run !== rdgRun) return;   // un affichage plus récent est en cours
+  // État de chaque source, dans les réglages
+  const stateTxt = st => st.state === 'ok' ? `<b style="color:${st.n ? '#0DA76B' : 'var(--muted)'}">${st.n} entrée${st.n > 1 ? 's' : ''}</b> · réf. ${formatDateFr(st.refDate)}`
+    : st.state === 'off' ? 'désactivé'
     : st.state === 'notracked' ? '<span style="color:#B45309">playlist non suivie</span>'
     : st.state === 'notloaded' ? '<span style="color:#B45309">non chargé</span>'
-    : '<span style="color:var(--muted)">référence dans quelques jours</span>';
-  const statusHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 12px;font-size:11px;margin-bottom:12px">
-    ${R.status.map(st => `<div style="display:flex;align-items:center;gap:6px">${logoImg(st.s.logo(), st.s.label, 12)} <span style="font-weight:700;color:var(--text2)">${st.s.short}</span> ${stateTxt(st)}</div>`).join('')}</div>`;
-  const rows = R.list.map((e, i) => `<div style="display:flex;align-items:flex-start;gap:10px;padding:9px 12px;background:${i % 2 ? 'var(--white)' : '#F4F6FA'};border-top:1px solid var(--border)">
-      <div style="width:22px;text-align:center;font-family:var(--font-display);font-size:15px;font-weight:800;color:var(--navy)">${i + 1}</div>
-      <div style="flex:1;min-width:0">
-        <div onclick="openTevByInfo({title:'${jsAttrEscape(e.t)}',artist:'${jsAttrEscape(e.a)}'})" title="Ouvrir la fiche Song Metrics" style="font-size:13px;font-weight:800;color:var(--navy);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(11,29,58,.25);text-underline-offset:3px">${escHtml(titleCaseDisplay(e.t))}${rdgInPlaylist(e.t, e.a) ? ' <span title="Déjà dans la Playlist" style="font-size:10px;font-weight:800;color:var(--cyan)">● Playlist</span>' : ''}</div>
-        <div style="font-size:11px;color:var(--muted)">${escHtml(titleCaseDisplay(e.a))}</div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px">${e.hits.map(h => `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;color:var(--navy);background:#EAF8EF;border:1px solid #9FE0B5;border-radius:20px;padding:2px 8px">${logoImg(h.s.logo(), h.s.label, 11)} ${h.s.short} <span style="color:#16a34a">#${h.rank}</span></span>`).join('')}</div>
-      </div>
-      <div title="Nombre de tops où le titre entre" style="font-size:11px;font-weight:800;color:${e.hits.length > 1 ? '#16a34a' : 'var(--muted)'};white-space:nowrap">${e.hits.length} entrée${e.hits.length > 1 ? 's' : ''}</div>
-    </div>`).join('');
-  box.innerHTML = rdgHeaderHtml() + cfgHtml + statusHtml + (R.list.length
-    ? `<div style="border:1.5px solid var(--border);border-radius:12px;overflow:hidden;background:var(--white)">${rows}</div>`
-    : `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;background:var(--bg);border:1.5px solid var(--border);border-radius:12px">Aucune entrée détectée pour l'instant.${R.status.some(s => s.state === 'noref') ? ' Certaines sources n\'ont pas encore de relevé datant d\'une semaine : la comparaison sera disponible dans quelques jours.' : ''}</div>`);
+    : 'référence dans quelques jours';
+  R.status.forEach(st => { const x = el('rdgSt_' + st.s.id); if(x) x.innerHTML = stateTxt(st); });
+  const dates = [...new Set(R.status.filter(x => x.state === 'ok').map(x => x.refDate))], b = el('rdgRefBadge');
+  b.style.display = dates.length ? '' : 'none';
+  b.textContent = '🕓 Comparé ' + (dates.length === 1 ? 'au ' + formatDateFr(dates[0]) : 'à la semaine précédente');
+  const list = R.list.map(e => ({ e, total: e.hits.reduce((s, h) => s + h.gain, 0) })).sort((x, y) => y.total - x.total || y.e.hits.length - x.e.hits.length);
+  const off = R.status.filter(x => x.state === 'notloaded' || x.state === 'notracked' || x.state === 'noref').length, n = list.length;
+  el('rdgSummary').textContent = (n ? n + ' titre' + (n > 1 ? 's' : '') + ' en forte progression cette semaine' : 'Aucune entrée détectée cette semaine.')
+    + (off ? ' · ' + off + ' source' + (off > 1 ? 's' : '') + ' sans comparaison (voir Réglages)' : '');
+  el('rdgList').innerHTML = list.map(({ e, total }, i) => radCard({
+    title: e.t, artist: e.a, total, coverId: 'rdgCover' + i,
+    open: `onclick="openTevByInfo({title:'${jsAttrEscape(e.t)}',artist:'${jsAttrEscape(e.a)}'})"`,
+    extra: rdgInPlaylist(e.t, e.a) ? ' <span title="Déjà dans la Playlist" style="display:inline-block;font-size:10px;font-weight:800;color:var(--cyan)">● Playlist</span>' : '',
+    totalTip: 'Entre dans ' + e.hits.length + ' top' + (e.hits.length > 1 ? 's' : ''),
+    badges: e.hits.map(h => ({ icon: logoImg(h.s.logo(), h.s.label, 13), label: `${escHtml(h.s.short)} <span class="rad-rk">n°${h.rank}</span>`, gain: h.gain,
+      tip: h.s.label + ' : ' + (h.from ? h.from : 'absent') + ' → ' + h.rank + (h.list ? ' (entrée en playlist : bonus fixe de ' + h.gain + ')' : h.from ? '' : ' (compté depuis la ' + (h.rank + h.gain) + 'e place)') }))
+  })).join('');
+  radCovers(list.map(({ e }, i) => ['rdgCover' + i, e.t, e.a]));
 }
-function rdgHeaderHtml(){
-  return `<div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;flex-wrap:wrap">
-      <div style="width:4px;height:40px;background:linear-gradient(180deg,#1DB954 0%,rgba(29,185,84,.25) 100%);border-radius:4px;flex-shrink:0"></div>
-      <div style="flex:1;min-width:200px">
-        <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Entrées digitales</div>
-        <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;margin:0">📡 Radar Digital</h2>
-        <div style="font-size:11.5px;color:var(--text2);margin-top:4px">Titres qui entrent dans les tops Shazam, Spotify et Deezer alors qu'ils en étaient absents la semaine précédente.</div>
+function rdgCfgToggle(){ rdgShowCfg = !rdgShowCfg; document.getElementById('rdgControls').style.display = rdgShowCfg ? 'block' : 'none'; radCfgBtn(document.getElementById('rdgCfgBtn'), rdgShowCfg); }
+/** Ossature de la colonne : même construction que le Radar Général. */
+function rdgShellHtml(){
+  const c = rdgCfg();
+  return `<div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:12px">
+      <div style="width:4px;height:40px;background:linear-gradient(180deg,#0DA76B 0%,rgba(13,167,107,.25) 100%);border-radius:4px;flex-shrink:0"></div>
+      <div>
+        <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;display:flex;align-items:center;gap:10px;min-height:var(--rad-h2,0)">📡 Radar Digital</h2>
+        <div style="font-size:12.5px;font-weight:600;color:var(--text2);margin-top:4px">Momentum digital</div>
+        <button id="infoRdgBtn" onclick="toggleInfoNote('infoRdg')" style="display:flex;align-items:center;gap:4px;background:none;border:none;padding:2px 0;margin-top:3px;font-size:11px;color:var(--muted);cursor:pointer;font-weight:600">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          Comment lire cette page <svg class="info-chevron" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition:transform .2s"><polyline points="6 9 12 15 18 9"/></svg></button>
       </div>
-      <button class="btn-ghost" onclick="rdgShowCfg=!rdgShowCfg;renderRadarDigital()" style="font-size:11px;padding:6px 12px">⚙ Seuils</button>
-    </div>`;
+    </div>
+    <div id="infoRdg" style="display:none;padding:14px 18px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;margin-bottom:18px;font-size:12px;color:var(--text2);line-height:1.7">
+      <div style="margin-bottom:6px"><strong style="color:var(--navy)">Quelle donnée ?</strong> Les titres qui entrent dans les tops Shazam, Spotify et Deezer alors qu'ils en étaient absents la semaine précédente, qu'ils soient diffusés ou non sur la station.</div>
+      <div><strong style="color:var(--navy)">Méthode</strong> — Le Momentum additionne les places gagnées en une semaine dans chaque classement. Un titre absent du relevé précédent est compté depuis la place qui suit le dernier rang relevé (la 51e au plus). Une entrée en playlist ajoute un bonus fixe de ${PLAYLIST_ENTRY_BONUS}, comme au Radar Général.</div>
+    </div>
+    <div class="rad-bar"><div id="rdgRefBadge" style="font-size:11px;font-weight:700;color:var(--muted);padding:6px 12px;background:var(--bg);border:1.5px solid var(--border);border-radius:8px"></div><button id="rdgCfgBtn" class="btn-ghost" aria-expanded="false" aria-controls="rdgControls" onclick="rdgCfgToggle()" style="font-size:11px;padding:6px 12px;display:flex;align-items:center;gap:6px;margin-left:auto">⚙️ Réglages <svg class="info-chevron" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition:transform .2s"><polyline points="6 9 12 15 18 9"/></svg></button></div>
+    <div id="rdgControls" style="display:none;padding:12px 16px;background:var(--white);border:1.5px solid var(--border);border-radius:12px;margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:8px">Un titre « entre » quand il apparaît dans le top N alors qu'il n'y était pas la semaine précédente.</div>
+      ${RDG_SOURCES.map(s => `<label style="display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--text2);padding:4px 0;flex-wrap:wrap">
+        <input type="checkbox" ${c[s.id].on ? 'checked' : ''} onchange="rdgSetCfg('${s.id}','on',this.checked)">
+        ${logoImg(s.logo(), s.label, 13)} <span style="min-width:140px">${s.label}</span>
+        top <input type="number" min="1" max="50" value="${c[s.id].n}" onchange="rdgSetCfg('${s.id}','n',this.value)" style="width:52px;font-size:12px;padding:5px 7px;border-radius:6px">
+        <span id="rdgSt_${s.id}" style="font-weight:600;color:var(--muted)"></span></label>`).join('')}
+    </div>
+    <div id="rdgSummary" style="font-size:12px;color:var(--muted);margin-bottom:12px"></div>
+    <div id="rdgList" style="display:flex;flex-direction:column;gap:10px"></div>`;
 }
 
 /* ── Intégration : page Radar (deux moitiés) + accueil ─────────────── */
@@ -56030,12 +56050,10 @@ function rdgHeaderHtml(){
   if(pane && !document.getElementById('rdgPanel')){
     const grid = document.createElement('div');
     grid.className = 'rdg-grid';
-    const left = document.createElement('div'); left.id = 'radarGenCol'; left.style.cssText = 'min-width:0;overflow-x:auto';
+    const left = document.createElement('div'); left.id = 'radarGenCol'; left.style.cssText = 'min-width:0;overflow-x:auto;padding-right:22px';
     while(pane.firstChild) left.appendChild(pane.firstChild);
     const right = document.createElement('div'); right.id = 'rdgPanel'; right.style.cssText = 'min-width:0;padding-left:20px;border-left:2px solid var(--border)';
     grid.appendChild(left); grid.appendChild(right); pane.appendChild(grid);
-    // Renommage : Radar Général
-    left.querySelectorAll('h2').forEach(h => { if(/Radar — titres en forte progression/.test(h.textContent)) h.childNodes.forEach(n => { if(n.nodeType === 3) n.textContent = n.textContent.replace('Radar — titres en forte progression', 'Radar Général — momentum radio + digital'); }); });
   }
   const orig = window.renderRadarPage;
   if(typeof orig === 'function'){
@@ -56085,8 +56103,18 @@ async function renderHomeRdgSummary(){
 }
 </script>
 <style>
-.rdg-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; }
-@media (max-width: 1250px){ .rdg-grid{ grid-template-columns:1fr; } #rdgPanel{ padding-left:0 !important; border-left:none !important; border-top:2px solid var(--border); padding-top:20px; } }
+.rdg-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px 0; }
+.rad-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.rad-card{background:var(--white);border:1.5px solid #A8E6CE;border-left:4px solid #0DA76B;border-radius:12px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:var(--shadow)}
+.rad-cover{flex-shrink:0;width:112px;height:112px;border-radius:10px;overflow:hidden;background:var(--bg);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted)}
+.rad-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.rad-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;background:#E8F8F2;border:1.5px solid #A8E6CE;font-size:11px;font-weight:800;color:#0DA76B}
+.rad-main{display:flex;align-items:center;gap:14px;flex:1;min-width:0}.rad-txt{min-width:0}
+.rad-badge.hi{background:#F3E8FF;border-color:#D8B4FE;color:#7C3AED}.rad-rk{font-weight:700;opacity:.75}
+.rad-total{flex-shrink:0;text-align:center;padding:8px 16px;background:#0DA76B;border-radius:10px;color:#fff}
+.rad-total div{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.85)}.rad-total b{font-size:18px;font-weight:800}
+@media (max-width: 760px){.rad-card,.rad-main{flex-wrap:nowrap!important}.rad-card{padding:12px 10px;gap:8px}.rad-main{gap:11px}.rad-txt{flex:1}.rad-cover{width:64px;height:64px;font-size:20px;align-self:flex-start}.rad-badge{white-space:nowrap;padding:3px 7px!important;gap:4px!important;font-size:10.5px!important;max-width:none!important;flex-shrink:0}#radarList .rad-badge{white-space:normal;max-width:100%!important;flex-shrink:1}#rdgPanel{padding-right:0!important}.rad-total{padding:6px 7px}.rad-total b{font-size:16px}}
+@media (max-width: 1250px){ #radarGenCol{padding-right:0!important} .rdg-grid{ grid-template-columns:1fr; } #rdgPanel{ padding-left:0 !important; border-left:none !important; border-top:2px solid var(--border); padding-top:20px; } }
 </style>
 <!-- ═══════════════════════════════════════════════════════════════════════
      STOCKAGE DU POSTE (Configuration FPA → 💾 Stockage)
