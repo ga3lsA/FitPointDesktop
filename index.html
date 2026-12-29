@@ -678,8 +678,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
          le code : toggleRawDataPage()/toggleHistoryPage() manipulent directement leur style), mais
          ne sont plus affichés dans la barre : ils sont désormais déclenchés depuis le menu déroulant
          "Datas" ci-dessous, qui les proxy-clique. -->
-    <button id="rawDataTabBtn" class="btn-ghost" style="display:none" onclick="toggleRawDataPage()">Données</button>
-    <button id="historyTabBtn" class="btn-ghost" style="display:none" onclick="toggleHistoryPage()">Historique<span id="historyBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center"></span></button>
+    <button id="rawDataTabBtn" class="btn-ghost" style="display:none" onclick="toggleRawDataPage()">Détail des vagues</button>
+    <button id="historyTabBtn" class="btn-ghost" style="display:none" onclick="toggleHistoryPage()">Vagues<span id="historyBadge" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center"></span></button>
     <div style="position:relative;display:inline-block" id="datasDropdownWrap">
       <button id="datasTabBtn" class="btn-ghost" style="font-size:10.5px;padding:5px 8px;display:flex;align-items:center;gap:4px" onclick="toggleDatasDropdown(event)">
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
@@ -688,14 +688,14 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-left:1px"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div id="datasDropdownMenu" style="display:none;position:fixed;background:var(--white);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:9999;min-width:150px;overflow:hidden">
-        <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();document.getElementById('rawDataTabBtn').click()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
-          Données
-        </button>
         <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();document.getElementById('historyTabBtn').click()">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Historique
+          Vagues
           <span id="historyBadgeProxy" style="display:none;background:var(--cyan);color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;margin-left:auto"></span>
+        </button>
+        <button class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();document.getElementById('rawDataTabBtn').click()">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
+          Détail des vagues
         </button>
         <button id="artistsTabBtn" class="btn-ghost" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="closeDatasDropdown();rsxOpen()" title="Présence des artistes sur Instagram, TikTok, YouTube et Facebook">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 4.5a4 4 0 0 1 0 7"/><path d="M19 15a7 7 0 0 1 3 6"/></svg>
@@ -1009,7 +1009,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 
   <!-- Sous-header sticky -->
   <div style="background:var(--white);border-bottom:1.5px solid var(--border);padding:0 40px;display:flex;align-items:center;justify-content:space-between;height:48px;position:sticky;top:60px;z-index:90;box-shadow:0 1px 6px rgba(11,29,58,.04)">
-    <div style="font-size:13px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px">🗂️ Historique</div>
+    <div style="font-size:13px;font-weight:800;color:var(--navy);display:flex;align-items:center;gap:8px">🗂️ Vagues</div>
     <div style="display:flex;align-items:center;gap:8px">
       <label style="display:flex;align-items:center;gap:6px;background:#FFF4E0;border:1.5px solid #FFD085;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700;color:#B05E00"
         onmouseenter="this.style.background='#FFE8C2'" onmouseleave="this.style.background='#FFF4E0'"
@@ -1461,7 +1461,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
       <!-- Bandeau pas de données -->
       <div id="burnNoDataBar" style="display:none;padding:14px 18px;background:#FFF4E0;border:1.5px solid #FFD085;border-radius:10px;margin-bottom:18px;font-size:12px;color:#B05E00;display:flex;align-items:center;gap:10px">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B05E00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <span>Au moins 2 vagues d'historique avec données Burn sont nécessaires pour calculer une vélocité. Enregistrez davantage de vagues depuis l'historique pour activer cette vue.</span>
+        <span>Au moins 2 vagues d'historique avec données Burn sont nécessaires pour calculer une vélocité. Enregistrez davantage de vagues dans la page Vagues pour activer cette vue.</span>
       </div>
 
       <!-- Filtres -->
@@ -1550,7 +1550,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
       <!-- Bandeau pas de données -->
       <div id="predExitNoDataBar" style="display:none;padding:14px 18px;background:#FFF4E0;border:1.5px solid #FFD085;border-radius:10px;margin-bottom:18px;font-size:12px;color:#B05E00;display:flex;align-items:center;gap:10px">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B05E00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-        <span>Au moins 2 vagues d'historique avec données Burn sont nécessaires pour ce module (mêmes conditions que Burn Rate prédictif). Enregistrez davantage de vagues depuis l'historique pour l'activer.</span>
+        <span>Au moins 2 vagues d'historique avec données Burn sont nécessaires pour ce module (mêmes conditions que Burn Rate prédictif). Enregistrez davantage de vagues dans la page Vagues pour l'activer.</span>
       </div>
 
       <!-- Filtres -->
@@ -3287,7 +3287,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
             onmouseenter="if(categSource!=='history'){this.style.borderColor='var(--cyan-mid)'}" onmouseleave="if(categSource!=='history'){this.style.borderColor='var(--border)'}">
             <div style="font-size:32px;margin-bottom:10px">⏱️</div>
             <div style="font-size:14px;font-weight:800;color:var(--navy);margin-bottom:4px">Vague enregistrée</div>
-            <div style="font-size:12px;color:var(--text2)">Reprendre une vague depuis l'historique</div>
+            <div style="font-size:12px;color:var(--text2)">Reprendre une vague de la page Vagues</div>
           </div>
         </div>
 
@@ -3611,7 +3611,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
           <div style="width:4px;height:40px;background:linear-gradient(180deg,var(--cyan) 0%,rgba(0,184,200,.25) 100%);border-radius:4px;flex-shrink:0"></div>
           <div>
             <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Exploration</div>
-            <h2 id="rawDataTitle" style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;letter-spacing:-.01em">Données brutes</h2>
+            <h2 id="rawDataTitle" style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;letter-spacing:-.01em">Détail des vagues</h2>
           </div>
         </div>
         <!-- Actions -->
@@ -4950,8 +4950,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.410';
-const FPA_BUILD_ISO = '2026-12-29T11:29:25Z';
+const FPA_VERSION   = 'v30.412';
+const FPA_BUILD_ISO = '2026-12-29T17:01:59Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -5337,7 +5337,7 @@ function fitViewBar(){
   const v = fitShown.view && fitShown.wave;
   el.style.display = v ? 'flex' : 'none'; el.classList.toggle('on', !!v); if(!v) return;
   const meta = VAGUE_RADIO_META[detectVagueRadio(v) || 'none'], anc = ((v.fitMeta || {}).anchors || []).join(', ');
-  el.innerHTML = `<button type="button" onclick="fitViewBack()">← Historique</button><span><b>${meta.label} · ${fpaWaveIsOmt(v) ? 'OMT' : 'Call Out'} · ${escHtml(histCardTitle(v))}</b>${anc ? ' <i>Anchor : ' + escHtml(anc) + '</i>' : ''}</span>`;
+  el.innerHTML = `<button type="button" onclick="fitViewBack()">← Vagues</button><span><b>${meta.label} · ${fpaWaveIsOmt(v) ? 'OMT' : 'Call Out'} · ${escHtml(histCardTitle(v))}</b>${anc ? ' <i>Anchor : ' + escHtml(anc) + '</i>' : ''}</span>`;
 }
 /** Garde l'analyse qui vient d'être calculée comme analyse prioritaire de sa radio. */
 function fitKeepManual(state){
@@ -11448,7 +11448,7 @@ function renderRawDataTable(){
     if(wrapEl)  wrapEl.style.display  = 'none';
     if(hdrEl)   hdrEl.style.display   = 'none';
     if(countEl) countEl.textContent   = '';
-    if(titleEl) titleEl.textContent   = 'Données brutes';
+    if(titleEl) titleEl.textContent   = 'Détail des vagues';
     if(subEl)   subEl.textContent     = 'Aucun fichier chargé';
     return;
   }
@@ -11459,7 +11459,7 @@ function renderRawDataTable(){
   const sheet = rawDataAllSheets[rawDataActiveSheet] || rawDataAllSheets[0];
   if(!sheet){ if(emptyEl) emptyEl.style.display='block'; return; }
 
-  if(titleEl) titleEl.textContent = sourceFileName || 'Données brutes';
+  if(titleEl) titleEl.textContent = sourceFileName || 'Détail des vagues';
   if(subEl){
     const cibleLabel = sheet.cible ? ' · ' + sheet.cible : '';
     subEl.textContent = sheet.rows.length + ' titres' + cibleLabel;
@@ -13407,7 +13407,7 @@ function exportAllHistoryJSON(){
   const blob = new Blob([JSON.stringify(history, null, 2)], {type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'FPA_Historique_' + new Date().toISOString().slice(0,10) + '.json';
+  a.download = 'FPA_Vagues_' + new Date().toISOString().slice(0,10) + '.json';
   a.click();
   showToast(history.length + ' vagues exportées','success');
 }
@@ -13432,8 +13432,8 @@ function histImportCompil(data){
     delete v.__cs;
   });
   const lab = L => ['rfm', 'e2'].map(k => { const n = L.filter(v => detectVagueRadio(v) === k); return n.length ? VAGUE_RADIO_META[k].label + ' : ' + n.map(v => fpaVagueDate(v).slice(5, 7) + '/' + fpaVagueDate(v).slice(0, 4)).join(', ') : ''; }).filter(Boolean).join('\n');
-  if(!add.length){ showToast('Ces OMT sont déjà tous dans l\'Historique', 'info'); return; }
-  if(!confirm(add.length + ' OMT à ajouter à l\'Historique\n' + lab(add) + (skip.length ? '\n\nDéjà présents, laissés tels quels (' + skip.length + ')\n' + lab(skip) : ''))) return;
+  if(!add.length){ showToast('Ces OMT sont déjà tous dans la page Vagues', 'info'); return; }
+  if(!confirm(add.length + ' OMT à ajouter à la page Vagues\n' + lab(add) + (skip.length ? '\n\nDéjà présents, laissés tels quels (' + skip.length + ')\n' + lab(skip) : ''))) return;
   const now = new Date().toISOString(); let nFit = 0;
   add.forEach(v => {
     delete v.compil; v.savedAt = now;
@@ -15037,7 +15037,7 @@ function analyseRenderRecalcReport(result){
 async function analyseRecalculateAllArchivesUI(){
   if(!requireAdmin()) return;
   if(!analyseHasSearchHistory()){
-    showToast('Recalcul impossible sur ce poste : aucun historique de vagues Call Out/OMT ici (onglet Historique vide) — les scores de recherche seraient vidés. Lancez le recalcul depuis le poste qui a l\'historique des vagues.', 'err');
+    showToast('Recalcul impossible sur ce poste : aucun historique de vagues Call Out/OMT ici (page Vagues vide) — les scores de recherche seraient vidés. Lancez le recalcul depuis le poste qui a l\'historique des vagues.', 'err');
     return;
   }
   if(!confirm('Recalculer les scores Call Out/OMT/Fit Score de toutes les semaines archivées, à partir de leur date réelle ?\n\n⚠️ Les semaines antérieures à la toute première recherche Call Out/OMT datée connue verront leurs scores Recherche (Pot Score, Fam Score...) VIDÉS — le recalcul ne remonte jamais une recherche future sur une semaine passée, il n\'a donc rien à leur associer. Les semaines sans date connue seront ignorées (elles nécessitent un réimport).')) return;
@@ -24450,7 +24450,7 @@ function analyseHasSearchHistory(){ const h = histLoad(); return Array.isArray(h
 let __analyseNoHistoryConfirmed = false;
 function analyseConfirmWithoutSearchHistory(){
   if(analyseHasSearchHistory() || __analyseNoHistoryConfirmed) return true;
-  const ok = confirm('⚠️ Ce poste n\'a aucun historique de vagues Call Out/OMT (onglet Historique vide).\n\nLes scores de recherche (Pot Score, Burn, Fam Score…) de la semaine seront VIDES, et cette version vide remplacerait sur Drive celle enregistrée depuis un poste qui a l\'historique.\n\nConseil : enregistrez plutôt cette semaine depuis le poste qui a l\'historique des vagues.\n\nEnregistrer quand même ?');
+  const ok = confirm('⚠️ Ce poste n\'a aucun historique de vagues Call Out/OMT (page Vagues vide).\n\nLes scores de recherche (Pot Score, Burn, Fam Score…) de la semaine seront VIDES, et cette version vide remplacerait sur Drive celle enregistrée depuis un poste qui a l\'historique.\n\nConseil : enregistrez plutôt cette semaine depuis le poste qui a l\'historique des vagues.\n\nEnregistrer quand même ?');
   if(ok) __analyseNoHistoryConfirmed = true;
   return ok;
 }
@@ -26989,7 +26989,7 @@ function _applyDirectSheets(){
   // Mettre à jour le nom source pour le modal de sauvegarde
   if(rawDataSourceName) sourceFileName = rawDataSourceName;
   const titleEl = document.getElementById('rawDataTitle');
-  if(titleEl) titleEl.textContent = rawDataSourceName || 'Données brutes';
+  if(titleEl) titleEl.textContent = rawDataSourceName || 'Détail des vagues';
   renderRawDataSheetTabs();
   renderRawDataTable();
   const total = rawDataAllSheets.reduce((s,sh)=>s+sh.rows.length,0);
@@ -48208,7 +48208,7 @@ function renderDriveSyncPanel() {
         <div style="font-size:12px;font-weight:800;color:var(--navy)">☁️ Synchronisation automatique des données locales</div>
         <button onclick="fpaSyncAllNow()" class="btn-ghost" style="font-size:10.5px;padding:4px 10px">↻ Tout synchroniser maintenant</button>
       </div>
-      <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">Copie de travail sur ce poste, sauvegarde et fusion automatiques avec Drive (vagues Call Out / OMT : voir l'Historique).</div>
+      <div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">Copie de travail sur ce poste, sauvegarde et fusion automatiques avec Drive (vagues Call Out / OMT : voir la page Vagues).</div>
       <div id="fpaSyncStatusBox"></div>
     </div>`);
   try{ fpaSyncRenderStatus(); }catch(e){}
@@ -48611,7 +48611,7 @@ function fpaColorEditorRender(){
   if(!box || !fpaColorDraft) return;
   box.innerHTML = `
     <div style="font-size:11.5px;color:var(--text2);line-height:1.5;margin-bottom:12px">
-      Couleur des scores dans FPA (Datas, Historique, tableau Fit Score, Playlist, programmation hebdomadaire et quotidienne, Marketing antenne…). Mêmes seuils pour Call Out et OMT, cibles Ensemble et P1. Le baromètre santé de l'Overview garde ses propres seuils (⚙ Seuils du baromètre).<br>
+      Couleur des scores dans FPA (Datas, Vagues, tableau Fit Score, Playlist, programmation hebdomadaire et quotidienne, Marketing antenne…). Mêmes seuils pour Call Out et OMT, cibles Ensemble et P1. Le baromètre santé de l'Overview garde ses propres seuils (⚙ Seuils du baromètre).<br>
       Pour chaque critère : la couleur des valeurs les plus basses, puis autant de paliers que nécessaire — <b>« à partir de X → couleur »</b>. Les pourcentages se saisissent en % (14 pour 14 %).<br>
       <span style="color:var(--muted)">💾 Réglages mémorisés sur ce poste (bouton « Enregistrer ») et inclus dans le fichier JSON d'export / import utilisé pour un transfert de poste.</span>
     </div>
@@ -52689,7 +52689,7 @@ function mktSuggHtml(d){
     </div>`;
   if(!mktSugg.src) return `<div class="mkt-sugg">${head}</div>`;
   const hist = (typeof histLoad === 'function' && histLoad()) || [];
-  if(!hist.length) return `<div class="mkt-sugg">${head}<div style="font-size:12px;color:var(--muted)">Historique Call Out / OMT non chargé — ouvrez Recherche → Historique, ou attendez la synchronisation Drive.</div></div>`;
+  if(!hist.length) return `<div class="mkt-sugg">${head}<div style="font-size:12px;color:var(--muted)">Historique Call Out / OMT non chargé — ouvrez Datas → Vagues, ou attendez la synchronisation Drive.</div></div>`;
   const L = mktSuggList(mktSugg.src);
   if(L.empty) return `<div class="mkt-sugg">${head}<div style="font-size:12px;color:var(--muted)">${escHtml(L.empty)}</div></div>`;
   const sortK = mktSugg.sort || L.src.sort;
@@ -54755,7 +54755,7 @@ function fpaImportCatalog(){
       { icon:'💫', label:'Habs(R) — signature émotionnelle', hint:'Scores Habs(R)', accept:'.xlsx,.xls', run:i => handleHabsImport(i) },
       { icon:'🗂️', label:'Datas — fichier brut', hint:'Ouvre le fichier dans Datas', accept:'.xlsx,.xls,.xlsm', leave:true, run:i => { goHome(); toggleRawDataPage(); handleRawDataImport(i.files[0]); } },
       { icon:'📚', label:'Import / ré-indexation en masse', hint:'Plusieurs vagues Call Out / OMT d\'un coup — station ' + st, accept:'.xls,.xlsx', multiple:true, run:i => bulkImportFiles(i.files) },
-      { icon:'🗄️', label:'Historique des vagues (JSON)', hint:'Restauration d\'un export d\'historique', accept:'.json', run:i => importHistoryJSON(i.files[0]) }
+      { icon:'🗄️', label:'Vagues (JSON)', hint:'Restauration d\'un export de la page Vagues', accept:'.json', run:i => importHistoryJSON(i.files[0]) }
     ]},
     { group:'📊 Programmation & audience', color:'#00A3B4', items:[
       { icon:'📊', label:'Programmation hebdomadaire', hint:'Fichier(s) « Zoom média » exhaustif 7j/24h — station ' + st, accept:'.xlsx,.xls', multiple:true, run:i => analyseHandleFiles(i) },
