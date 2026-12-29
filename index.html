@@ -4950,8 +4950,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.412';
-const FPA_BUILD_ISO = '2026-12-29T17:01:59Z';
+const FPA_VERSION   = 'v30.413';
+const FPA_BUILD_ISO = '2026-12-29T17:16:10Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -6498,8 +6498,8 @@ function makeAnchorField(i){
 function updateSugg(i,val){
   const box=document.getElementById('sugg'+i);
   if(!box||val.length<2){if(box)box.style.display='none';return;}
-  const q=val.toUpperCase();
-  const matches=fileRows.filter(r=>(r[cols.title]||'').toUpperCase().includes(q)||(r[cols.artist]||'').toUpperCase().includes(q)).slice(0,7);
+  const q=fpaFold(val);
+  const matches=fileRows.filter(r=>fpaFold((r[cols.title]||'')+'').includes(q)||fpaFold((r[cols.artist]||'')+'').includes(q)).slice(0,7);
   if(!matches.length){box.style.display='none';return;}
   box.innerHTML=matches.map(r=>`<div onclick="pickAnchor(${i},'${jsAttrEscape(r[cols.title]||'')}')" style="padding:9px 13px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center" onmouseenter="this.style.background='var(--bg)'" onmouseleave="this.style.background='transparent'"><span><strong style="color:var(--navy)">${escHtml(titleCaseDisplay(r[cols.title]||''))}</strong> <span style="color:var(--muted)">— ${escHtml(titleCaseDisplay(r[cols.artist]||''))}</span></span><span style="color:var(--cyan);font-weight:700;font-size:11px">${(parseFloat(r[targetCol])||0).toFixed(2)}</span></div>`).join('');
   box.style.display='block';
@@ -9486,6 +9486,10 @@ const FPA_CURRENTS_ONLY_KEY = 'fpa_entries_currents_only_v1';
  * mentions entre parenthèses) et au moins un artiste en commun. */
 function fpaMemoStr(fn){ const m = new Map(); return function(x){ if(typeof x !== 'string') return fn(x); let v = m.get(x); if(v === undefined){ v = fn(x); if(m.size > 100000) m.clear(); m.set(x, v); } return v; }; }   // v30.359
 const isrcTitleKey = fpaMemoStr(isrcTitleKeyRaw), isrcArtistSet = fpaMemoStr(isrcArtistSetRaw);
+/** v30.413 — Texte de recherche : ni accents, ni majuscules, « œ » = « oe », « ø » = « o »…
+ *  Réservé aux recherches et filtres : les clés des titres (norm) ne changent pas. */
+const FPA_LIG = { 'œ':'oe', 'æ':'ae', 'ø':'o', 'ß':'ss', 'ł':'l', 'đ':'d', 'ð':'d', 'þ':'th', 'ı':'i', '’':"'", '‘':"'" };
+const fpaFold = fpaMemoStr(v => String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[œæøßłđðþı’‘]/g, c => FPA_LIG[c]));
 /** v30.403 — Écriture unique des labels : « COLUMBIA » → « Columbia », « PLAY TWO » → « Play Two ». */
 function fpaLabelCase(v){
   const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if(!s || s === 'Non renseigné' || s === 'Autres') return s;
@@ -10910,7 +10914,7 @@ function airplayCell(radio, ap, idx, {fontSize='10px', extraAlerts={}}={}){
 // ── /HELPERS DE RENDU ────────────────────────────────────────────────────
 
 function renderTable(){
-  const sq=(document.getElementById('searchBox').value||'').toUpperCase();
+  const sq=fpaFold(document.getElementById('searchBox').value);
   const fq=document.getElementById('filterQ').value;
   const fs=document.getElementById('filterSound').value;
   const fl=document.getElementById('filterLang').value;
@@ -10921,7 +10925,7 @@ function renderTable(){
   if(fq!=='ALL')data=data.filter(r=>r.q===fq);
   if(fs!=='ALL')data=data.filter(r=>r.sound===fs);
   if(fl!=='ALL')data=data.filter(r=>r.language===fl);
-  if(sq)data=data.filter(r=>r.title.toUpperCase().includes(sq)||r.artist.toUpperCase().includes(sq));
+  if(sq)data=data.filter(r=>fpaFold(r.title).includes(sq)||fpaFold(r.artist).includes(sq));
   if(sort==='fit')data=[...data].sort((a,b)=>b.fit-a.fit);
   else if(sort==='score')data=[...data].sort((a,b)=>b.score-a.score);
   else if(sort==='love')data=[...data].sort((a,b)=>b.love-a.love);
@@ -11465,12 +11469,12 @@ function renderRawDataTable(){
     subEl.textContent = sheet.rows.length + ' titres' + cibleLabel;
   }
 
-  const search = (document.getElementById('rawDataSearch')?.value || '').toUpperCase();
+  const search = fpaFold(document.getElementById('rawDataSearch')?.value);
   let rows = sheet.rows;
   if(search){
     rows = rows.filter(r => {
-      const t = ((r['TITRE']||r['TITLE']||r['titre']||r['title']||'')+'').toUpperCase();
-      const a = ((r['ARTISTE']||r['ARTIST']||r['artiste']||r['artist']||'')+'').toUpperCase();
+      const t = fpaFold((r['TITRE']||r['TITLE']||r['titre']||r['title']||'')+'');
+      const a = fpaFold((r['ARTISTE']||r['ARTIST']||r['artiste']||r['artist']||'')+'');
       return t.includes(search) || a.includes(search);
     });
   }
@@ -13922,7 +13926,7 @@ function isHistFixedRadio(vague){
 /* ── Diagnostic console : liste les sheetNames et scoreKeys réels dans localStorage ── */
 
 function renderTitleHistory(){
-  const query   = (document.getElementById('histTitleSearch')?.value || '').toUpperCase().trim();
+  const query   = fpaFold(document.getElementById('histTitleSearch')?.value).trim();
   const filter  = document.getElementById('histFilterRadio')?.value || '';
   const resEl   = document.getElementById('histTitleResults');
 
@@ -13945,7 +13949,7 @@ function renderTitleHistory(){
       sh.rows.forEach(r => {
         const a = r.a || ''; const t = r.t || '';
         const key = histKey(a, t);
-        if(!a.toUpperCase().includes(query) && !t.toUpperCase().includes(query)) return;
+        if(!fpaFold(a).includes(query) && !fpaFold(t).includes(query)) return;
 
         // N'extraire que le score POT SCORE TOUS
         const filteredScores = {};
@@ -24631,9 +24635,9 @@ function analyseFmtScore(v){
 
 function analyseSortedFilteredRows(){
   let rows = analyseRows;
-  const f = (analyseFilterText||'').trim().toLowerCase();
+  const f = fpaFold(analyseFilterText).trim();
   if(f){
-    rows = rows.filter(r => r.title.toLowerCase().includes(f) || r.artist.toLowerCase().includes(f));
+    rows = rows.filter(r => fpaFold(r.title).includes(f) || fpaFold(r.artist).includes(f));
   }
   const dir = analyseSortDir === 'asc' ? 1 : -1;
   const getVal = r => {
@@ -28145,7 +28149,7 @@ function renderChartTable(){
   }
   if(search && entries.length){
     entries = entries.filter(e =>
-      fqMatch(norm((e.title||'') + ' ' + (e.artist||'')), fqTokens(search))
+      fqMatch(fqN((e.title||'') + ' ' + (e.artist||'')), fqTokens(search))
     );
   }
 
@@ -28635,10 +28639,21 @@ function fpaLinks(){
     try{ fpaLinksData = JSON.parse(localStorage.getItem(FPA_LINKS_KEY) || 'null'); }catch(e){}
     if(!fpaLinksData || typeof fpaLinksData !== 'object') fpaLinksData = {};
     fpaLinksData.alias = fpaLinksData.alias || {}; fpaLinksData.groups = fpaLinksData.groups || {}; fpaLinksData.ignore = fpaLinksData.ignore || {};
+    fpaLinksPrev = fpaLinksFlat();
   }
   return fpaLinksData;
 }
+/* v30.413 — Heure des dernières fusions et décisions, pour la synchro : une
+ * fusion refaite sous un titre dont un ancien groupe avait été supprimé était
+ * prise pour une vieille donnée, effacée, puis reproposée. */
+function fpaLinksFlat(){ const L = fpaLinks(), o = {}; Object.entries(L.groups).forEach(([k, g]) => o['g|' + k] = JSON.stringify(g)); Object.keys(L.ignore).forEach(k => o['i|' + k] = '1'); return o; }
+let fpaLinksPrev = null, fpaLinksQuiet = false;
 function fpaLinksSave(){
+  if(fpaLinksQuiet) return;
+  { const L = fpaLinks(), now = new Date().toISOString(), cur = fpaLinksFlat(), at = L.at || (L.at = {});
+    Object.keys(cur).forEach(k => { if(!fpaLinksPrev || fpaLinksPrev[k] !== cur[k]) at[k] = now; });
+    Object.keys(at).forEach(k => { if(cur[k] === undefined) delete at[k]; });
+    fpaLinksPrev = cur; }
   fpaLinksVer++;
   try{ localStorage.setItem(FPA_LINKS_KEY, JSON.stringify(fpaLinks())); }catch(e){}
   try{ if(typeof fpaSyncSchedule === 'function') fpaSyncSchedule('titleLinks', 5000); }catch(e){}
@@ -28692,21 +28707,20 @@ function fpaAliasPrepFor(qn){
 function fpaMergeTitles(canon, others){
   const L = fpaLinks();
   const ck = fpaRawKey(canon.t, canon.a);
-  const group = (L.groups[ck] || []).slice();
-  const addM = m => { if(!group.some(x => x.k === m.k)) group.push(m); };
+  // v30.413 — Chaque écriture apporte TOUT son groupe : auparavant l'ancien groupe
+  // d'une écriture déjà fusionnée pouvait subsister et défaire la nouvelle fusion.
+  const group = [];
+  const addM = m => { if(m && !group.some(x => x.k === m.k)) group.push(m); };
   addM({ k: ck, t: canon.t, a: canon.a });
-  const moved = [];
-  others.forEach(o => {
-    const ok = fpaRawKey(o.t, o.a);
-    if(ok === ck) return;
-    // l'ancien groupe éventuel de cette écriture rejoint le nouveau
-    (L.groups[ok] || []).forEach(addM); delete L.groups[ok];
-    addM({ k: ok, t: o.t, a: o.a });
-    moved.push(ok);
-  });
+  const from = new Set([ck].concat(others.map(o => fpaRawKey(o.t, o.a))));
+  [...from].map(fpaCanonKey).concat([...from]).forEach(c => { (L.groups[c] || []).forEach(addM); if(c !== ck) delete L.groups[c]; });
+  others.forEach(o => addM({ k: fpaRawKey(o.t, o.a), t: o.t, a: o.a }));
+  const G = new Set(group.map(m => m.k));
+  Object.keys(L.groups).forEach(c => { if(c !== ck && L.groups[c].some(m => G.has(m.k))){ L.groups[c].forEach(m => { addM(m); G.add(m.k); }); delete L.groups[c]; } });
+  Object.keys(L.ignore).forEach(k => { if(k.startsWith('p|') && k.slice(2).split('##').every(x => G.has(x))) delete L.ignore[k]; });   // fusion voulue : plus « différents »
   group.forEach(m => { if(m.k !== ck) L.alias[m.k] = ck; });
   delete L.alias[ck];
-  Object.keys(L.alias).forEach(k => { if(group.some(m => m.k === L.alias[k])) L.alias[k] = ck; });
+  Object.keys(L.alias).forEach(k => { if(G.has(L.alias[k])) L.alias[k] = ck; });
   L.groups[ck] = group;
   // ── données rangées sous les anciennes clés → clé de référence
   group.forEach(m => { if(m.k !== ck) fpaMoveKeyData(m.k, ck, canon); });
@@ -28747,6 +28761,7 @@ function fpaMoveKeyData(from, to, canon){
 function fpaUnlinkTitle(k){
   const L = fpaLinks(), ck = fpaCanonKey(k), g = L.groups[ck];
   if(!g) return;
+  fpaDiffAdd(g.filter(m => m.k !== k).slice(0, 1).concat(g.find(m => m.k === ck) || []).map(m => m.k), [k]);   // différents : plus proposés ensemble
   delete L.alias[k];
   L.groups[ck] = g.filter(m => m.k !== k);
   if(L.groups[ck].length < 2){ L.groups[ck].forEach(m => delete L.alias[m.k]); delete L.groups[ck]; }
@@ -28757,6 +28772,7 @@ function fpaUnlinkTitle(k){
   fpaAfterLinkChange();
 }
 function fpaAfterLinkChange(){
+  if(fpaLinksQuiet) return;
   try{ __analyseSeriesCache = new Map(); }catch(e){}
   try{ if(typeof embBuildMonitoredIndex === 'function') embBuildMonitoredIndex(); }catch(e){}
   try{ refreshAllMembershipButtons(); }catch(e){}
@@ -28794,6 +28810,49 @@ function fpaKnownTitles(){
   });
   return out;
 }
+/* v30.413 — « Ce ne sont pas les mêmes titres » : décision gardée entre DEUX
+ * TITRES, et non plus pour un ISRC et une liste d'écritures. Un nouvel ISRC, une
+ * nouvelle écriture ou une fusion voisine ne fait donc plus revenir la question.
+ * Les décisions déjà prises (ancien format) restent valables. */
+function fpaDiffAdd(A, B){ const I = fpaLinks().ignore; A.forEach(a => B.forEach(b => { if(a && b && a !== b) I['p|' + (a < b ? a + '##' + b : b + '##' + a)] = 1; })); }
+let fpaDiffCache = null;
+function fpaDiffSet(){
+  if(fpaDiffCache && fpaDiffCache.v === fpaLinksVer) return fpaDiffCache.S;
+  const S = new Set(), put = (a, b) => { const x = fpaCanonKey(a), y = fpaCanonKey(b); if(x !== y){ S.add(x + '##' + y); S.add(y + '##' + x); } };
+  Object.keys(fpaLinks().ignore).forEach(k => {
+    if(k.startsWith('m|')) return;
+    const L = k.startsWith('p|') ? k.slice(2).split('##') : k.slice(k.indexOf('|') + 1).split('#');
+    L.forEach((a, i) => L.slice(i + 1).forEach(b => put(a, b)));
+  });
+  fpaDiffCache = { v: fpaLinksVer, S }; return S;
+}
+/** Plus grands ensembles dont tous les titres peuvent encore être le même (au moins deux). */
+function fpaDupCliques(nodes, diff){
+  if(!nodes.some((a, i) => nodes.slice(i + 1).some(b => diff(a, b)))) return [nodes];
+  const out = []; let n = 0;
+  const go = (R, P, X) => { if(n++ > 3000) return; if(!P.length && !X.length){ if(R.length > 1) out.push(R); return; }
+    P = P.slice(); while(P.length){ const v = P.pop(), ok = u => !diff(u, v); go(R.concat(v), P.filter(ok), X.filter(ok)); X = X.concat(v); } };
+  go([], nodes, []); return out;
+}
+/** Nouvelle écriture évidente d'un titre déjà fusionné (même titre, même artiste) :
+ *  rattachée d'office, sans reposer la question. */
+function fpaIsrcTidy(){
+  if(fpaLinksQuiet || !isAdmin() || !Object.keys(fpaLinks().groups).length) return 0;
+  if(typeof DRIVE_SYNC_URL !== 'undefined' && DRIVE_SYNC_URL && !(typeof fpaSyncStatus !== 'undefined' && (fpaSyncStatus.titleLinks || {}).state === 'ok')) return 0;   // Drive d'abord
+  const flat = t => norm(String(t || '').replace(/\s*[\(\[]\s*(?:feat|ft|featuring|with|avec)\b[^\)\]]*[\)\]]/gi, ' ')).replace(/ /g, ''), arts = a => [...new Set(isrcArtistSet(a))].sort().join('|');
+  const L = fpaLinks(), todo = new Map();
+  fpaIsrcDuplicateGroups().forEach(g => {
+    const refs = [...new Set(g.members.map(m => m.canon))].filter(c => L.groups[c]); if(refs.length !== 1) return;
+    const R = L.groups[refs[0]];
+    g.members.filter(m => m.canon !== refs[0]).forEach(m => { if(todo.has(m.k)) return;
+      if(R.some(r => flat(r.t) === flat(m.t) && (m.sure && g.sure ? isrcArtistMatch(r.a, m.a) : arts(r.a) === arts(m.a)))) todo.set(m.k, { ref: refs[0], m }); });
+  });
+  if(!todo.size) return 0;
+  fpaLinksQuiet = true;
+  try{ todo.forEach(({ ref, m }) => { const r = (L.groups[ref] || []).find(x => x.k === ref); if(r) fpaMergeTitles(r, [m]); }); }finally{ fpaLinksQuiet = false; }
+  fpaLinksSave(); fpaAfterLinkChange();
+  return todo.size;
+}
 /** Groupes de titres de même ISRC sous des écritures différentes, pas encore fusionnés. */
 function fpaIsrcDuplicateGroups(){
   const U = fpaKnownTitles(), L = fpaLinks();
@@ -28818,15 +28877,21 @@ function fpaIsrcDuplicateGroups(){
       if(ec === tc || fpaTitleSim(y.t, e.t) >= 0.85) put(y.isrc, e, false);
     });
   });
-  const out = [];
+  const out = [], D = fpaDiffSet();
   groups.forEach((g, isrc) => {
-    const mem = [...g.values()].filter(m => !L.ignore['m|' + isrc + '|' + m.e.k]);   // écritures écartées à la main
-    const canons = new Set(mem.map(m => fpaCanonKey(m.e.k)));
-    if(canons.size < 2) return;                                        // déjà fusionnés (ou seul)
-    const sig = isrc + '|' + [...canons].sort().join('#');
-    if(L.ignore[sig]) return;
-    out.push({ isrc, sig, sure: mem.every(m => m.sure), members: mem.map(m => ({ k: m.e.k, t: m.e.t, a: m.e.a, src: [...m.e.src], sure: m.sure, canon: fpaCanonKey(m.e.k), yacast: !!m.e.yacast })) });
+    const mem = [...g.values()], off = new Set();
+    mem.forEach(m => { m.c = fpaCanonKey(m.e.k); if(L.ignore['m|' + isrc + '|' + m.e.k]) off.add(m.c); });   // écartées à la main (ancien format)
+    const canons = [...new Set(mem.map(m => m.c))];
+    if(canons.length < 2) return;                                      // déjà fusionnés (ou seul)
+    const diff = (a, b) => off.has(a) || off.has(b) || D.has(a + '##' + b);
+    fpaDupCliques(canons, diff).forEach(C => {
+      const S = new Set(C), M = mem.filter(m => S.has(m.c)); if(C.length < 2) return;
+      out.push({ isrc, sig: [...C].sort().join('#'), n: C.length, S, sure: M.every(m => m.sure), members: M.map(m => ({ k: m.e.k, t: m.e.t, a: m.e.a, src: [...m.e.src], sure: m.sure, canon: m.c, yacast: !!m.e.yacast })) });
+    });
   });
+  // La même question ne se pose qu'une fois, même si les titres se retrouvent sous plusieurs ISRC
+  out.sort((a, b) => b.n - a.n || b.sure - a.sure);
+  for(let i = 0; i < out.length; i++) for(let j = out.length - 1; j > i; j--) if([...out[j].S].every(x => out[i].S.has(x))) out.splice(j, 1);
   return out.sort((a, b) => (b.sure - a.sure) || a.members[0].t.localeCompare(b.members[0].t));
 }
 /** Écriture proposée comme référence : celle de Yacast (v30.353), sinon Playlist / Comité, sinon tests. */
@@ -28854,6 +28919,7 @@ function fpaIsrcDupOpen(onlyKey){
   m.style.display = 'flex';
   if((m.dataset.only || '') !== (onlyKey || '')){ delete m.dataset.t; delete m.dataset.a; }
   m.dataset.only = onlyKey || '';
+  try{ fpaIsrcTidy(); }catch(e){ console.warn('Titres en double — rattachement', e); }
   fpaDupCache = fpaIsrcDuplicateGroups();
   fpaIsrcDupRender();
 }
@@ -28949,7 +29015,7 @@ function fpaIsrcDupMerge(gi){
   let ref = g.members[sel ? +sel.value : 0];
   if(!inSel.includes(ref)) ref = inSel[0];
   // écritures décochées : écartées de cet ISRC pour de bon (plus proposées)
-  if(out.length){ const L = fpaLinks(); out.forEach(x => L.ignore['m|' + g.isrc + '|' + x.k] = 1); fpaLinksSave(); }
+  if(out.length){ out.forEach(x => fpaDiffAdd([x.canon], g.members.filter(y => y.canon !== x.canon).map(y => y.canon))); fpaLinksSave(); }
   if(inSel.length < 2 || new Set(inSel.map(x => fpaCanonKey(x.k))).size < 2){
     showToast(out.length ? '✓ ' + out.length + ' écriture(s) écartée(s) — rien à fusionner' : 'Cochez au moins deux écritures à fusionner', out.length ? 'success' : 'err');
     fpaIsrcDupOpen(document.getElementById('fpaDupModal').dataset.only); return;
@@ -28963,19 +29029,21 @@ function fpaIsrcDupMerge(gi){
 function fpaIsrcDupMergeAllSure(){
   const G = (fpaDupCache || []).filter(g => g.sure);
   if(!confirm('Fusionner ' + G.length + ' groupes de titres de même ISRC (écriture de référence proposée automatiquement) ?')) return;
-  G.forEach(g => { const ref = fpaPreferredMember(g.members); fpaMergeTitles(ref, g.members.filter(x => x !== ref)); });
+  fpaLinksQuiet = true;
+  try{ G.forEach(g => { const ref = fpaPreferredMember(g.members); fpaMergeTitles(ref, g.members.filter(x => x !== ref)); }); }finally{ fpaLinksQuiet = false; }
+  fpaLinksSave(); fpaAfterLinkChange();
   showToast('✓ ' + G.length + ' titres fusionnés', 'success');
   fpaIsrcDupOpen();
 }
 function fpaIsrcDupIgnore(gi){
   const g = (fpaDupCache || [])[gi]; if(!g) return;
-  fpaLinks().ignore[g.sig] = 1; fpaLinksSave();
-  fpaDupCache.splice(gi, 1); fpaIsrcDupRender(); fpaIsrcDupBadge();
+  const C = [...new Set(g.members.map(x => x.canon))]; fpaDiffAdd(C, C); fpaLinksSave();
+  fpaDupCache = fpaIsrcDuplicateGroups(); fpaIsrcDupRender(); fpaIsrcDupBadge();
 }
 /** Compteur dans le menu Datas. */
 function fpaIsrcDupBadge(){
   const b = document.getElementById('fpaDupBadge'); if(!b) return;
-  let n = 0; try{ n = fpaIsrcDuplicateGroups().length; }catch(e){}
+  let n = 0; try{ if(!fpaIsrcTidy.on){ fpaIsrcTidy.on = 1; try{ fpaIsrcTidy(); }finally{ fpaIsrcTidy.on = 0; } } n = fpaIsrcDuplicateGroups().length; }catch(e){}
   b.textContent = n; b.style.display = n ? '' : 'none';
 }
 /** Bandeau dans la fiche Song Metrics quand le titre a un double. */
@@ -29000,19 +29068,31 @@ function fpaTevDupHtml(title, artist){
   try{ fpaSyncRegister({
     name:'titleLinks', label:'Titres fusionnés (ISRC)', driveKey:'sync_title_links',
     ready: () => true,
-    get: () => { const L = fpaLinks(), o = {}; Object.entries(L.groups).forEach(([k, g]) => o['g|' + k] = JSON.stringify(g)); Object.keys(L.ignore).forEach(k => o['i|' + k] = '1'); return o; },
+    get: fpaLinksFlat,
+    mtime: k => (fpaLinks().at || {})[k],
+    // Même titre fusionné sur deux postes : les écritures des deux sont gardées
+    mergeEntry: (a, b) => { try{ if(a[0] !== '[' || b[0] !== '[') return a; const A = JSON.parse(a), K = new Set(A.map(m => m.k)), more = JSON.parse(b).filter(m => !K.has(m.k)); return more.length ? JSON.stringify(A.concat(more)) : a; }catch(e){ return a; } },
     apply: (set, del) => {
       const L = fpaLinks();
       Object.entries(set).forEach(([k, v]) => { if(k.startsWith('g|')){ try{ L.groups[k.slice(2)] = JSON.parse(v); }catch(e){} } else if(k.startsWith('i|')) L.ignore[k.slice(2)] = 1; });
       del.forEach(k => { if(k.startsWith('g|')) delete L.groups[k.slice(2)]; else if(k.startsWith('i|')) delete L.ignore[k.slice(2)]; });
+      // Écriture dissociée (« différents ») : elle ne revient pas ; puis groupes qui se recoupent réunis
+      const isDiff = (a, b) => L.ignore['p|' + (a < b ? a + '##' + b : b + '##' + a)];
+      Object.keys(L.groups).forEach(ck => { const g = L.groups[ck].filter(m => m && m.k && (m.k === ck || !isDiff(m.k, ck))); if(g.length < 2) delete L.groups[ck]; else L.groups[ck] = g; });
+      const own = new Map();
+      Object.keys(L.groups).sort((a, b) => L.groups[b].length - L.groups[a].length || (a < b ? -1 : 1)).forEach(ck => {
+        const hit = L.groups[ck].map(m => own.get(m.k)).find(Boolean);
+        if(!hit){ L.groups[ck].forEach(m => own.set(m.k, ck)); return; }
+        L.groups[ck].forEach(m => { if(!own.has(m.k) && !isDiff(m.k, hit)){ L.groups[hit].push(m); own.set(m.k, hit); } }); delete L.groups[ck];
+      });
       // alias recalculés depuis les groupes
       L.alias = {}; Object.entries(L.groups).forEach(([ck, g]) => g.forEach(m => { if(m.k !== ck) L.alias[m.k] = ck; }));
-      fpaLinksVer++;
+      fpaLinksVer++; fpaLinksPrev = fpaLinksFlat();
       try{ localStorage.setItem(FPA_LINKS_KEY, JSON.stringify(L)); }catch(e){}
       fpaAfterLinkChange();
     }
   }); fpaSyncSchedule('titleLinks', 7000); }catch(e){ console.warn('titleLinks sync', e); }
-  setTimeout(fpaIsrcDupBadge, 8000);
+  [8000, 60000].forEach(t => setTimeout(fpaIsrcDupBadge, t));
 })(0);
 
 
@@ -38182,11 +38262,11 @@ function renderCompPage(){
   if(noDataBar) noDataBar.style.display = 'none';
 
   // ── Filtre recherche ──
-  const query = (document.getElementById('compTitleSearch')?.value || '').toUpperCase().trim();
+  const query = fpaFold(document.getElementById('compTitleSearch')?.value).trim();
   let filtered = rows;
   if(query){
     filtered = rows.filter(r =>
-      (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query)
+      fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query)
     );
   }
 
@@ -38447,9 +38527,9 @@ function renderBurnPage(){
   if(noDataBar) noDataBar.style.display = 'none';
 
   // Filtre recherche
-  const query = (document.getElementById('burnTitleSearch')?.value || '').toUpperCase().trim();
+  const query = fpaFold(document.getElementById('burnTitleSearch')?.value).trim();
   let filtered = query
-    ? allRows.filter(r => (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query))
+    ? allRows.filter(r => fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query))
     : allRows;
 
   // Tri
@@ -39081,9 +39161,9 @@ function renderPredictionExitPage(){
   }
   if(noDataBar) noDataBar.style.display = 'none';
 
-  const query = (document.getElementById('predExitTitleSearch')?.value || '').toUpperCase().trim();
+  const query = fpaFold(document.getElementById('predExitTitleSearch')?.value).trim();
   let filtered = query
-    ? allRows.filter(r => (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query))
+    ? allRows.filter(r => fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query))
     : allRows;
 
   const sortKey = document.getElementById('predExitSortKey')?.value || 'risk';
@@ -40516,8 +40596,8 @@ function renderPredictionEntryPage(){
   }
   if(noDataBar) noDataBar.style.display = 'none';
 
-  const query = (document.getElementById('predEntryTitleSearch')?.value || '').toUpperCase().trim();
-  const matchQuery = r => !query || (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query);
+  const query = fpaFold(document.getElementById('predEntryTitleSearch')?.value).trim();
+  const matchQuery = r => !query || fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query);
 
   // ── Sépare la liste active (rien d'enregistré, ou Peut-être dont la
   // relance est passée) des titres déjà tranchés (Non/Gold) — jamais
@@ -42326,11 +42406,11 @@ function renderCategResultsTable(){
       catOrder.filter(c=>counts[c]).map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
   }
 
-  const query = (document.getElementById('categResultsSearch')?.value||'').toUpperCase().trim();
+  const query = fpaFold(document.getElementById('categResultsSearch')?.value).trim();
   const filterCat = document.getElementById('categResultsFilterCat')?.value || '';
 
   let filtered = categResults;
-  if(query) filtered = filtered.filter(r => (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query));
+  if(query) filtered = filtered.filter(r => fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query));
   if(filterCat) filtered = filtered.filter(r => r.newCat === filterCat);
 
   const hasFit = categResults.some(r => r.fit !== null);
@@ -43174,7 +43254,7 @@ function embResetFilters(){
 }
 
 function embApplyFilters(rows){
-  const search = (document.getElementById('embSearch').value || '').trim().toUpperCase();
+  const search = fpaFold(document.getElementById('embSearch').value).trim();
   const genre = document.getElementById('embFilterGenre').value;
   const subgenre = document.getElementById('embFilterSubgenre').value;
   const langue = document.getElementById('embFilterLangue').value;
@@ -43185,7 +43265,7 @@ function embApplyFilters(rows){
   const monitoredFilter = document.getElementById('embFilterMonitored')?.value || 'ALL';
 
   let out = rows;
-  if(search)          out = out.filter(r => (r.artist||'').toUpperCase().includes(search) || (r.title||'').toUpperCase().includes(search));
+  if(search)          out = out.filter(r => fpaFold(r.artist).includes(search) || fpaFold(r.title).includes(search));
   if(genre !== 'ALL')    out = out.filter(r => r.genre === genre);
   if(subgenre !== 'ALL') out = out.filter(r => r.subgenre === subgenre);
   if(langue !== 'ALL')   out = out.filter(r => r.langue === langue);
@@ -43521,11 +43601,11 @@ function renderPolarPage(){
   if(noDataBar) noDataBar.style.display = 'none';
 
   // Filtres
-  const query   = (document.getElementById('polarSearch')?.value || '').toUpperCase().trim();
+  const query   = fpaFold(document.getElementById('polarSearch')?.value).trim();
   const sortKey = document.getElementById('polarSort')?.value || 'polar';
 
   let rows = query
-    ? allRows.filter(r => (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query))
+    ? allRows.filter(r => fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query))
     : allRows;
 
   rows = [...rows].sort((a, b) => {
@@ -43750,11 +43830,11 @@ function renderShazIncPage(){
   const sensitivity = parseInt(document.getElementById('shazIncSensitivity')?.value) || 15;
 
   // Filtre texte
-  const query = (document.getElementById('shazIncSearch')?.value || '').toUpperCase().trim();
+  const query = fpaFold(document.getElementById('shazIncSearch')?.value).trim();
 
   let rows = allRows;
   if(query) rows = rows.filter(r =>
-    (r.title||'').toUpperCase().includes(query) || (r.artist||'').toUpperCase().includes(query)
+    fpaFold(r.title).includes(query) || fpaFold(r.artist).includes(query)
   );
 
   // Trier par indice actif décroissant, non-calculés en dernier
@@ -44925,8 +45005,8 @@ function mergeDailyOverviewRows(movers, playlistDiff, radioDiff){
 
 function filteredSortedDailyTableRows(){
   let rows = _dailyTableRows.slice();
-  const q = dailyTableSearch.trim().toLowerCase();
-  if(q) rows = rows.filter(r => (r.title + ' ' + r.artist).toLowerCase().includes(q));
+  const q = fpaFold(dailyTableSearch).trim();
+  if(q) rows = rows.filter(r => fpaFold(r.title + ' ' + r.artist).includes(q));
   const dir = dailyTableSortDir;
   rows.sort((a, b) => {
     switch(dailyTableSortKey){
@@ -57747,7 +57827,7 @@ async function fpaSyncRun(name, manual){
       const lv = local[k], re = remote.entries[k], st = state[k];
       const hasL = lv !== undefined, hasR = re !== undefined;
       const lh = hasL ? fpaSyncHash(lv) : null;
-      const lm = hasL ? ((st && st.h === lh) ? st.m : (st ? now : FPA_SYNC_EPOCH)) : null;
+      const lm = hasL ? ((st && st.h === lh) ? st.m : (st ? now : (cfg.mtime && cfg.mtime(k)) || FPA_SYNC_EPOCH)) : null;
       // Supprimée ici depuis la dernière synchro ?
       if(!hasL && st){
         if(hasR && re.m > st.m){ localSet[k] = re.v; out[k] = re; nDown++; return; } // modifiée ailleurs après : on la reprend
@@ -58149,8 +58229,8 @@ function renderTopPanel(){
   if(topUI.loading) body = `<div style="padding:30px;text-align:center;color:var(--muted);font-size:12.5px">⏳ ${escHtml(topUI.msg || 'Calcul…')}</div>`;
   else if(!R) body = `<div style="padding:30px;text-align:center;color:var(--muted);font-size:12.5px">Choisissez une période.</div>`;
   else {
-    const q = (topUI.q || '').toLowerCase().trim();
-    const list = R.rows.filter(r => !q || (r.title + ' ' + r.artist).toLowerCase().includes(q));
+    const q = fpaFold(topUI.q).trim();
+    const list = R.rows.filter(r => !q || fpaFold(r.title + ' ' + r.artist).includes(q));
     const shown = topUI.limit ? list.slice(0, topUI.limit) : list;
     const max = R.rows.length ? R.rows[0].n : 1;
     const cov = [];
@@ -60676,7 +60756,8 @@ setInterval(socWeekly, 6 * 3600000);
    titre gardant la liste des endroits où il se trouve. « Signaux web » n'est
    lancé que sur demande (quota YouTube : 100 recherches par jour). */
 const fq = { cat: new Map(), at: 0, building: null, weeks: new Set(), inp: null, sel: -1, list: [], all: false, web: 0, last: '' };
-const fqTokens = q => norm(q || '').split(' ').filter(Boolean);
+const fqN = x => norm(fpaFold(x));   // sans accents, « œ » = « oe »
+const fqTokens = q => fqN(q).split(' ').filter(Boolean);
 const fqMatch = (n, toks) => toks.every(t => n.includes(t));
 const FQ_ST = { EUROPE2: 'E2', RFM: 'RFM' };
 /** Construit le catalogue par petites tranches, sans bloquer la page. Un nouveau remplace l'ancien quand il est prêt. */
@@ -60690,7 +60771,7 @@ function fqBuild(){
       if(!e){
         t = String(t).trim(); a = String(a || '').trim(); if(!t) return;
         const k = comiteKey(t, a); e = cat.get(k);
-        if(!e){ const nt = norm(t), na = norm(a); e = { t, a, nt, na, n: nt + ' ' + na, src: new Map(), w: 0 }; cat.set(k, e); }
+        if(!e){ const nt = fqN(t), na = fqN(a); e = { t, a, nt, na, n: nt + ' ' + na, src: new Map(), w: 0 }; cat.set(k, e); }
         raw.set(rk, e);
       }
       const x = e.src.get(label); if(x){ if(info) x.info = info; } else { e.src.set(label, { cls, w, info: info || '' }); e.w += w; }
@@ -60752,9 +60833,9 @@ function fqShow(html){ fqPanel.innerHTML = html; fqPanel.style.display = 'block'
 function fqClose(){ fqPanel.style.display = 'none'; fq.sel = -1; fq.web = 0; fq.all = false; }
 function fqRender(){
   if(!fq.inp) return; const q = fq.inp.value.trim(); fq.web = 0;
-  if(norm(q).length < 2){ fqClose(); return; }
+  if(fqN(q).length < 2){ fqClose(); return; }
   if(!fq.cat.size){ fqShow('<div class="fq-foot" style="font-size:12px;color:var(--muted)">⏳ Préparation de la recherche…</div>'); return; }
-  const { L, near } = fqFind(q), max = fq.all ? 80 : 8, A = armFind(q, fq.all ? 12 : 3, near || !L.length), nq = norm(q);
+  const { L, near } = fqFind(q), max = fq.all ? 80 : 8, A = armFind(q, fq.all ? 12 : 3, near || !L.length), nq = fqN(q);
   // Les artistes d'abord, sauf si c'est exactement un titre
   const T = L.slice(0, max), art = A.map(x => ({ art: x })), swap = L.length && L[0].nt === nq && !(A[0] && A[0].nn === nq); fq.list = swap ? T.concat(art) : art.concat(T);
   const web = awbRows(q, A, (L.length > 0 && !near) || A.length > 0); fq.list = fq.list.concat(web.filter(x => !x.wait)); fq.sel = Math.min(fq.sel, fq.list.length - 1);
@@ -60825,7 +60906,7 @@ function fqDeezer(path, p){
   });
 }
 /** Le résultat parle-t-il bien de ce qui est cherché ? (tous les mots, à une lettre près) */
-const fqOk = (q, txt) => { const n = norm(txt), W = n.split(' '); return fqTokens(q).every(t => n.includes(t) || (t.length > 3 && W.some(w => fqNear(t, w)))); };
+const fqOk = (q, txt) => { const n = fqN(txt), W = n.split(' '); return fqTokens(q).every(t => n.includes(t) || (t.length > 3 && W.some(w => fqNear(t, w)))); };
 const fqDate = d => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' }); };
 const fqNum = n => Math.round(n).toLocaleString('fr-FR');
 async function fqWeb(){
@@ -61184,7 +61265,7 @@ async function armBuild(cat, breathe){
     if(e.a) armCred(e.a, e.t, ix).forEach(c => { let x = ix.arts.get(c.k); if(!x) ix.arts.set(c.k, x = { k: c.k, n: c.n, E: [], w: 0 }); if(armNice(c.n) > armNice(x.n)) x.n = c.n; x.E.push(e); x.w += e.w; });
     if(++i % 200 === 0) await breathe();
   }
-  ix.arts.forEach(x => { x.nn = norm(x.n); x.nb = new Set(x.E.map(e => armTk(e.t))).size; });
+  ix.arts.forEach(x => { x.nn = fqN(x.n); x.nb = new Set(x.E.map(e => armTk(e.t))).size; });
   return ix;
 }
 /** Artistes dont le nom correspond à la recherche, les plus présents dans FPA d'abord. */
