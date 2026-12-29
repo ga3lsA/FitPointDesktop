@@ -4948,8 +4948,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.403';
-const FPA_BUILD_ISO = '2026-12-29T07:53:44Z';
+const FPA_VERSION   = 'v30.405';
+const FPA_BUILD_ISO = '2026-12-29T09:52:55Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -11938,6 +11938,7 @@ function histLoad(){
 }
 function histSave(data, fromSync){
   historyCache = data;
+  try{ fq.at = 0; }catch(e){}   // v30.405 : vagues ajoutées ou retirées → recherche et Artist Metrics à jour tout de suite
   clearTimeout(histSave.fitTimer); histSave.fitTimer = setTimeout(() => { try{ fitPageSync(false); }catch(e){} }, 300);
   if(!fromSync && typeof histSyncSchedule === 'function'){ histSyncDirty = true; histSyncSchedule(); }
   if(typeof analyseSeriesCacheClear === 'function') analyseSeriesCacheClear();
@@ -13343,6 +13344,46 @@ function exportAllHistoryJSON(){
   showToast(history.length + ' vagues exportées','success');
 }
 
+/* ═══ v30.405 — OMT PASSÉS (fichier préparé à partir des compilations) ═══
+ * Une vague par étude et par radio. Un OMT déjà présent dans l'Historique n'est
+ * jamais remplacé ni doublé : reconnu à sa radio + son mois, ou à ses scores
+ * (même étude enregistrée sous une autre date). */
+function histCompilSame(v, x){
+  if(detectVagueRadio(v) !== detectVagueRadio(x) || !fpaWaveIsOmt(x)) return false;
+  if(fpaVagueDate(v).slice(0, 7) === fpaVagueDate(x).slice(0, 7)) return true;
+  const of = w => { const m = new Map(); (((w.sheets || []).find(sh => (sh.rows || []).some(r => fitRetroGetFamScore(r.scores) != null)) || {}).rows || []).forEach(r => { const f = fitRetroGetFamScore(r.scores); if(f != null) m.set(norm(r.t || '') + '|' + norm(r.a || ''), f); }); return m; };
+  const A = v.__cs || (v.__cs = of(v)), B = of(x); let n = 0, same = 0;
+  B.forEach((f, k) => { const g = A.get(k); if(g !== undefined){ n++; if(Math.abs(f - g) < 0.06) same++; } });
+  return n >= 30 && same / n > 0.7;
+}
+function histImportCompil(data){
+  const history = histLoad().slice(), add = [], skip = [];
+  data.forEach(v => {
+    if(!v.name || !v.sheets) return;
+    (history.some(x => x.name === v.name || histCompilSame(v, x)) ? skip : add).push(v);
+    delete v.__cs;
+  });
+  const lab = L => ['rfm', 'e2'].map(k => { const n = L.filter(v => detectVagueRadio(v) === k); return n.length ? VAGUE_RADIO_META[k].label + ' : ' + n.map(v => fpaVagueDate(v).slice(5, 7) + '/' + fpaVagueDate(v).slice(0, 4)).join(', ') : ''; }).filter(Boolean).join('\n');
+  if(!add.length){ showToast('Ces OMT sont déjà tous dans l\'Historique', 'info'); return; }
+  if(!confirm(add.length + ' OMT à ajouter à l\'Historique\n' + lab(add) + (skip.length ? '\n\nDéjà présents, laissés tels quels (' + skip.length + ')\n' + lab(skip) : ''))) return;
+  const now = new Date().toISOString(); let nFit = 0;
+  add.forEach(v => {
+    delete v.compil; v.savedAt = now;
+    // Fit Score avec les anchors configurés pour la période, seulement s'ils ont été testés dans cette étude
+    try{
+      const anc = fitRetroFindAnchorsForDate(detectVagueRadio(v), fpaVagueDate(v), 'omt') || [];
+      if(anc.some(a => v.sheets[0].rows.some(r => (r.t || '').toUpperCase().includes(a.toUpperCase()))) && fpaAutoFitVague(v)) nFit++;
+    }catch(e){ console.warn('[FPA] Fit Score — ' + v.name, e); }
+    history.push(v);
+  });
+  history.sort((a, b) => sortVagues(a, b));
+  _fpaRefFitIdx = null; mktSuggCache = null;
+  histSave(history);
+  try{ invalidate360RowsCache(); }catch(e){}
+  updateHistoryBadge(); renderHistoryPage(); renderHomePendingCard('omt');
+  showToast('✓ ' + add.length + ' OMT ajoutés' + (skip.length ? ', ' + skip.length + ' déjà présents' : '') + (nFit ? ' · Fit Score calculé pour ' + nFit : ''), 'success');
+}
+
 function importHistoryJSON(file){
   if(!requireAdmin()) return;
   if(!file) return;
@@ -13352,6 +13393,7 @@ function importHistoryJSON(file){
       let data = JSON.parse(e.target.result);
       // Accepter un objet unique ou un tableau
       if(!Array.isArray(data)) data = [data];
+      if(data.length && data.every(v => v && v.compil)){ histImportCompil(data); return; }
       const existing = histLoad();
       let added = 0;
       data.forEach(v => {
@@ -56330,7 +56372,7 @@ function rdgCfgToggle(){ rdgShowCfg = !rdgShowCfg; document.getElementById('rdgC
 function rdgShellHtml(){
   const c = rdgCfg();
   return `<div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:12px">
-      <div style="width:4px;height:40px;background:linear-gradient(180deg,#0DA76B 0%,rgba(13,167,107,.25) 100%);border-radius:4px;flex-shrink:0"></div>
+      <div style="width:4px;height:40px;background:linear-gradient(180deg,#2563EB 0%,rgba(37,99,235,.25) 100%);border-radius:4px;flex-shrink:0"></div>
       <div>
         <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);line-height:1.1;display:flex;align-items:center;gap:10px;min-height:var(--rad-h2,0)">📡 Radar Digital</h2>
         <div style="font-size:12.5px;font-weight:600;color:var(--text2);margin-top:4px">Momentum digital</div>
@@ -56418,6 +56460,7 @@ async function renderHomeRdgSummary(){
 .rdg-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px 0; }
 .rad-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .rad-card{background:var(--white);border:1.5px solid #A8E6CE;border-left:4px solid #0DA76B;border-radius:12px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:var(--shadow)}
+#rdgList .rad-card{border-color:#B5CCF8;border-left-color:#2563EB}   /* v30.404 : liseré vert = Radar Général, bleu = Radar Digital */
 .rad-cover{flex-shrink:0;width:112px;height:112px;border-radius:10px;overflow:hidden;background:var(--bg);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted)}
 .rad-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .rad-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;background:#E8F8F2;border:1.5px solid #A8E6CE;font-size:11px;font-weight:800;color:#0DA76B}
@@ -58084,7 +58127,6 @@ function renderTopPanel(){
 })();
 </script>
 <script id="fpaAircheckJs">
-
 /* ══════════════════════════════════════════════════════════════════════════
    ÉCOUTES ANTENNE (AIRCHECKS) — transcription audio → texte (v30.290)
    ══════════════════════════════════════════════════════════════════════════
@@ -61053,7 +61095,7 @@ async function armOpen(name){
   try{ populateTevLogosRow(); armEl('armLogos').innerHTML = armEl('tevLogosRow').innerHTML; }catch(e){}
   armEl('armBody').innerHTML = `<div id="armKpi"></div>` + ARM_SECS.map(([k, l]) => `<section class="arm-sec" id="armS_${k}"><div class="arm-h">${l}<span id="armH_${k}"></span></div><div id="armC_${k}"><div class="arm-m">⏳ Chargement…</div></div></section>`).join('');
   armEl('modalArtist').style.display = 'flex'; document.body.style.overflow = 'hidden'; armEl('armBody').scrollTop = 0;
-  if(!arm.ix.arts.size) await fqBuild(); if(!live()) return;
+  if(!arm.ix.arts.size || !fq.at) await fqBuild(); if(!live()) return;
   const step = f => { try{ f(); }catch(e){ console.warn('Artist Metrics', e); } }, job = p => p.catch(e => console.warn('Artist Metrics', e));
   armCollect();
   if(!arm.G.length){   // absent de FPA : les signaux du web prennent la place des résultats
