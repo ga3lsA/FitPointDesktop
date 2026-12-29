@@ -1032,7 +1032,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 
     <!-- ── Historique par titre — mis en avant en haut de page ── -->
     <div style="margin-bottom:34px">
-      <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);margin-bottom:14px">🔍 Historique par titre ou artiste</h2>
+      <h2 style="font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--navy);margin-bottom:14px">🔍 Historique des vagues de recherche Call Out et OMT</h2>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
         <input id="histTitleSearch" type="text" placeholder="Rechercher un titre ou artiste…" autofocus
           style="flex:1;min-width:280px;font-size:15px;padding:14px 18px;border-radius:11px;border-width:2px" oninput="renderTitleHistoryDebounced()">
@@ -4950,8 +4950,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.413';
-const FPA_BUILD_ISO = '2026-12-29T17:16:10Z';
+const FPA_VERSION   = 'v30.415';
+const FPA_BUILD_ISO = '2026-12-29T18:17:11Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -12774,6 +12774,7 @@ function histCardFit(v){
 }
 function renderHistoryPage(){
   histSyncPoll(20000);   // v30.364 : vagues importées sur un autre poste
+  htsCount();
   const history = histLoad();
   const listEl  = document.getElementById('histVagueList');
   const emptyEl = document.getElementById('histBrowseEmpty');
@@ -13925,6 +13926,66 @@ function isHistFixedRadio(vague){
 
 /* ── Diagnostic console : liste les sheetNames et scoreKeys réels dans localStorage ── */
 
+/* v30.415 — Résultats OMT dans la recherche de la page Vagues : Fam Score
+ * Ensemble et P1 de chaque étude (colonnes « Total » / « P1 », ou onglets
+ * séparés comme en Call Out). Radio active, sauf type choisi dans la liste. */
+function htsOmtRows(st, filter, cb){
+  const want = st === 'RFM' ? 'rfm' : 'e2';
+  (histLoad() || []).forEach(v => {
+    if(!fpaWaveIsOmt(v) || (filter ? v.type !== filter : detectVagueRadio(v) !== want)) return;
+    const SH = v.sheets || [], fix = SH.filter(sh => isHistFixedSheet(sh.sheetName));
+    (fix.length ? fix : SH.slice(0, 1)).forEach(sh => {
+      let kT, kP, seen = null;
+      (sh.rows || []).forEach(r => {
+        const sc = r.scores || {};
+        if(!seen || (kT && sc[kT] === undefined && kP && sc[kP] === undefined) || (!kT && !kP)){
+          const F = Object.keys(sc).filter(k => normHistColKey(k).includes('FAM SCORE')); seen = 1;
+          kT = F.find(k => normHistColKey(k).includes('TOTAL')); kP = F.find(k => /\bP1\b/.test(normHistColKey(k)));
+          if(!kT && !kP && F.length){ if(isP1Sheet(sh)) kP = F[0]; else kT = F[0]; }
+        }
+        const n = k => { const x = k ? parseFloat(sc[k]) : NaN; return isNaN(x) ? null : x; }, tous = n(kT), p1 = n(kP);
+        if(tous !== null || p1 !== null) cb(v, r, tous, p1);
+      });
+    });
+  });
+}
+/** Lignes Call Out affichables (Pot Score Tous des onglets retenus pour la radio). */
+function htsCoRows(filter, cb){
+  (histLoad() || []).forEach(v => { if(filter && v.type !== filter) return;
+    (v.sheets || []).forEach(sh => { if(!isHistFixedSheet(sh.sheetName)) return;
+      (sh.rows || []).forEach(r => { for(const k in (r.scores || {})) if(isHistFixedScore(k)){ cb(v, r); return; } }); }); });
+}
+/** Nombre de titres testés, donc trouvables ici, pour la radio active. */
+function htsCount(){
+  const el = document.getElementById('histTitleSearch'); if(!el) return;
+  const S = new Set(), add = (v, r) => S.add(comiteKey(r.t, r.a));
+  try{ htsCoRows('', add); htsOmtRows(ACTIVE_STATION, '', add); }catch(e){ console.warn('Vagues — nombre de titres', e); }
+  el.placeholder = S.size ? 'Rechercher parmi ' + S.size.toLocaleString('fr-FR') + ' titre' + (S.size > 1 ? 's testés' : ' testé') + '…' : 'Rechercher un titre ou artiste…';
+  el.title = S.size.toLocaleString('fr-FR') + ' titres testés en Call Out ou en OMT sur ' + (STATION_LABELS[ACTIVE_STATION] || '');
+}
+function htsOmtHtml(L, r){
+  const V = L.slice().sort((a, b) => sortVagues(a.v, b.v)), col = 'display:grid;grid-template-columns:minmax(130px,1fr) 84px 84px;gap:0;';
+  const cell = (x, prev, last) => { const d = x !== null && prev != null ? x - prev : 0;
+    return `<div style="padding:7px 10px;font-size:13px;font-weight:700;color:${x === null ? 'var(--muted)' : getColColor('TOTAL FAM SCORE', x)};text-align:right;font-variant-numeric:tabular-nums">${x === null ? '–' : x.toFixed(2)}${Math.abs(d) < 0.1 ? '' : d > 0 ? ' <span style="color:var(--green-text);font-size:9px">▲</span>' : ' <span style="color:#CC2222;font-size:9px">▼</span>'}</div>`; };
+  const pts = V.filter(x => x.tous !== null); let spark = '';
+  if(pts.length > 1){
+    const a = Math.min(...pts.map(x => x.tous)), z = Math.max(...pts.map(x => x.tous)) - a || 1, P = pts.map((x, i) => (4 + i / (pts.length - 1) * 64).toFixed(1) + ',' + (18 - (x.tous - a) / z * 14).toFixed(1));
+    const data = JSON.stringify({ artist: r.artist, title: r.title, cible: 'OMT · Fam Score Ensemble', vagues: V.map(x => ({ label: histCardTitle(x.v), full: 'OMT · ' + histCardTitle(x.v), val: x.tous })) }).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    spark = `<button type="button" onclick="openHistChartModal(this)" data-chart="${data}" title="Voir le graphique en grand" style="display:flex;align-items:center;background:var(--white);border:1.5px solid var(--border);border-radius:8px;padding:5px 10px;cursor:pointer">
+      <svg width="72" height="22" viewBox="0 0 72 22"><polyline points="${P.join(' ')}" fill="none" stroke="var(--cyan)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${P.map((p, i) => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="2" fill="${i === P.length - 1 ? 'var(--navy)' : 'var(--cyan)'}"/>`).join('')}</svg></button>`;
+  }
+  const h = 'padding:6px 10px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;';
+  return `<div class="hts-omt" style="margin-bottom:10px">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px 8px 14px;background:var(--bg);border-bottom:2px solid var(--border)">
+      <span style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)">OMT · Fam Score</span>
+      <div style="display:flex;align-items:center;gap:10px">${spark}<span style="font-size:11px;color:var(--muted);white-space:nowrap">${V.length} vague${V.length > 1 ? 's' : ''}</span></div></div>
+    <div data-m-scroll style="${col}background:var(--bg);border-bottom:2px solid var(--border)"><div style="${h}color:var(--muted)">Vague</div><div style="${h}color:var(--cyan);text-align:right">Ensemble</div><div style="${h}color:var(--cyan);text-align:right">P1</div></div>
+    ${V.map((x, i) => { const last = i === V.length - 1, p = V[i - 1] || {}; return `<div class="fpa-row" data-m-scroll style="${col}background:${last ? 'rgba(0,184,200,.06)' : i % 2 ? 'rgba(240,243,249,.5)' : 'var(--white)'};border-bottom:1px solid var(--border)">
+      <div style="padding:7px 10px;border-right:1px solid var(--border)"><div style="font-size:11px;font-weight:${last ? 800 : 600};color:var(--navy)" title="${escHtml(x.v.name)}">${escHtml(histCardTitle(x.v))}</div><div style="font-size:10px;color:var(--muted);margin-top:1px">${escHtml(x.v.type || '')}</div></div>${cell(x.tous, p.tous)}${cell(x.p1, p.p1)}</div>`; }).join('')}
+  </div>`;
+}
+async function htsOther(){ await toggleActiveStation(); htsCount(); renderTitleHistory(); }
+
 function renderTitleHistory(){
   const query   = fpaFold(document.getElementById('histTitleSearch')?.value).trim();
   const filter  = document.getElementById('histFilterRadio')?.value || '';
@@ -13948,7 +14009,7 @@ function renderTitleHistory(){
 
       sh.rows.forEach(r => {
         const a = r.a || ''; const t = r.t || '';
-        const key = histKey(a, t);
+        const key = comiteKey(t, a);   // écritures fusionnées réunies
         if(!fpaFold(a).includes(query) && !fpaFold(t).includes(query)) return;
 
         // N'extraire que le score POT SCORE TOUS
@@ -13976,14 +14037,27 @@ function renderTitleHistory(){
     });
   });
 
-  const results = Object.values(titleMap);
+  // OMT : une ligne par étude (le meilleur extrait si le titre y est testé deux fois)
+  htsOmtRows(ACTIVE_STATION, filter, (v, r, tous, p1) => {
+    const a = r.a || '', t = r.t || ''; if(!fpaFold(a).includes(query) && !fpaFold(t).includes(query)) return;
+    const key = comiteKey(t, a), e = titleMap[key] || (titleMap[key] = { artist: a, title: t, cat: r.cat || '', vagues: {} });
+    e.omt = e.omt || []; const x = e.omt.find(y => y.v === v);
+    if(!x) e.omt.push({ v, tous, p1 }); else { if(tous !== null && (x.tous === null || tous > x.tous)){ x.tous = tous; if(p1 !== null) x.p1 = p1; } if(x.p1 === null) x.p1 = p1; }
+  });
+
+  const nM = r => Object.values(r.vagues).reduce((n, L) => n + L.length, 0) + (r.omt || []).length, hit = r => fpaFold(r.title) === query || fpaFold(r.artist) === query ? 1 : 0;
+  const results = Object.values(titleMap).sort((a, b) => hit(b) - hit(a) || nM(b) - nM(a));
   if(results.length === 0){
+    const oth = ACTIVE_STATION === 'RFM' ? 'EUROPE2' : 'RFM', nO = new Set(), typed = (document.getElementById('histTitleSearch').value || '').trim();
+    if(!filter) htsOmtRows(oth, '', (v, r) => { if(fpaFold(r.a).includes(query) || fpaFold(r.t).includes(query)) nO.add(comiteKey(r.t, r.a)); });
+    const co = histLoad().some(v => !fpaWaveIsOmt(v) && isHistFixedRadio(v));
     // Diagnostic : lister les sheetNames réellement présents dans l'historique
     const allSheets = [...new Set(histLoad().flatMap(v => v.sheets.map(sh => sh.sheetName)))];
     const allScores = [...new Set(histLoad().flatMap(v => v.sheets.flatMap(sh => sh.rows.flatMap(r => Object.keys(r.scores||{})))))];
     const matchedSheets = allSheets.filter(s => isHistFixedSheet(s));
     const matchedScores = allScores.filter(k => isHistFixedScore(k));
-    const diagHtml = matchedSheets.length === 0
+    const diagHtml = nO.size ? `<div style="margin-top:12px">${nO.size} titre${nO.size > 1 ? 's' : ''} trouvé${nO.size > 1 ? 's' : ''} dans les OMT de ${escHtml(STATION_LABELS[oth])}. <button type="button" class="btn-ghost" onclick="htsOther()" style="font-size:12px;padding:6px 12px;margin-left:6px">Voir sur ${escHtml(STATION_LABELS[oth])}</button></div>`
+      : !co || matchedSheets.length ? '' : matchedSheets.length === 0
       ? `<div style="margin-top:10px;font-size:11px;color:var(--muted)">
            <strong style="color:var(--navy)">Onglets trouvés dans l'historique :</strong><br>
            ${allSheets.length === 0 ? 'Aucun onglet.' : allSheets.map(s => `<code style="background:var(--bg);padding:1px 5px;border-radius:4px;font-size:10px">${s}</code>`).join(' ')}
@@ -13996,13 +14070,14 @@ function renderTitleHistory(){
     resEl.innerHTML = `<div style="text-align:center;padding:40px 20px;color:var(--muted);font-size:13px">
       <div style="font-size:32px;margin-bottom:12px">🔍</div>
       <div style="font-weight:700;color:var(--navy);margin-bottom:6px">Aucun titre trouvé</div>
-      <div>pour « <strong>${query}</strong> » dans les onglets ciblés.</div>
+      <div>pour « <strong>${escHtml(typed)}</strong> » dans les Call Out et les OMT de ${escHtml(STATION_LABELS[ACTIVE_STATION])}.</div>
       ${diagHtml}
     </div>`;
     return;
   }
 
-  resEl.innerHTML = results.slice(0, 30).map(r => {
+  const more = results.length > 30 ? `<div style="font-size:12px;color:var(--text2);margin-bottom:10px">30 titres affichés sur ${results.length.toLocaleString('fr-FR')} : précisez la recherche pour voir les autres.</div>` : '';
+  resEl.innerHTML = more + results.slice(0, 30).map(r => {
     const titleKey = histKey(r.artist, r.title);
 
     // Pour le sparkline, on utilise le premier onglet disponible
@@ -14102,9 +14177,9 @@ function renderTitleHistory(){
         </div>
         ${dataRows}
       </div>`;
-    }).join('');
+    }).join('') + (r.omt ? htsOmtHtml(r.omt, r) : '');
 
-    const totalVagues = sheetNames.reduce((s, sn) => s + (r.vagues[sn]?.length||0), 0);
+    const totalVagues = nM(r);
     const evoDataAttr = JSON.stringify({artist:r.artist, title:r.title})
       .replace(/'/g,'&#39;').replace(/"/g,'&quot;');
 
