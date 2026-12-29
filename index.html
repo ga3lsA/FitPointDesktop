@@ -474,7 +474,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 @media (max-width:760px){#pageArtists{padding:16px 12px 40px}.rsx-r{grid-template-columns:1fr 1fr;gap:5px 10px}.rsx-r>span:first-child{grid-column:1/-1}.rsx-r.hd{display:none}.rsx-k{display:inline;margin-right:5px}.rsx-in{font-size:16px}#rsxF{width:100%!important;margin-left:0!important}}
 </style>
 <style id="fpaArtistCardCss">
-/* Fiche Artiste Metrics (v30.401) */
+/* Fiche Artist Metrics (v30.401) */
 #armCard{background:var(--white);border-radius:16px;box-shadow:0 20px 60px rgba(11,29,58,.25);width:100%;max-width:1080px;max-height:92vh;overflow:hidden;display:flex;flex-direction:column}
 #armHeader{padding:14px 24px;flex-shrink:0;background:#0B1D3A}
 #armLogos{display:flex;align-items:center;justify-content:center;gap:28px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
@@ -510,6 +510,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 .arm-src{display:flex;flex-direction:column;border:1.5px solid var(--border);border-radius:12px;overflow:hidden}.arm-src>div{display:flex;gap:10px;align-items:center;padding:6px 13px;border-top:1px solid var(--border)}.arm-src>div:first-child{border-top:none}.arm-src>div>span{flex:0 0 185px;font-size:12.5px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:7px}.arm-src>div>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
 .arm-c{font-family:inherit;font-size:12px;font-weight:600;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:3px 9px;cursor:pointer;text-align:left}.arm-c b{color:var(--navy);font-weight:800;margin-right:3px}.arm-c:hover{border-color:var(--cyan)}
 .arm-now{background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--text2);line-height:1.5}.arm-now b{color:var(--navy)}
+#armBody:not(.web) #armS_web,#armBody.web #armS_tit,#armBody.web #armS_co,#armBody.web #armS_om,#armBody.web #armS_air,#armBody.web #armS_ant,#armBody.web #armS_dig{display:none}
 .arm-mv{font-size:12.5px;color:var(--text2);line-height:1.75}.arm-mv b{color:var(--navy)}
 .arm-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px}.arm-new a{display:flex;gap:10px;align-items:center;border:1.5px solid var(--border);border-radius:12px;padding:8px;text-decoration:none;min-width:0}.arm-new a:hover{border-color:var(--cyan)}.arm-new img{width:52px;height:52px;border-radius:8px;object-fit:cover;flex-shrink:0}.arm-new div{min-width:0}.arm-new b{font-size:12.5px;color:var(--navy);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #tevArtist{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}#tevArtist:hover{color:var(--navy);text-decoration-style:solid}
@@ -2702,9 +2703,11 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
       <div id="analyseAgeArea" style="margin:-8px 0 18px"></div>
 
       <!-- Filtre -->
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px">
         <input id="analyseFilterInput" type="text" placeholder="🔎 Filtrer par titre ou artiste…" oninput="analyseFilterText=this.value;renderAnalyseTableBody()" style="flex:1;max-width:320px;font-size:12px;padding:8px 12px;border-radius:8px">
         <span id="analyseRowCount" style="font-size:11px;color:var(--muted)"></span>
+        <span id="anBadgesSel"></span>
+        <span id="erxStat" role="status" style="font-size:11.5px;color:var(--text2)"></span>
       </div>
 
       <!-- Tableau -->
@@ -3545,7 +3548,7 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
             </a>
           </div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:3px">
-            <div id="tevArtist" role="button" tabindex="0" title="Ouvrir la fiche Artiste Metrics" onclick="armFromSong(event)" onkeydown="if(event.key==='Enter'&&event.target===this){event.preventDefault();armFromSong(event)}" style="font-size:13px;color:var(--text2)"></div>
+            <div id="tevArtist" role="button" tabindex="0" title="Ouvrir la fiche Artist Metrics" onclick="armFromSong(event)" onkeydown="if(event.key==='Enter'&&event.target===this){event.preventDefault();armFromSong(event)}" style="font-size:13px;color:var(--text2)"></div>
             <span id="tevEditArtistBtn" style="display:none;cursor:pointer;color:var(--muted);font-size:11px" title="Corriger l'orthographe de l'artiste dans la Playlist" onclick="tevEditNameField('artist')">✏️</span>
             <span id="tevCategoryBadge"></span>
             <span id="tevLifecycleBadge"></span>
@@ -4945,8 +4948,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.401';
-const FPA_BUILD_ISO = '2026-12-28T19:41:59Z';
+const FPA_VERSION   = 'v30.403';
+const FPA_BUILD_ISO = '2026-12-29T07:53:44Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -9192,7 +9195,7 @@ function parseAirplayFileCore(arrayBuffer){
     const isrc = isrcIdx >= 0 ? airplayCleanIsrc(row[isrcIdx]) : '';
     if(isrc) entry.isrc = isrc;
     if(genreIdx >= 0 && row[genreIdx]) entry.genre = String(row[genreIdx]).trim();
-    if(labelIdx >= 0 && row[labelIdx]) entry.label = String(row[labelIdx]).trim();
+    if(labelIdx >= 0 && row[labelIdx]) entry.label = fpaLabelCase(row[labelIdx]);
     if(audIdx >= 0 && row[audIdx] != null && row[audIdx] !== '') entry.audience = row[audIdx];
     AIRPLAY_RADIOS_CHART.forEach(r => {
       entry[r.key] = colIdx[r.key] !== undefined ? row[colIdx[r.key]] : null;
@@ -9203,6 +9206,7 @@ function parseAirplayFileCore(arrayBuffer){
   }
   if(!Object.keys(map).length) return null;
   const isrcInfo = airplayApplyIsrc(map);
+  try{ ylbFeed(Object.keys(map).filter(k => k.includes('|||')).map(k => map[k])); }catch(e){ console.warn('Labels Yacast', e); }
   return { data: map, period, type: detectAirplayType(raw), isrcInfo };
 }
 /** ISRC normalisé (12 caractères : 2 lettres pays, 3 alphanumériques, 7 chiffres). */
@@ -9304,7 +9308,8 @@ function fpaSongAgeCore(title, artist, isrcHint, refDate){
     }
   }catch(e){}
   const isrc = fpaSongIsrcOf(title, artist, isrcHint);
-  const iy = isrcYearOf(isrc);
+  const at0 = songAttributes[comiteKey(title, artist)] || {};
+  const iy = isrcYearOf(isrc) || isrcYearOf(at0.isrcDz);   // isrcDz : code relevé sur Deezer, pour l'année seulement
   let rd = '';
   try{ const a = songAttributes[comiteKey(title, artist)]; rd = a && /^\d{4}-\d{2}-\d{2}$/.test(a.releaseDate || '') ? a.releaseDate : ''; }catch(e){}
   if(rd && (!iy || parseInt(rd.slice(0, 4), 10) <= iy + 1)){
@@ -9313,7 +9318,12 @@ function fpaSongAgeCore(title, artist, isrcHint, refDate){
     return { cls: fpaAgeFromMonths(Math.max(0, months)), year: d.getFullYear(), src: 'sortie', approx: false,
              detail: 'sortie le ' + d.toLocaleDateString('fr-FR') + (iy ? ' · ISRC ' + iy : '') };
   }
-  if(!iy) return null;
+  if(!iy){
+    // v30.403 : décennie déjà connue et assez ancienne → Gold, en attendant la date exacte
+    const dm = /^(\d{4})s$/.exec(at0.decade || '');
+    if(dm && now.getFullYear() - (+dm[1] + 9) >= 3) return { cls: 'gold', year: null, src: 'decennie', approx: true, detail: 'années ' + dm[1] + ' · date exacte à vérifier' };
+    return null;
+  }
   const diff = now.getFullYear() - iy, month = now.getMonth() + 1;
   let cls, approx = false;
   if(diff >= 3) cls = 'gold';
@@ -9370,6 +9380,7 @@ function fpaAgeSet(title, artist, cls){
   fpaAgeRefreshViews(title, artist);
 }
 function fpaAgeRefreshViews(title, artist){
+  try{ erxPaint(comiteKey(title, artist)); }catch(e){}
   try{ if(document.getElementById('inoutBody')) renderInOutPage(); }catch(e){}
   try{ liveNewOutRender(); }catch(e){}
   try{ if(document.getElementById('dailyProgSide') && typeof analyseSubView !== 'undefined' && analyseSubView === 'daily') renderDailyProgPage(); }catch(e){}
@@ -9391,7 +9402,8 @@ function fpaAgeLineInner(title, artist){
  *  inconnu, sans ISRC ni date — souvent des nouveautés). Un bouton permet
  *  d'afficher temporairement les autres pour corriger un badge erroné. */
 let fpaShowOldInLists = false;
-function fpaIsOldAge(a){ return !!a && (a.cls === 'gold' || a.cls === 'recurrent'); }
+// Une décennie seule n'écarte pas un titre des nouveautés : elle n'est pas vérifiée
+function fpaIsOldAge(a){ return !!a && a.src !== 'decennie' && (a.cls === 'gold' || a.cls === 'recurrent'); }
 function fpaHiddenOldNote(hidden){
   if(!hidden && !fpaShowOldInLists) return '';
   return `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:8px">
@@ -9410,6 +9422,13 @@ const FPA_CURRENTS_ONLY_KEY = 'fpa_entries_currents_only_v1';
  * mentions entre parenthèses) et au moins un artiste en commun. */
 function fpaMemoStr(fn){ const m = new Map(); return function(x){ if(typeof x !== 'string') return fn(x); let v = m.get(x); if(v === undefined){ v = fn(x); if(m.size > 100000) m.clear(); m.set(x, v); } return v; }; }   // v30.359
 const isrcTitleKey = fpaMemoStr(isrcTitleKeyRaw), isrcArtistSet = fpaMemoStr(isrcArtistSetRaw);
+/** v30.403 — Écriture unique des labels : « COLUMBIA » → « Columbia », « PLAY TWO » → « Play Two ». */
+function fpaLabelCase(v){
+  const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if(!s || s === 'Non renseigné' || s === 'Autres') return s;
+  const M = fpaLabelCase.m || (fpaLabelCase.m = new Map()); let r = M.get(s);
+  if(r === undefined) M.set(s, r = s.toLowerCase().replace(/(^|[^\p{L}\p{N}])(\p{L})(?=(\p{L})?)/gu, (m, a, b, c) => /['’]/.test(a) && !c ? m : a + b.toUpperCase()));
+  return r;
+}
 function isrcTitleKeyRaw(t){ return norm(String(t || '').replace(/\s*[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/\s+-\s+.*$/, '')); }
 /** Ressemblance stricte de deux titres (sans espaces ni parenthèses), par distance
  *  d'édition : « Babydoll » = « Baby doll », « Houdini » ≈ « Houdinii », mais
@@ -20160,8 +20179,16 @@ const LABEL_GROUP_KEY   = 'fpa_label_group_map_v1';   // { 'Label X': 'Groupe A'
 const MAJORS = ['Sony','Universal','Warner','Indé'];
 const MAJOR_COLORS = { Sony:'#E07B00', Universal:'#0B6E99', Warner:'#CC2222', 'Indé':'#0DA76B', 'Non affecté':'#8A94A6' };
 
+/** v30.403 — « COLUMBIA » et « Columbia » : une seule entrée ; les affectations déjà faites sont gardées. */
+function labelKeysCase(map){ const o = {}; Object.entries(map || {}).forEach(([k, v]) => { const n = fpaLabelCase(k); if(!(n in o) || k === n) o[n] = v; }); return o; }
+/** Répartition par label d'une semaine archivée, écritures réunies. */
+function labelDistOf(w){
+  const D = w && w.stats && w.stats.labelDistribution; if(!Array.isArray(D)) return []; const C = labelDistOf.c || (labelDistOf.c = new WeakMap()); let r = C.get(D);
+  if(!r){ const M = new Map(); D.forEach(l => { const k = fpaLabelCase(l.label), e = M.get(k); if(e){ e.pct += l.pct || 0; e.diffs = (e.diffs || 0) + (l.diffs || 0); } else M.set(k, Object.assign({}, l, { label: k, pct: l.pct || 0 })); }); C.set(D, r = [...M.values()].sort((a, b) => b.pct - a.pct)); }
+  return r;
+}
 function labelMajorLoadMap(){
-  try{ return JSON.parse(localStorage.getItem(LABEL_MAJOR_KEY) || '{}'); }
+  try{ return labelKeysCase(JSON.parse(localStorage.getItem(LABEL_MAJOR_KEY) || '{}')); }
   catch(e){ return {}; }
 }
 function labelMajorSaveMap(map){
@@ -20185,7 +20212,7 @@ function groupMajorSaveMap(map){
   catch(e){ showToast('Erreur de sauvegarde de l\'affectation groupes → majors', 'err'); }
 }
 function labelGroupLoadMap(){
-  try{ return JSON.parse(localStorage.getItem(LABEL_GROUP_KEY) || '{}'); }
+  try{ return labelKeysCase(JSON.parse(localStorage.getItem(LABEL_GROUP_KEY) || '{}')); }
   catch(e){ return {}; }
 }
 function labelGroupSaveMap(map){
@@ -20198,9 +20225,11 @@ function labelGroupSaveMap(map){
  *  retomber sur une éventuelle ancienne affectation directe obsolète).
  *  Repli sur l'affectation directe label → major sinon. */
 function resolveLabelMajor(label){
-  const group = labelGroupLoadMap()[label];
-  if(group) return groupMajorLoadMap()[group] || null;
-  return labelMajorLoadMap()[label] || null;
+  const sig = [LABEL_GROUP_KEY, GROUP_MAJOR_KEY, LABEL_MAJOR_KEY].map(k => localStorage.getItem(k) || '').join('\u0001'); let c = resolveLabelMajor.c;
+  if(!c || c.sig !== sig) c = resolveLabelMajor.c = { sig, g: labelGroupLoadMap(), gm: groupMajorLoadMap(), m: labelMajorLoadMap() };
+  label = fpaLabelCase(label); const group = c.g[label];
+  if(group) return c.gm[group] || null;
+  return c.m[label] || null;
 }
 /** Tous les labels rencontrés sur l'historique complet de la station (pas
  *  seulement la période sélectionnée), pour que les sélecteurs restent
@@ -20208,7 +20237,7 @@ function resolveLabelMajor(label){
  *  graphAllGenres. */
 function graphAllLabels(stKey){
   const set = new Set();
-  graphAvailableWeeks(stKey).forEach(w => (w.stats && w.stats.labelDistribution || []).forEach(l => set.add(l.label)));
+  graphAvailableWeeks(stKey).forEach(w => labelDistOf(w).forEach(l => set.add(l.label)));
   return Array.from(set).sort((a,b) => a.localeCompare(b, 'fr'));
 }
 
@@ -21418,12 +21447,12 @@ function graphRenderLabelsCard(stKey, weeks){
     // que tout est renseigné. resolveLabelMajor tient compte du niveau
     // groupe intermédiaire (voir plus haut) avant de retomber sur
     // l'affectation directe label → major.
-    const hasUnassigned = range.some(w => (w.stats.labelDistribution||[]).some(l => !resolveLabelMajor(l.label)));
+    const hasUnassigned = range.some(w => labelDistOf(w).some(l => !resolveLabelMajor(l.label)));
     const buckets = hasUnassigned ? [...MAJORS, 'Non affecté'] : MAJORS;
     series = buckets.map(major => ({
       label: major, color: MAJOR_COLORS[major],
       data: range.map(w => {
-        const dist = w.stats.labelDistribution || [];
+        const dist = labelDistOf(w);
         const pct = dist.filter(l => (resolveLabelMajor(l.label) || 'Non affecté') === major).reduce((s,l) => s+l.pct, 0);
         return Math.round(pct*10)/10;
       })
@@ -21431,7 +21460,7 @@ function graphRenderLabelsCard(stKey, weeks){
   } else {
     series = f.labels.map((label,i) => ({
       label, color: ANALYSE_GENRE_PALETTE[i % ANALYSE_GENRE_PALETTE.length],
-      data: range.map(w => { const e = (w.stats.labelDistribution||[]).find(x => x.label===label); return e ? Math.round(e.pct*10)/10 : 0; })
+      data: range.map(w => { const e = labelDistOf(w).find(x => x.label===label); return e ? Math.round(e.pct*10)/10 : 0; })
     }));
   }
   if(!series.length) return;
@@ -23417,7 +23446,7 @@ function analyseParseWorkbook(wb){
       evolution: cEvo>=0 ? analyseNum(r[cEvo]) : null,
       artist, title,
       genre: cGenre>=0 && r[cGenre] ? String(r[cGenre]).trim() : '',
-      label: cLabel>=0 && r[cLabel] ? String(r[cLabel]).trim() : '',
+      label: cLabel>=0 && r[cLabel] ? fpaLabelCase(r[cLabel]) : '',
       audTotale: cAud>=0 ? analyseNum(r[cAud]) : null,
       nbDiffs: cDiffs>=0 ? (analyseNum(r[cDiffs]) || 0) : 0,
       nbSem: cSem>=0 ? analyseNum(r[cSem]) : null,
@@ -23432,6 +23461,7 @@ function analyseParseWorkbook(wb){
 /** v30.348 — Affecte l'ISRC des lignes Muzicast aux attributs des titres
  *  (sans jamais écraser un ISRC saisi à la main), comme pour Yacast. */
 function analyseApplyRowsIsrc(rows){
+  try{ ylbFeed(rows); }catch(e){ console.warn('Labels Yacast', e); }   // v30.402 : label et genre aussi
   const map = {};
   (rows || []).forEach(r => { if(r && r.isrc) map[comiteKey(r.title, r.artist)] = { title: r.title, artist: r.artist, isrc: r.isrc }; });
   if(!Object.keys(map).length) return null;
@@ -23647,11 +23677,11 @@ function analyseEnrichRowsForBulkIn(rows, stKey, importedDateStr, refDate){
     analyseApplyDatedFit(row, refDate !== undefined ? refDate : importedDateStr);
     const attrs = getSongAttributes(row.title, row.artist);
     let changed = false;
-    if(!attrs.label && row.label){ attrs.label = row.label; changed = true; }
+    if(!attrs.label && row.label){ attrs.label = fpaLabelCase(row.label); changed = true; }
     if(!attrs.genre && row.genre){ attrs.genre = row.genre; changed = true; }
     if(!attrs[stationField] && row.rangPrec === 'E'){ attrs[stationField] = importedDateStr || ''; changed = true; }
     if(changed) attrsDirty = true;
-    row.label = attrs.label || row.label || '';
+    row.label = fpaLabelCase(attrs.label || row.label || '');
     row.genre = attrs.genre || row.genre || '';
     row.dateEntree = attrs[stationField] || '';
     row.decade = attrs.decade || null;
@@ -24190,14 +24220,14 @@ function analyseEnrichOneRow(row, stationField, refDate, markDirty){
     analyseApplyDatedFit(row, refDate);
     const attrs = getSongAttributes(row.title, row.artist);
     let changed = false;
-    if(!attrs.label && row.label){ attrs.label = row.label; changed = true; }
+    if(!attrs.label && row.label){ attrs.label = fpaLabelCase(row.label); changed = true; }
     if(!attrs.genre && row.genre){ attrs.genre = row.genre; changed = true; }
     if(!attrs[stationField] && row.rangPrec === 'E'){
       attrs[stationField] = (analyseWeekMeta && analyseWeekMeta.importedAt) ? analyseWeekMeta.importedAt.slice(0,10) : '';
       changed = true;
     }
     if(changed) markDirty();
-    row.label = attrs.label || row.label || '';
+    row.label = fpaLabelCase(attrs.label || row.label || '');
     row.genre = attrs.genre || row.genre || '';
     row.dateEntree = attrs[stationField] || '';
     row.decade = attrs.decade || null;
@@ -24208,6 +24238,7 @@ function analyseEnrichOneRow(row, stationField, refDate, markDirty){
  *  Analyse — répercutée dans le store partagé songAttributes (donc visible
  *  aussi dans Playlist et la fiche Song Full Metrics). */
 function analyseUpdateAttr(input, title, artist, field){
+  if(field === 'label') input.value = fpaLabelCase(input.value);
   updateSongAttribute(title, artist, field, input.value);
   const row = analyseRows.find(r => r.title === title && r.artist === artist);
   if(row){
@@ -24420,6 +24451,7 @@ async function analyseViewArchivedWeek(stKey, weekLabel){
   }
   analyseWeekMeta = detail.meta;
   analyseRows = detail.rows;
+  try{ ylbFeed(analyseRows); analyseRows.forEach(r => { const a = songAttributes[comiteKey(r.title, r.artist)]; if(a){ r.label = r.label || a.label || ''; r.genre = r.genre || a.genre || ''; } }); }catch(e){ console.warn('Labels Yacast', e); }
   analyseSaveCurrentToSession();
   renderAnalysePage();
   showToast('✓ Semaine ' + weekLabel + ' affichée (' + STATION_LABELS[stKey] + ')', 'success');
@@ -24560,9 +24592,9 @@ function analyseRowHtml(r){
     <td style="padding:8px 4px;text-align:right;color:var(--muted);font-size:11px">${typeof r.rangPrec === 'number' ? r.rangPrec : (r.rangPrec||'')}</td>
     <td style="padding:8px 4px" onclick="event.stopPropagation()">${spotifyLink(r.artist, r.title)}</td>
     <td style="padding:8px 4px" onclick="event.stopPropagation()">${comiteCheckbox(r.title, r.artist)}</td>
-    <td style="padding:8px 10px;min-width:0;max-width:230px">
+    <td style="padding:8px 10px;min-width:0;max-width:208px">
       <div style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(titleCaseDisplay(r.title))}</div>
-      <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${typeof formatBadgeHtml === 'function' ? formatBadgeHtml(r.title, r.artist) : ''}${escHtml(titleCaseDisplay(r.artist))}</div>
+      <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${anRowBadges(r, anBadgesMode())}${escHtml(titleCaseDisplay(r.artist))}</div>
     </td>
     <td style="padding:8px 10px;text-align:center;white-space:nowrap">${evoIcon}</td>
     <td style="padding:8px 14px 8px 10px;text-align:right;font-weight:700">${r.nbDiffs}</td>
@@ -24570,7 +24602,7 @@ function analyseRowHtml(r){
     <td class="an-n an-g">${fpaColorize('fit', fpa.fit, analyseFmtScore(fpa.fit))}</td>
     <td class="an-n">${analyseFmtScore(fpa.spu)}</td>
     <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.genre||'')}" placeholder="Genre" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','genre')" style="width:86px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
-    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(r.label||'')}" placeholder="Label" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','label')" style="width:94px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
+    <td style="padding:6px 10px" onclick="event.stopPropagation()"><input value="${escHtml(fpaLabelCase(r.label))}" placeholder="Label" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','label')" style="width:94px;font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
     <td style="padding:6px 10px" onclick="event.stopPropagation()"><input type="date" value="${escHtml(r.dateEntree||'')}" onchange="analyseUpdateAttr(this,'${tEsc}','${aEsc}','${dateField}')" style="font-size:11px;padding:4px 6px;border-radius:6px;border:1px solid var(--border)"></td>
   </tr>`;
 }
@@ -24598,6 +24630,7 @@ function renderAnalyseTableBody(){
 function renderAnalyseTableArea(){
   const area = document.getElementById('analyseTableArea');
   if(!area) return;
+  anBadgesUi();
   const arrow = k => analyseSortKey === k ? (analyseSortDir === 'asc' ? ' ▲' : ' ▼') : '';
   // Même langage visuel que les autres tableaux de classement FPA : en-tête
   // collé sous le header applicatif fixe (68px), fond blanc, majuscules
@@ -26126,6 +26159,7 @@ async function openTevByInfo(info){
   // une correction ici se répercute directement sur les deux.
   const songAttrs = getSongAttributes(title, artist);
   try{ isrcFillFromYacast(title, artist, songAttrs); }catch(e){}
+  try{ if(ylbFill(title, artist, songAttrs)) songAttributesSaveToStorage(); }catch(e){}
   sections.push(`<div style="display:flex;align-items:center;gap:12px;margin:26px 0 14px">
     <div style="flex:1;height:3px;background:linear-gradient(90deg,var(--border) 0%,var(--cyan) 50%,var(--border) 100%);border-radius:2px"></div>
     <span style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap">🏷️ Song Attributs</span>
@@ -26198,7 +26232,7 @@ async function openTevByInfo(info){
     </div>
     ${typeof marketingBadgesHtml === 'function' ? marketingBadgesHtml(title, artist) : ''}
     <label style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">Label
-      <input type="text" placeholder="ex. Polydor" value="${escHtml(songAttrs.label || '')}" onchange="updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','label',this.value)"
+      <input type="text" placeholder="ex. Polydor" value="${escHtml(fpaLabelCase(songAttrs.label))}" onchange="this.value=fpaLabelCase(this.value);updateSongAttribute('${jsAttrEscape(title)}','${jsAttrEscape(artist)}','label',this.value)"
         style="display:block;width:100%;margin-top:5px;padding:7px 9px;border-radius:7px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;color:var(--navy);background:var(--bg)">
     </label>
     <label style="font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">Genre
@@ -26344,7 +26378,7 @@ async function captureTevElement(el, scale = 2){
  *  hauteur complète de contenu (scrollHeight), pas seulement la portion
  *  visible à l'écran — puis les recolle sur un unique canvas avant export. */
 async function exportTevFiche(format, pre){
-  pre = pre || 'tev';   // 'arm' : fiche Artiste Metrics
+  pre = pre || 'tev';   // 'arm' : fiche Artist Metrics
   const menu = document.getElementById(pre + 'ShareMenu');
   if(menu) menu.style.display = 'none';
 
@@ -26409,7 +26443,7 @@ async function exportTevFiche(format, pre){
     ctx.drawImage(bodyCanvas, 0, headerCanvas.height);
 
     const title  = (document.getElementById(pre + 'Title')?.textContent  || 'titre').trim();
-    const artist = pre === 'arm' ? 'Artiste Metrics' : (document.getElementById(pre + 'Artist')?.textContent || '').trim();
+    const artist = pre === 'arm' ? 'Artist Metrics' : (document.getElementById(pre + 'Artist')?.textContent || '').trim();
     const safeName = ((artist ? title + ' - ' + artist : title) + ' - FPA - ' + dateFile)
       .replace(/[\\/:*?"<>|]/g, '')
       .trim()
@@ -28925,6 +28959,7 @@ function playlistCategoryBadgeHtml(title, artist){
  *  station active (dateEntreeEurope2/dateEntreeRFM), Label commun aux deux. */
 function playlistAutoFillFields(title, artist, stationKey){
   const attrs = getSongAttributes(title, artist);
+  try{ if(ylbFill(title, artist, attrs)) songAttributesSaveToStorage(); }catch(e){}
   const dateField = stationKey === 'RFM' ? 'dateEntreeRFM' : 'dateEntreeEurope2';
   return { dateEntree: attrs[dateField] || '', label: attrs.label || '' };
 }
@@ -29292,6 +29327,7 @@ function ingestSongDiffusionsFromAnalysis(results, stationKey, waveLabel){
  *  Genre n'a pas d'équivalent dans la Playlist, rien à répercuter pour lui. */
 function updateSongAttribute(title, artist, field, value){
   const attrs = getSongAttributes(title, artist);
+  if(field === 'label') value = fpaLabelCase(value);
   attrs[field] = value;
   songAttributesSaveToStorage();
 
@@ -29317,7 +29353,7 @@ function migrateSongAttributesFromPlaylist(){
   let changed = false;
   playlistTitles.forEach(t => {
     const attrs = getSongAttributes(t.title, t.artist);
-    if(t.label && !attrs.label){ attrs.label = t.label; changed = true; }
+    if(t.label && !attrs.label){ attrs.label = fpaLabelCase(t.label); changed = true; }
     if(t.dateEntree){
       const field = t.station === 'RFM' ? 'dateEntreeRFM' : 'dateEntreeEurope2';
       if(!attrs[field]){ attrs[field] = t.dateEntree; changed = true; }
@@ -30489,6 +30525,7 @@ function playlistCategoryGroups(titles){
 function updatePlaylistField(key, field, value){
   const t = playlistTitles.find(x => x.key === key && x.station === ACTIVE_STATION);
   if(!t) return;
+  if(field === 'label') value = fpaLabelCase(value);
   // Traçabilité : quand la catégorie change réellement, l'ancienne valeur
   // est conservée dans "Ancienne Catégorie" avant d'être écrasée (badge
   // automatique, non éditable — reflète le modèle PDF fourni où l'on voit
@@ -31086,7 +31123,7 @@ function playlistSortValue(t, mode, rows360, cache){
   if(mode === 'artist') return titleCaseDisplay(t.artist || '');
   if(mode === 'title') return titleCaseDisplay(t.title || '');
   if(mode === 'anccat') return (t.ancienneCategorie || '').toUpperCase().trim() || null;
-  if(mode === 'label'){ const a = getSongAttributes(t.title, t.artist); return (a.label || t.label || '').trim() || null; }
+  if(mode === 'label') return playlistLabelFor(t) || null;
   if(mode === 'plays'){
     if(c.row360 && c.row360.cumPlays != null) return num(c.row360.cumPlays);
     const d = getSongDiffusion(t.title, t.artist);
@@ -31425,7 +31462,7 @@ function buildPlaylistRow(t, metrics, row360){
   const safeId = t.key.replace(/[^a-z0-9]/gi, '-');
   const songAttrs = getSongAttributes(t.title, t.artist);
   const dateEntreeVal = songAttrs[t.station === 'RFM' ? 'dateEntreeRFM' : 'dateEntreeEurope2'] || t.dateEntree || '';
-  const labelVal = songAttrs.label || t.label || '';
+  const labelVal = playlistLabelFor(t);
   const catNorm = (t.categorie||'').toUpperCase().trim();
   const catColor = PLAYLIST_CAT_COLORS[catNorm] || null;
   const catBg = catColor ? `rgb(${catColor.join(',')})` : 'var(--white)';
@@ -32121,7 +32158,7 @@ async function exportPlaylistPDF(){
       x += cols.entW;
 
       // Label — police réduite (info secondaire)
-      doc.text(truncateForPdf(doc, t.label || '—', cols.labW - 3), x + cols.labW/2, baselineSmall, {align:'center'});
+      doc.text(truncateForPdf(doc, playlistLabelFor(t) || '—', cols.labW - 3), x + cols.labW/2, baselineSmall, {align:'center'});
 
       y += rowH;
     });
@@ -32290,7 +32327,7 @@ async function exportPlaylistExcel(){
       }
       row.getCell(6).font = { name: 'Arial', size: 10 };
 
-      row.getCell(7).value = t.label || '';
+      row.getCell(7).value = playlistLabelFor(t);
       row.getCell(7).font = { name: 'Arial', size: 10 };
 
       for(let c = 1; c <= LAST_COL; c++){
@@ -34632,7 +34669,7 @@ function fetchItunesReleaseDecade(title, artist, timeoutMs = 7000){
       clearTimeout(timer);
       const s = document.getElementById(cbName); cleanup(s);
       try{
-        const r = data && data.results && data.results[0];
+        const r = ((data && data.results) || []).filter(x => x && x.releaseDate && fpaTitleSim(x.trackName, title) >= .85 && isrcArtistMatch(x.artistName, artist)).sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)))[0];   // v30.403
         const iso = r && r.releaseDate ? String(r.releaseDate).slice(0,10) : null; // "2023-06-16T00:00:00Z" → "2023-06-16"
         const year = iso ? parseInt(iso.slice(0,4), 10) : NaN;
         resolve({ decade: !isNaN(year) ? (Math.floor(year/10)*10 + 's') : null, releaseDate: iso, failed: false });
@@ -34641,7 +34678,7 @@ function fetchItunesReleaseDecade(title, artist, timeoutMs = 7000){
     const term = encodeURIComponent(`${title} ${artist}`.trim());
     const script = document.createElement('script');
     script.id = cbName;
-    script.src = `https://itunes.apple.com/search?term=${term}&entity=song&limit=1&callback=${cbName}`;
+    script.src = `https://itunes.apple.com/search?term=${term}&entity=song&limit=8&country=FR&callback=${cbName}`;
     script.onerror = () => { clearTimeout(timer); cleanup(script); resolve({ decade: null, releaseDate: null, failed: true }); };
     document.body.appendChild(script);
   });
@@ -34801,6 +34838,7 @@ async function analyseRunDecadeEnrichment(){
       // v30.348 — ISRC connu : recherche exacte Deezer (rapide), iTunes seulement en repli
       {
         const a0 = getSongAttributes(item.title, item.artist);
+        if(a0.releaseDate && a0.decade && a0.decade !== 'Inconnue'){ decadeEnrichDone++; analyseUpdateDecadeProgressUI(); continue; }   // v30.403 : trouvé entre-temps
         const isrc = airplayCleanIsrc(item.isrc) || airplayCleanIsrc(a0.isrc);
         if(isrc && !a0.isrcLookupAt){
           await deezerRateGate();
@@ -40291,7 +40329,7 @@ function predEntryByRank(a,b){ return (b.rankScore ?? b.score) - (a.rankScore ??
 // jamais de Gold ni de Récurrent (Era : playlist, assignation manuelle, ISRC).
 let predEntryEraHidden = [];
 function predEntryIsOldEra(r){
-  try{ const a = fpaSongAge(r.title, r.artist, r.isrc); return !!a && (a.cls === 'gold' || a.cls === 'recurrent'); }catch(e){ return false; }
+  try{ return fpaIsOldAge(fpaSongAge(r.title, r.artist, r.isrc)); }catch(e){ return false; }
 }
 function predEntryEligibleRows(allRows){
   const isHorsFormat = r => r.artistStatus && r.artistStatus.status === 'penalty' && !r.feedback;
@@ -46252,7 +46290,7 @@ function renderBenchmarkPage(){
 
 let DRIVE_SYNC_URL     = (localStorage.getItem('fpa_drive_sync_url') || FPA_DEFAULT_URLS.driveSync || '').trim();
 const CHARTS_INDEX_KEY = 'charts_index';   // liste des semaines disponibles
-const MAX_CHARTS_WEEKS = 52;               // 1 an
+const MAX_CHARTS_WEEKS = 1040;             // v30.403 : 20 ans (52 auparavant) — l'airplay importé reste consultable
 
 // Historique en mémoire : index + semaines chargées
 let chartsHistoryIndex  = [];  // [{date, label, savedAt}] — chargé au démarrage
@@ -46746,7 +46784,7 @@ function rebuildChartsIndexFromWeeks(){
   _rebuildIndexPromise = (async () => {
     const out = [], dates = [];
     const d0 = new Date();
-    for(let k = 0; k < MAX_CHARTS_WEEKS + 8; k++){ const d = new Date(d0); d.setDate(d.getDate() - 7 * k); dates.push(fridayWeekKey(d)); }
+    for(let k = 0; k < 60; k++){ const d = new Date(d0); d.setDate(d.getDate() - 7 * k); dates.push(fridayWeekKey(d)); }
     await Promise.all([...new Set(dates)].map(async date => {
       try{
         const r = await driveCallJSONP({ action:'load', key:'charts_week_' + date }, 90000);
@@ -47970,7 +48008,7 @@ function renderDriveSyncPanel() {
         ${histRows || '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">Aucune semaine enregistrée</div>'}
       </div>
       <div style="padding:8px 16px;background:var(--bg);border-top:1px solid var(--border);font-size:10px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <span>Dossier <strong>FPA_Data/</strong> sur votre Google Drive · Max ${MAX_CHARTS_WEEKS} semaines · URL mémorisée dans le navigateur</span>
+        <span>Dossier <strong>FPA_Data/</strong> sur votre Google Drive · Toutes les semaines sont gardées · URL mémorisée dans le navigateur</span>
         <div style="display:flex;gap:6px">
           <button onclick="recoverMissingChartsWeeks()"
             style="font-size:10px;padding:3px 10px;border-radius:6px;background:var(--cyan-light);border:1px solid var(--cyan-mid);color:#007B87;cursor:pointer;font-weight:700">
@@ -49673,7 +49711,7 @@ function dpRowBadgesHtml(it, date, mode){
   let h = '';
   if((mode === 'fmt' || mode === 'both') && typeof formatBadgeHtml === 'function') h += formatBadgeHtml(it.title, it.artist);
   if(mode === 'era' || mode === 'both'){
-    try{ const ag = fpaSongAge(it.title, it.artist, null, date); h += (ag ? fpaAgeBadgeHtml(ag, { small: true, title: it.title, artist: it.artist }) : fpaEraEmptyBadgeHtml(it.title, it.artist, true)) + ' '; }catch(e){}
+    try{ h += erxBadge(it.title, it.artist, date); }catch(e){}
   }
   return h;
 }
@@ -54195,7 +54233,7 @@ function renderAnalyseAgeShare(){
   const weeks = (analyseLoadHistory()[stKey] || []).slice(-12);
   const curLabel = analyseWeekMeta && analyseWeekMeta.weekLabel;
   const curEntry = weeks.find(w => w.weekLabel === curLabel);
-  const curShare = fpaAgeShareOf(analyseRows.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0 })), curEntry ? curEntry.weekStart : null);
+  const curShare = fpaAgeShareOf(analyseRows.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0, isrc: r.isrc })), curEntry ? curEntry.weekStart : null);
   const draw = (shares) => {
     const cols = weeks.map((w, i) => ({ label: w.weekLabel + (w.weekStart ? ' (' + digitalAudienceFmtDate(w.weekStart) + ')' : ''), short: String(w.weekLabel).replace(/\s+20\d\d$/, ''), share: w.weekLabel === curLabel ? curShare : shares[i], active: w.weekLabel === curLabel,
                                     onclick: `analyseViewArchivedWeek('${stKey}','${jsAttrEscape(w.weekLabel)}')` }));
@@ -60336,7 +60374,7 @@ async function socRender(artist){
   try{ names = await socResolve(artist); if(!live()) return; await Promise.all(names.map(n => socLoad(n))); }catch(e){ err = true; console.warn('Réseaux sociaux', e); }
   if(!live()) return;
   if(!names.length) names = [titleCaseDisplay(artist)];
-  soc.names = Object.assign(names.slice(), { 100: soc.names[100], 101: soc.names[101], 102: soc.names[102] });   // 100 et 101 : page Social ; 102 : Artiste Metrics
+  soc.names = Object.assign(names.slice(), { 100: soc.names[100], 101: soc.names[101], 102: soc.names[102] });   // 100 et 101 : page Social ; 102 : Artist Metrics
   const cards = names.map((n, i) => socCardHtml(n, i, err)).join('');
   el.innerHTML = head + `<div style="display:grid;gap:10px">${cards}</div>`;
   // Laissé 3 s : passer vite d'une fiche à l'autre ne consomme pas le crédit gratuit
@@ -60544,20 +60582,21 @@ function fqRender(){
   if(!fq.cat.size){ fqShow('<div class="fq-foot" style="font-size:12px;color:var(--muted)">⏳ Préparation de la recherche…</div>'); return; }
   const { L, near } = fqFind(q), max = fq.all ? 80 : 8, A = armFind(q, fq.all ? 12 : 3, near || !L.length), nq = norm(q);
   // Les artistes d'abord, sauf si c'est exactement un titre
-  const T = L.slice(0, max), art = A.map(x => ({ art: x })), swap = L.length && L[0].nt === nq && !(A[0] && A[0].nn === nq); fq.list = swap ? T.concat(art) : art.concat(T); fq.sel = Math.min(fq.sel, fq.list.length - 1);
+  const T = L.slice(0, max), art = A.map(x => ({ art: x })), swap = L.length && L[0].nt === nq && !(A[0] && A[0].nn === nq); fq.list = swap ? T.concat(art) : art.concat(T);
+  const web = awbRows(q, A, (L.length > 0 && !near) || A.length > 0); fq.list = fq.list.concat(web.filter(x => !x.wait)); fq.sel = Math.min(fq.sel, fq.list.length - 1);
   const chips = e => { const S = [...e.src.entries()].sort((a, b) => b[1].w - a[1].w); return S.slice(0, 5).map(([l, x]) => `<span class="fq-c ${x.cls}">${escHtml(l.trim())}</span>`).join('') + (S.length > 5 ? `<span class="fq-c">+${S.length - 5}</span>` : ''); };
   const tip = e => [...e.src.entries()].map(([l, x]) => l.trim() + (x.info ? ' (' + x.info + ')' : '')).join(' · ');
   const head = near && L.length ? '<div class="fq-foot" style="font-size:11px;color:var(--muted);padding-bottom:4px">Orthographe proche :</div>' : '';
-  const grp = i => { const e = fq.list[i], p = fq.list[i - 1]; return A.length && (!p || !!p.art !== !!e.art) ? `<div class="fq-g">${e.art ? (A.length > 1 ? 'Artistes' : 'Artiste') : 'Titres'}</div>` : ''; };
+  const grp = i => { const e = fq.list[i], p = fq.list[i - 1]; const g = x => x.web ? 'Sur le web' : x.art ? (A.length > 1 ? 'Artistes' : 'Artiste') : 'Titres'; return (A.length || web.length) && (!p || g(p) !== g(e)) ? `<div class="fq-g">${g(e)}</div>` : ''; };
   const who = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
-  fqShow(head + fq.list.map((e, i) => grp(i) + (e.art ? `<button type="button" class="fq-row art${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="Ouvrir la fiche Artiste Metrics"><span class="fq-ic">${who}</span><span><span class="fq-t" style="display:block">${escHtml(titleCaseDisplay(e.art.n))}</span><span class="fq-a" style="display:block">Artiste · ${e.art.nb} titre${e.art.nb > 1 ? 's' : ''} dans FPA</span></span></button>` : `<button type="button" class="fq-row${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="${escHtml(tip(e))}"><div class="fq-t">${escHtml(titleCaseDisplay(e.t))}</div><div class="fq-a">${escHtml(titleCaseDisplay(e.a))}</div><div>${chips(e)}</div></button>`)).join('')
+  fqShow(head + fq.list.map((e, i) => grp(i) + (e.web ? awbRowHtml(e, i) : e.art ? `<button type="button" class="fq-row art${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="Ouvrir la fiche Artist Metrics"><span class="fq-ic">${who}</span><span><span class="fq-t" style="display:block">${escHtml(titleCaseDisplay(e.art.n))}</span><span class="fq-a" style="display:block">Artiste · ${e.art.nb} titre${e.art.nb > 1 ? 's' : ''} dans FPA</span></span></button>` : `<button type="button" class="fq-row${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="${escHtml(tip(e))}"><div class="fq-t">${escHtml(titleCaseDisplay(e.t))}</div><div class="fq-a">${escHtml(titleCaseDisplay(e.a))}</div><div>${chips(e)}</div></button>`)).join('') + (web[0] && web[0].wait ? awbRowHtml(web[0]) : '')
     + `<div class="fq-foot">${L.length || A.length ? '' : `<div style="font-size:12px;color:var(--text2);margin-bottom:9px">Aucun titre dans FPA pour « ${escHtml(q)} »${fq.building ? ', recherche encore en préparation…' : '.'}</div>`}
       ${L.length > max && !fq.all ? `<button type="button" class="fq-web" style="margin-bottom:7px" onclick="fq.all=true;fqRender()">Voir ${L.length > 80 ? 'les 80 premiers sur ' + L.length : 'les ' + L.length + ' titres'}</button>` : ''}
       <button type="button" class="fq-web" onclick="fqWeb()">🌐 Signaux web pour « ${escHtml(q)} »</button></div>`);
 }
 function fqPick(i){
   const e = fq.list[i]; if(!e) return; fqClose(); if(fq.inp) fq.inp.blur();
-  if(e.art){ armOpen(e.art.n); return; }
+  if(e.art){ if(e.dz) rsx.dz[e.art.n] = e.dz; armOpen(e.art.n); return; }
   tevNavList = []; tevNavIndex = -1; openTevByInfo({ title: e.t, artist: e.a });
 }
 function fqBind(id){
@@ -60784,7 +60823,7 @@ function rsxDetail(){
   el.innerHTML = socCardHtml(e.name, 101) + rsxCurves(e.rec) + `<div id="rsxP"></div><div id="rsxT">${rsxTitlesHtml(e.name)}</div>${armBtn(e.name)}${rsxFollowBtn(e.name)}`;
   rsxPlays(e.name).then(P => { const p = document.getElementById('rsxP'); if(p && rsx.open === key) p.innerHTML = rsxPlaysHtml(P); }).catch(() => {});
 }
-const armBtn = name => arm.ix.arts.has(armKey(name)) ? `<div style="margin-top:13px"><button class="rsx-btn" onclick="armOpen('${jsAttrEscape(name)}')">🎤 Fiche Artiste Metrics</button></div>` : '';
+const armBtn = name => armKey(name) ? `<div style="margin-top:13px"><button class="rsx-btn" onclick="armOpen('${jsAttrEscape(name)}')">🎤 Fiche Artist Metrics</button></div>` : '';
 const rsxFollows = name => { const f = (soc.data.follow || {})[socKey(name)]; return !!(f && f.on); };
 function rsxFollowBtn(name){ const on = rsxFollows(name); return isAdmin() ? `<div style="margin-top:13px"><button class="rsx-btn${on ? ' on' : ''}" aria-pressed="${on}" onclick="rsxFollow('${jsAttrEscape(name)}')">${on ? '★ Artiste suivi' : '☆ Suivre cet artiste'}</button></div>` : ''; }
 function rsxFollow(name){ if(!requireAdmin()) return; const on = !rsxFollows(name); (soc.data.follow = soc.data.follow || {})[socKey(name)] = { name, on, at: socNow() }; socSave(); showToast(on ? '★ ' + escHtml(titleCaseDisplay(name)) + ' est suivi' : escHtml(titleCaseDisplay(name)) + ' n\'est plus suivi', 'success'); rsxRefresh(); }
@@ -60854,8 +60893,76 @@ async function rsxCountAll(){
 ['updatePlaylistBadge','updateComiteBadge'].forEach(f => { const g = window[f]; if(typeof g === 'function') window[f] = function(){ const r = g.apply(this, arguments); if(window.artistsPageOpen){ clearTimeout(rsx.tm); rsx.tm = setTimeout(() => { rsxRefresh(); rsxFindAccounts(); }, 400); } return r; }; });
 if(window.fpaReopenArtists) setTimeout(() => rsxOpen(), 0);
 </script>
+<script id="fpaLabelsJs">
+/* ══ Label et genre de Yacast → tout FPA (v30.402) ═════════════════════════
+   Les fichiers de programmation et d'airplay donnent le label et le genre. Ils
+   n'arrivaient dans les attributs d'un titre qu'à l'import, et seulement si
+   Yacast écrivait le titre et l'artiste exactement comme FPA. Ici : un index des
+   lignes Yacast, retrouvé malgré une autre écriture (mêmes règles que l'ISRC),
+   qui complète les champs vides sans jamais remplacer une saisie. */
+const ylb = { ix: new Map(), T: new Map(), t: 0 };
+const ylbTk = t => isrcTitleKey(t || '').replace(/\s+/g, '') || norm(t || '');
+/** Ajoute des lignes { title, artist, label, genre } ; la première valeur connue est gardée. */
+function ylbAdd(rows){
+  (rows || []).forEach(r => {
+    if(!r || !r.title || !r.artist) return; const ck = comiteKey(r.title, r.artist); if(!ylb.T.has(ck)) ylb.T.set(ck, { title: r.title, artist: r.artist, isrc: airplayCleanIsrc(r.isrc) }); else if(r.isrc && !ylb.T.get(ck).isrc) ylb.T.get(ck).isrc = airplayCleanIsrc(r.isrc);
+    if(!(r.label || r.genre || r.isrc)) return;
+    const k = ylbTk(r.title), n = norm(r.artist); let L = ylb.ix.get(k); if(!L) ylb.ix.set(k, L = []);
+    let x = L.find(y => y.n === n); if(!x) L.push(x = { n, a: r.artist, label: '', genre: '', isrc: '' }); if(!x.isrc) x.isrc = airplayCleanIsrc(r.isrc);
+    ['label', 'genre'].forEach(f => { const v = f === 'label' ? fpaLabelCase(r[f]) : String(r[f] || '').trim(); if(!x[f] && v && !/^[-—–?.]+$/.test(v)) x[f] = v; });
+  });
+}
+/** Label et genre connus de Yacast pour ce titre, quelle que soit l'écriture de l'artiste. */
+function ylbFind(title, artist){
+  const o = { label: '', genre: '', isrc: '' };
+  for(const v of fpaSongVariants(title, artist)){
+    const L = ylb.ix.get(ylbTk(v.t)); if(!L) continue; const n = norm(v.a);
+    L.filter(x => x.n === n).concat(L.filter(x => x.n !== n && isrcArtistMatch(x.a, v.a))).forEach(x => { o.label = o.label || x.label; o.genre = o.genre || x.genre; o.isrc = o.isrc || x.isrc; });
+    if(o.label && o.genre && o.isrc) break;
+  }
+  return o;
+}
+/** Complète les champs vides d'un titre ; vrai si quelque chose a changé. */
+function ylbFill(title, artist, attrs){
+  if(!ylb.ix.size || (attrs.label && attrs.genre && attrs.isrc)) return false; const r = ylbFind(title, artist); let c = false;
+  if(!attrs.isrc && r.isrc){ attrs.isrc = r.isrc; attrs.isrcSrc = 'yacast'; c = true; }
+  ['label', 'genre'].forEach(f => { if(!attrs[f] && r[f]){ attrs[f] = r[f]; c = true; } }); return c;
+}
+/** Titres déjà connus de FPA, Playlist et Comité : complète ce qui manque. */
+async function ylbApply(){
+  if(!songAttributesLoaded) return 0; let n = 0, i = 0;
+  playlistTitles.concat(comiteTitles).forEach(t => { if(t && t.title && ylbFill(t.title, t.artist, getSongAttributes(t.title, t.artist))) n++; });
+  for(const k of Object.keys(songAttributes)){
+    const a = songAttributes[k]; if(a && a.label && a.label !== fpaLabelCase(a.label)){ a.label = fpaLabelCase(a.label); n++; }
+    if(a && !(a.label && a.genre && a.isrc)){ const [ar, ti] = k.split('|||'); if(ti && ar && ylbFill(ti, ar, a)) n++; }
+    if(++i % 400 === 0) await fpaYield();
+  }
+  if(n){
+    songAttributesSaveToStorage();
+    const f = document.activeElement; if(playlistPageOpen && !(f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName))) renderPlaylistPage();
+  }
+  return n;
+}
+/** Nouvelles lignes (import, semaine rouverte, airplay) : index puis attributs. */
+function ylbFeed(rows){ ylbAdd(rows); clearTimeout(ylb.t); ylb.t = setTimeout(() => { ylbApply().catch(e => console.warn('Labels Yacast', e)); erxLater(5000); }, 300); }
+/** Label à afficher pour un titre de la Playlist (page, PDF, Excel). */
+function playlistLabelFor(t){ return fpaLabelCase(getSongAttributes(t.title, t.artist).label || t.label || ylbFind(t.title, t.artist).label); }
+/** Au démarrage : reprend les semaines gardées sur ce poste, de la plus récente à la plus ancienne. */
+async function ylbStart(){
+  const t0 = Date.now(), wait = ms => new Promise(r => setTimeout(r, ms));
+  while(!songAttributesLoaded && Date.now() - t0 < 30000) await wait(300);
+  [airplayStore, liveAirplayStore].forEach(S => Object.values(S || {}).forEach(x => { if(x && x.data) ylbAdd(Object.entries(x.data).filter(([k]) => k.includes('|||')).map(e => e[1])); }));
+  ylbAdd(analyseRows); await analyseHistoryCacheLoad(); const H = analyseLoadHistory() || {};
+  for(const [st, w] of ['EUROPE2', 'RFM'].flatMap(st => (H[st] || []).slice().sort(analyseWeekCmp).reverse().map(w => [st, w]))){
+    const d = await analyseLoadWeekDetailLocal(st, w.weekLabel).catch(() => null); if(d && d.rows) ylbAdd(d.rows); await fpaYield(); }
+  // La synchro entre postes passe d'abord : on ne complète que des attributs à jour
+  while(DRIVE_SYNC_URL && (fpaSyncStatus.songAttributes || {}).state !== 'ok' && Date.now() - t0 < 60000) await wait(1000);
+  return ylbApply();
+}
+setTimeout(() => { ylbStart().catch(e => console.warn('Labels Yacast', e)).finally(() => erxLater(4000)); }, 6000);
+</script>
 <script id="fpaArtistCardJs">
-/* ══ Fiche Artiste Metrics (v30.401) ═══════════════════════════════════════
+/* ══ Fiche Artist Metrics (v30.401) ═══════════════════════════════════════
    Ouverte depuis la recherche (artistes seuls) ou le nom d'artiste de Song
    Metrics. Tout vient de ce que FPA possède déjà : catalogue de la recherche,
    vagues Call Out / OMT, airplay, programmation, classements et playlists,
@@ -60922,7 +61029,7 @@ function armShell(){
   if(armEl('modalArtist')) return; const m = document.createElement('div'); m.id = 'modalArtist'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-labelledby', 'armTitle');
   m.setAttribute('style', 'display:none;position:fixed;inset:0;background:rgba(11,29,58,.55);z-index:595;align-items:center;justify-content:center;padding:24px'); m.addEventListener('click', e => { if(e.target === m) armClose(); });
   const ic = p => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  m.innerHTML = `<div id="armCard"><div id="armHeader"><div id="armLogos"></div><div id="armKind">🎤 Artiste Metrics</div>
+  m.innerHTML = `<div id="armCard"><div id="armHeader"><div id="armLogos"></div><div id="armKind">🎤 Artist Metrics</div>
       <div id="armTop"><div id="armPhoto"></div><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:8px"><div id="armTitle"></div><a id="armPlay" href="#" target="_blank" rel="noopener" title="Écouter l'artiste sur Spotify" aria-label="Écouter l'artiste sur Spotify" data-html2canvas-ignore="true" onclick="return plyClick(event,this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></a></div><div id="armSub"></div><div id="armExportDate" style="display:none;font-size:11px;color:var(--muted);margin-top:4px"></div></div>
       <div id="armTools" data-html2canvas-ignore="true"><button type="button" class="arm-b" id="armShareBtn" aria-label="Partager" aria-haspopup="true" onclick="armShare(event)">${ic('<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/>')} <span>Partager</span></button><div id="armShareMenu" style="display:none"><button type="button" onclick="exportTevFiche('png','arm')">🖼️ Exporter en PNG</button><button type="button" onclick="exportTevFiche('pdf','arm')">📄 Exporter en PDF</button></div>
         <button type="button" class="arm-b" style="width:32px;padding:0;justify-content:center;font-size:16px" aria-label="Fermer" onclick="armClose()">×</button></div></div></div>
@@ -60937,18 +61044,24 @@ document.addEventListener('keydown', e => { if(e.key !== 'Escape' || !armShown()
 // Une fiche titre refermée laisse la fiche artiste ouverte derrière elle : la page du dessous reste immobile
 ['closeTitleEvolutionModal', 'closeHistChartModal'].forEach(n => { const f = window[n]; if(typeof f === 'function') window[n] = function(){ const r = f.apply(this, arguments); if(armShown()) document.body.style.overflow = 'hidden'; return r; }; });
 
-const ARM_SECS = [['tit', '🎵 Titres dans FPA'], ['co', '📋 Résultats Call Out'], ['om', '💗 Résultats OMT'], ['air', '📻 Airplay'], ['ant', '🎙️ Sur nos antennes'], ['dig', '🎧 Digital'], ['soc', '📣 Abonnés'], ['str', '📈 Streams Spotify'], ['new', '💿 Dernières sorties']];
+const ARM_SECS = [['tit', '🎵 Titres dans FPA'], ['co', '📋 Résultats Call Out'], ['om', '💗 Résultats OMT'], ['air', '📻 Airplay'], ['ant', '🎙️ Sur nos antennes'], ['dig', '🎧 Digital'], ['web', '🌐 Présence en digital'], ['soc', '📣 Abonnés'], ['str', '📈 Streams Spotify'], ['new', '💿 Dernières sorties']];
 async function armOpen(name){
   name = String(name || '').trim(); if(!armKey(name)) return; armShell(); const tok = ++arm.tok, live = () => arm.tok === tok;
-  Object.assign(arm, { name, key: armKey(name), st: ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2', more: {}, res: {}, T: {}, wk: null, ant: null, dz: null, live: false, G: [], tg: new Map() });
+  Object.assign(arm, { name, key: armKey(name), st: ACTIVE_STATION === 'RFM' ? 'RFM' : 'EUROPE2', more: {}, res: {}, T: {}, wk: null, ant: null, dz: null, live: false, G: [], tg: new Map(), web: false, w: null, dzP: null }); armEl('armBody').className = '';
   armEl('armTitle').textContent = titleCaseDisplay(name); armEl('armSub').textContent = ''; armEl('armPhoto').innerHTML = armInit(name);
   const pl = armEl('armPlay'); pl.href = 'https://open.spotify.com/search/' + encodeURIComponent(name); pl.dataset.plyT = ''; pl.dataset.plyA = name;
   try{ populateTevLogosRow(); armEl('armLogos').innerHTML = armEl('tevLogosRow').innerHTML; }catch(e){}
   armEl('armBody').innerHTML = `<div id="armKpi"></div>` + ARM_SECS.map(([k, l]) => `<section class="arm-sec" id="armS_${k}"><div class="arm-h">${l}<span id="armH_${k}"></span></div><div id="armC_${k}"><div class="arm-m">⏳ Chargement…</div></div></section>`).join('');
   armEl('modalArtist').style.display = 'flex'; document.body.style.overflow = 'hidden'; armEl('armBody').scrollTop = 0;
   if(!arm.ix.arts.size) await fqBuild(); if(!live()) return;
-  const step = f => { try{ f(); }catch(e){ console.warn('Artiste Metrics', e); } }, job = p => p.catch(e => console.warn('Artiste Metrics', e));
-  armCollect(); step(armTitles); step(armAir); step(armDigital); step(armTiles);
+  const step = f => { try{ f(); }catch(e){ console.warn('Artist Metrics', e); } }, job = p => p.catch(e => console.warn('Artist Metrics', e));
+  armCollect();
+  if(!arm.G.length){   // absent de FPA : les signaux du web prennent la place des résultats
+    arm.web = true; armEl('armBody').className = 'web'; armTiles();
+    armEl('armKpi').insertAdjacentHTML('afterend', '<div class="arm-now" id="armAbs" style="margin-bottom:4px"><b>Absent de FPA.</b> Aucun titre de cet artiste dans la recherche, la programmation, l\'airplay ou les classements relevés. Voici ce que l\'on trouve sur le web.</div>');
+    await Promise.all([job(armSocial(live)), job(armWeb(live)), job(armStreams(live))]); return;
+  }
+  step(armTitles); step(armAir); step(armDigital); step(armTiles);
   await new Promise(r => setTimeout(r, 0)); if(!live()) return;   // la fenêtre s'affiche avant les calculs de recherche
   step(armCo); step(armOm); step(armTitles); step(armTiles);
   await Promise.all([job(armWeeks(live)), job(armAntenne(live)), job(armSocial(live)), job(armStreams(live)), job(armMoves(live))]);
@@ -60962,7 +61075,7 @@ const armMore = (k, L, n, fn, l) => L.length > n && !arm.more[k] ? `<button type
 const armRow = (t, a) => `<tr data-evotitle="${evoAttr(t, a)}" onclick="openTitleEvolutionModal(this)" title="Ouvrir la fiche Song Metrics">`;
 const armTbl = (head, rows, foot, cls) => `<div class="arm-x${cls || ''}"><table class="arm-tb"><thead>${head}</thead><tbody>${rows}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
 /** Titre, et les autres artistes crédités quand il n'est pas seul. */
-function armCell(t, a, extra){ const o = armCred(a || '', t).filter(c => c.k !== arm.key).map(c => armTC(c.n)); return `<td class="t"><div class="arm-t">${armTC(t)}</div>${o.length || extra ? `<div class="arm-a">${extra || ''}${o.length ? 'avec ' + o.join(', ') : ''}</div>` : ''}</td>`; }
+function armCell(t, a, extra, lab){ const o = armCred(a || '', t).filter(c => c.k !== arm.key).map(c => armTC(c.n)), x = [o.length ? 'avec ' + o.join(', ') : '', lab ? escHtml(fpaLabelCase(lab)) : ''].filter(Boolean).join(' · '); return `<td class="t"><div class="arm-t">${armTC(t)}</div>${x || extra ? `<div class="arm-a">${extra || ''}${x}</div>` : ''}</td>`; }
 
 /* ── Titres de l'artiste ── */
 function armCollect(){
@@ -60982,7 +61095,7 @@ function armTitles(){
   const chips = g => { const S = [...g.src.entries()].sort((a, b) => b[1].w - a[1].w); return S.slice(0, 5).map(([l, x]) => `<span class="fq-c ${x.cls}" title="${escHtml(x.info || '')}">${escHtml(l.trim())}</span>`).join('') + (S.length > 5 ? `<span class="fq-c" title="${escHtml(S.slice(5).map(s => s[0].trim()).join(' · '))}">+${S.length - 5}</span>` : ''); };
   const R = arm.res[arm.st], cum = (g, f) => { const v = g.E.map(e => (getSongDiffusion(e.t, e.a) || {})[f]).filter(n => n != null); return v.length ? Math.max(...v) : null; };
   const rows = armCut('tit', L, 12).map(g => { let age = ''; try{ age = fpaAgeBadgeHtml(fpaSongAge(g.t, g.a), { small: true }); }catch(e){} const f = getTitleFormat(g.t, g.a, arm.st), fit = R && R.fit.get(g.k), e2 = cum(g, 'europe2'), rf = cum(g, 'rfm');
-    return armRow(g.t, g.a) + `<td class="i" onclick="event.stopPropagation()">${spotifyLink(g.a, g.t)}</td><td class="i" data-html2canvas-ignore="true" onclick="event.stopPropagation()">${comiteCheckbox(g.t, g.a)}</td>${armCell(g.t, g.a, age + (f && FMT_VALUES[f] ? `<span class="arm-f" style="background:${FMT_VALUES[f].bg};color:${FMT_VALUES[f].fg}">${FMT_VALUES[f].label}</span>` : ''))}<td class="s">${chips(g)}</td><td class="n g">${fpaColorize('fit', fit, armN(fit))}</td><td class="n g">${armN(e2)}</td><td class="n">${armN(rf)}</td></tr>`; }).join('');
+    return armRow(g.t, g.a) + `<td class="i" onclick="event.stopPropagation()">${spotifyLink(g.a, g.t)}</td><td class="i" data-html2canvas-ignore="true" onclick="event.stopPropagation()">${comiteCheckbox(g.t, g.a)}</td>${armCell(g.t, g.a, age + (f && FMT_VALUES[f] ? `<span class="arm-f" style="background:${FMT_VALUES[f].bg};color:${FMT_VALUES[f].fg}">${FMT_VALUES[f].label}</span>` : ''), g.E.map(e => (songAttributes[comiteKey(e.t, e.a)] || {}).label).find(Boolean) || ylbFind(g.t, g.a).label)}<td class="s">${chips(g)}</td><td class="n g">${fpaColorize('fit', fit, armN(fit))}</td><td class="n g">${armN(e2)}</td><td class="n">${armN(rf)}</td></tr>`; }).join('');
   armPut('tit', armTbl(`<tr><th rowspan="2" class="i"></th><th rowspan="2" class="i" data-html2canvas-ignore="true"></th><th rowspan="2" class="t">Titre</th><th rowspan="2" class="s">Présent dans</th><th rowspan="2" class="n g">Fit</th><th colspan="2" class="n g" title="Passages cumulés donnés par l'institut dans les fichiers Call Out et OMT">Passages cumulés</th></tr><tr><th class="n g">Europe 2</th><th class="n">RFM</th></tr>`, rows, '', ' free') + armMore('tit', L, 12, 'armTitles'), armPl(L.length, 'titre'));
 }
 
@@ -61127,10 +61240,11 @@ async function armMoves(live){
 function armSocPaint(){
   const ed = armEl('socEdit102'); if(!armShown() || (ed && ed.innerHTML)) return; const s = rsxStats(arm.name), d = rsx.dz[arm.name]; soc.names[102] = arm.name; arm.T.soc = s;
   armPut('soc', socCardHtml(arm.name, 102, arm.err) + rsxCurves(s.rec) + rsxFollowBtn(arm.name), [s.tot != null ? `<b>${rsxF(s.tot)}</b> au total` : '', s.g != null ? rsxPct(s.g) + ' en 30 jours' : '', d ? rsxF(d.nb_fan) + ' fans Deezer' : ''].filter(Boolean).join(' · '));
+  if(arm.web && s.rec && s.rec.q) armWiki(s.rec.q);
   const r = s.rec || {}; armEl('armSub').textContent = r.desc ? r.desc[0].toUpperCase() + r.desc.slice(1) : ''; armTiles();
 }
 async function armSocial(live){
-  const name = arm.name; arm.err = false; armDeezer(live, name);
+  const name = arm.name; arm.err = false; arm.dzP = armDeezer(live, name);
   await Promise.race([soc.pulled || (soc.pulled = socPull()), new Promise(r => setTimeout(r, 2500))]); await socReady(); if(!live()) return;
   try{ await socLoad(name); }catch(e){ arm.err = true; } if(!live()) return; armSocPaint();
   // Laissé 3 s, comme Song Metrics : une fiche seulement survolée ne consomme pas le crédit gratuit
@@ -61146,6 +61260,7 @@ async function armDeezer(live, name){
     if(armEl('socCard102')) armSocPaint();
     const r = await fqDeezer('artist/' + d.id + '/albums', { limit: 100 }); if(!live()) return;
     const seen = new Set(), L = (r.data || []).filter(x => /^[12]\d{3}-\d\d-\d\d$/.test(x.release_date || '')).sort((a, b) => b.release_date.localeCompare(a.release_date)).filter(x => { const k = armTk(x.title) + x.record_type; return !seen.has(k) && seen.add(k); }).slice(0, 6);
+    arm.T.rel = L[0] || null; if(arm.web) armTiles();
     if(!L.length){ no('Aucune sortie datée sur Deezer.'); return; } const TY = { single: 'Single', ep: 'EP', album: 'Album' };
     armPut('new', `<div class="arm-new">${L.map(x => { const g = x.record_type !== 'album' && arm.tg.get(armTk(x.title)), url = /^https:\/\/www\.deezer\.com\//.test(x.link || '') ? x.link : 'https://www.deezer.com/album/' + (+x.id || 0); return `<a href="${escHtml(url)}" target="_blank" rel="noopener">${x.cover_medium ? `<img src="${escHtml(x.cover_medium)}" alt="" loading="lazy" crossorigin="anonymous" onerror="this.remove()">` : ''}<div><b>${escHtml(x.title)}</b><div class="arm-m">${TY[x.record_type] || 'Sortie'} · ${fqDate(x.release_date)}</div>${g ? '<span class="fq-c pl">dans FPA</span>' : ''}</div></a>`; }).join('')}</div>`, 'Deezer');
   }catch(e){ no('Deezer ne répond pas.'); }
@@ -61163,7 +61278,7 @@ const armBig = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Md' : 
 function armGo(k){ const e = armEl('armS_' + k), b = armEl('armBody'); if(!e) return; const c = armEl('armCard'), S = b.scrollHeight > b.clientHeight + 2 ? b : c; S.scrollTo({ top: S.scrollTop + e.getBoundingClientRect().top - S.getBoundingClientRect().top - 10, behavior: 'smooth' }); }
 function armTiles(){
   const el = armEl('armKpi'); if(!el) return; const T = arm.T, R = arm.res[arm.st], two = L => [0, 1].map(i => armAvg(L.map(r => r.v[i]))), X = [], add = (k, l, v, s) => X.push(`<button type="button" onclick="armGo('${k}')"><span>${l}</span><b>${v}</b><small>${s || '&nbsp;'}</small></button>`);
-  const pl = ['E2', 'RFM'].map(s => [s, arm.G.filter(g => g.src.has('Playlist ' + s)).length]).filter(x => x[1]); add('tit', 'Titres dans FPA', armN(arm.G.length), pl.length ? 'en playlist : ' + pl.map(x => x[1] + ' ' + x[0]).join(', ') : 'aucun en playlist');
+  const pl = ['E2', 'RFM'].map(s => [s, arm.G.filter(g => g.src.has('Playlist ' + s)).length]).filter(x => x[1]); if(!arm.web) add('tit', 'Titres dans FPA', armN(arm.G.length), pl.length ? 'en playlist : ' + pl.map(x => x[1] + ' ' + x[0]).join(', ') : 'aucun en playlist');
   const duo = v => `${fpaColorize(v[2], v[0], armN(v[0]))}<i>Ens.</i> ${fpaColorize(v[2], v[1], armN(v[1]))}<i>P1</i>`;
   if(R && R.co.length) add('co', 'Pot Score moyen', duo([...two(R.co), 'pot']), `${armPl(R.co.length, 'titre')} ${ARM_ST[arm.st]}${R.ref.potTous != null ? `, station ${armN(R.ref.potTous)}` : ''}`);
   if(R && R.om.length) add('om', 'Fam Score moyen', duo([...two(R.om), 'fam']), `${armPl(R.om.length, 'titre')} ${ARM_ST[arm.st]}${R.ref.famTous != null ? `, station ${armN(R.ref.famTous)}` : ''}`);
@@ -61171,6 +61286,7 @@ function armTiles(){
   if(T.dig) { const D = T.dig, n = D.top + D.pl + D.ra; add('dig', 'Tops et playlists', n ? armN(n) : '—', [D.top ? armPl(D.top, 'top') : '', D.pl ? armPl(D.pl, 'playlist') : '', D.ra ? armPl(D.ra, 'radio') : ''].filter(Boolean).join(', ') + (D.best ? '<br>' + escHtml(D.best) : '')); };
   if(T.soc && T.soc.tot != null) add('soc', 'Abonnés', rsxF(T.soc.tot), T.soc.g != null ? rsxPct(T.soc.g) + ' en 30 jours' : 'tous réseaux');
   if(T.str) add('str', 'Streams par jour', rsxF(T.str.day), armBig(T.str.tot) + ' au total');
+  if(arm.web){ const W = arm.w || {}; if(W.dz) add('web', 'Fans Deezer', rsxF(W.dz.nb_fan), W.pl && W.pl.length ? armPl(W.pl.length, 'playlist') + ' de la rédaction' : ''); if(W.wk) add('web', 'Vues Wikipédia', rsxF(W.wk.n), (W.wk.l === 'fr' ? 'en 30 jours' : 'page anglaise, 30 jours') + (W.wk.p > 30 ? ', ' + rsxPct((W.wk.n - W.wk.p) / W.wk.p * 100) : '')); if(W.ge) add('web', 'Vues Genius', rsxF(W.ge.pv), armTC(W.ge.title)); if(T.rel) add('new', 'Dernière sortie', fqDate(T.rel.release_date).replace(/ \d{4}$/, ''), escHtml(T.rel.title)); }
   el.innerHTML = X.join('');
 }
 
@@ -61180,9 +61296,149 @@ function armFromSong(ev){
   const a = (tevMemCur && tevMemCur.artist) || el.textContent, N = armCred(a, (tevMemCur && tevMemCur.title) || '').map(c => (arm.ix.arts.get(c.k) || c).n); arm.pick = N.length ? N : [a];
   if(arm.pick.length < 2){ armPickGo(0); return; }
   const o = armEl('armPick'); if(o){ o.remove(); return; } const p = document.createElement('div'), r = el.getBoundingClientRect(); p.id = 'armPick'; p.style.left = Math.min(r.left, innerWidth - 220) + 'px'; p.style.top = (r.bottom + 5) + 'px';
-  p.innerHTML = '<div class="arm-m">Artiste Metrics</div>' + arm.pick.map((n, i) => `<button type="button" onclick="armPickGo(${i})">${armTC(n)}</button>`).join(''); document.body.appendChild(p); p.querySelector('button').focus();
+  p.innerHTML = '<div class="arm-m">Artist Metrics</div>' + arm.pick.map((n, i) => `<button type="button" onclick="armPickGo(${i})">${armTC(n)}</button>`).join(''); document.body.appendChild(p); p.querySelector('button').focus();
 }
 function armPickGo(i){ const n = arm.pick[i], p = armEl('armPick'); if(p) p.remove(); closeTitleEvolutionModal(); armOpen(n); }
+</script>
+<script id="fpaEraJs">
+/* ══ Era : dates de sortie recherchées en tâche de fond (v30.403) ══════════
+   L'Era venait surtout de l'ISRC, et la date de sortie n'était cherchée qu'à
+   l'import d'une programmation, un titre toutes les 3 secondes, file perdue dès
+   qu'on fermait FPA. Ici, dès l'ouverture puis après chaque import, les titres
+   dont l'Era manque ou n'est qu'estimée sont cherchés sur Deezer : Playlist et
+   antenne d'abord, archives ensuite. Reprise automatique d'une session à l'autre. */
+const erx = { q: [], left: 0, busy: false, ko: 0, dec: 0, t: 0 };
+const erxDay = () => new Date().toISOString().slice(0, 10);
+/** Era absente ou estimée, sans date de sortie, et pas cherchée depuis 45 jours ? */
+function erxNeed(title, artist, isrc){
+  const a = songAttributes[comiteKey(title, artist)];
+  if(a && (a.ageCls || a.releaseDate || (a.erxAt && Date.now() - Date.parse(a.erxAt) < 45 * 86400000))) return false;
+  const g = fpaSongAgeCore(title, artist, isrc); return !g || g.approx;
+}
+async function erxFill(){
+  const Q = [], seen = new Set(); let i = 0;
+  const add = async (L, t, a, s) => { for(const x of L || []){ if(!x) continue; const T = x[t], A = x[a]; if(!T || !A) continue; const k = comiteKey(T, A); if(seen.has(k)) continue; seen.add(k); if(erxNeed(T, A, x[s])) Q.push({ t: T, a: A, i: x[s] || '' }); if(++i % 150 === 0) await fpaYield(); } };
+  await add(playlistTitles.concat(comiteTitles), 'title', 'artist', 'isrc'); await add(analyseRows, 'title', 'artist', 'isrc');
+  for(const S of [airplayStore, liveAirplayStore]) for(const x of Object.values(S || {})) if(x && x.data) await add(Object.entries(x.data).filter(([k]) => k.includes('|||')).map(e => e[1]), 'title', 'artist', 'isrc');
+  try{ await dailyProgLoad(); for(const st of ['EUROPE2', 'RFM']) for(const d of Object.keys((dailyProgStore || {})[st] || {}).sort().slice(-21).reverse()) await add(dailyProgStore[st][d].items, 'title', 'artist', 'isrc'); }catch(e){}
+  await add([...ylb.T.values()], 'title', 'artist', 'isrc');
+  return Q;
+}
+/** Date de sortie d'un titre. Par ISRC si Yacast l'a donné, sinon par titre et artiste ; la plus ancienne version l'emporte. */
+async function erxLook(it){
+  const a = getSongAttributes(it.t, it.a), isrc = airplayCleanIsrc(it.i) || airplayCleanIsrc(a.isrc), C = [];
+  if(isrc && !a.isrcLookupAt){ await deezerRateGate(); const d = await fetchDeezerByIsrc(isrc); if(d.failed) throw new Error('Deezer'); a.isrcLookupAt = erxDay(); if(d.releaseDate) C.push({ rel: d.releaseDate, i: isrc }); }
+  if(!C.length){
+    const art = (armCred(it.a, it.t)[0] || {}).n || it.a, tt = it.t.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, ' ').replace(/"/g, ' ').replace(/\s+/g, ' ').trim() || it.t; let R = [];
+    for(const q of [`artist:"${art.replace(/"/g, ' ')}" track:"${tt}"`, `${art} ${tt}`]){
+      await deezerRateGate(); const r = await fqDeezer('search', { q, limit: 15 });
+      R = (r.data || []).filter(x => x && x.artist && fpaTitleSim(x.title, it.t) >= .9 && isrcArtistMatch(x.artist.name, it.a)); if(R.length) break;
+    }
+    for(const x of R.slice(0, 3)){ await deezerRateGate(); try{ const d = await fqDeezer('track/' + x.id, {}); C.push({ rel: [d.release_date, d.album && d.album.release_date].filter(Boolean).sort()[0], i: airplayCleanIsrc(d.isrc) }); }catch(e){} }
+  }
+  const Y0 = new Date().getFullYear(), yr = d => /^\d{4}-\d\d-\d\d$/.test(d || '') && !/^(0000|1900|1970-01-01)/.test(d) && +d.slice(0, 4) >= 1930 && +d.slice(0, 4) <= Y0 + 1 ? +d.slice(0, 4) : null;
+  C.forEach(c => { c.y = yr(c.rel); c.iy = isrcYearOf(c.i); }); const Y = Math.min(...C.flatMap(c => [c.y, c.iy]).filter(Boolean));
+  a.erxAt = erxDay(); if(!isFinite(Y)) return false;
+  const rel = C.filter(c => c.y && c.y <= Y + 1).map(c => c.rel).sort()[0], src = C.find(c => c.iy === Y);
+  if(rel && !a.releaseDate) a.releaseDate = rel; else if(!rel && src && !a.isrc) a.isrcDz = src.i;   // réédition : seule l'année d'origine compte
+  if(!a.decade || a.decade === 'Inconnue'){ a.decade = Math.floor(Y / 10) * 10 + 's'; erx.dec++; }
+  return true;
+}
+async function erxStart(){
+  if(erx.busy || !songAttributesLoaded || !isAdmin() || navigator.onLine === false) return; erx.busy = true; let n = 0, stop = false;
+  try{
+    erx.q = await erxFill(); erx.left = erx.q.length; erxPaint();
+    const work = async () => { while(erx.q.length && !stop){ const it = erx.q.shift();
+      try{ await erxLook(it); erx.ko = 0; erx.left--; }catch(e){ it.k = (it.k || 0) + 1; if(it.k < 3) erx.q.push(it); else erx.left--; if(++erx.ko > 5) stop = true; await new Promise(r => setTimeout(r, 1500)); continue; }
+      if(++n % 15 === 0){ songAttributesSaveToStorage(n % 1500 !== 0); erxPaint(); } } };   // Drive : un envoi groupé, pas un par titre
+    if(erx.q.length) await Promise.all([work(), work()]);
+  }catch(e){ console.warn('Era', e); }
+  erx.busy = false; if(!stop) erx.left = 0; if(n) songAttributesSaveToStorage(); erxPaint();
+  if(n) try{ ageWeekCache.clear(); Object.keys(clEraCache).forEach(k => delete clEraCache[k]); if(analysePageOpen) renderAnalyseAgeShare(); }catch(e){}   // carte « Era de la semaine »
+  if(stop){ erx.ko = 0; erxLater(300000); }   // Deezer ne répond plus : on reprend dans 5 minutes
+  else if(erx.dec && Date.now() - lastArchiveDecadeRecalcAt > 600000 && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')){ erx.dec = 0; lastArchiveDecadeRecalcAt = Date.now(); analyseRefreshArchivedGenreDecadeStats().catch(() => {}); }
+}
+function erxLater(ms){ clearTimeout(erx.t); erx.t = setTimeout(() => { if(erx.busy) erxLater(60000); else erxStart(); }, ms); }
+/* ── Affichage : un badge Era qui se met à jour sur place, sans redessiner la page ── */
+function erxInner(t, a, d, i){ const g = fpaSongAge(t, a, i || null, d || null); return g ? fpaAgeBadgeHtml(g, { small: true, title: t, artist: a }) : fpaEraEmptyBadgeHtml(t, a, true); }
+function erxBadge(t, a, d, i){ let h = ''; try{ h = erxInner(t, a, d, i); }catch(e){} return `<span data-erx="${escHtml(JSON.stringify([t, a, d || '', i || '']))}">${h}</span> `; }
+function erxPaint(key){
+  document.querySelectorAll('[data-erx]').forEach(el => { try{ const x = JSON.parse(el.dataset.erx); if(key && comiteKey(x[0], x[1]) !== key) return; const h = erxInner(...x); if(el._h !== h){ el._h = h; el.innerHTML = h; } }catch(e){} });
+  const s = document.getElementById('erxStat'); if(!s) return; const m = anBadgesMode(), R = analyseRows || [];
+  if((m !== 'era' && m !== 'both') || !R.length){ s.textContent = ''; return; }
+  const d = anEraDate(), ok = R.filter(r => { try{ return fpaSongAge(r.title, r.artist, r.isrc || null, d); }catch(e){ return false; } }).length;
+  s.textContent = `Era connue : ${ok} sur ${R.length}` + (erx.busy && erx.left ? `, recherche en cours (${erx.left} titre${erx.left > 1 ? 's' : ''} à vérifier)` : '');
+}
+/* ── Prog hebdo : badges Format, Era, les deux ou aucun (mémorisé par radio, comme la Prog quotidienne) ── */
+const AN_BADGES_KEY = 'fpa_an_badges_v1';
+function anBadgesAll(){ try{ return JSON.parse(localStorage.getItem(AN_BADGES_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function anBadgesMode(){ return anBadgesAll()[analyseStationKey()] || 'fmt'; }
+function anBadgesSet(v){ const o = anBadgesAll(); o[analyseStationKey()] = v; try{ localStorage.setItem(AN_BADGES_KEY, JSON.stringify(o)); }catch(e){} renderAnalyseTableBody(); anBadgesUi(); }
+function anEraDate(){ const m = analyseWeekMeta || {}; return m.weekStart || m.weekEnd || null; }
+function anBadgesUi(){
+  const el = document.getElementById('anBadgesSel'); if(!el) return; const m = anBadgesMode();
+  el.innerHTML = `<label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text2)">Badge <select onchange="anBadgesSet(this.value)" title="Badge affiché sous chaque titre (mémorisé pour cette radio)" style="font-size:12px;font-weight:700;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);color:var(--navy);background:var(--white)">${[['fmt', 'Format'], ['era', 'Era'], ['both', 'Era + Format'], ['none', 'Aucun']].map(([v, l]) => `<option value="${v}"${v === m ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  setTimeout(erxPaint, 0);
+}
+function anRowBadges(r, m){ return (m === 'era' || m === 'both' ? erxBadge(r.title, r.artist, anEraDate(), r.isrc) : '') + (m === 'fmt' || m === 'both' ? formatBadgeHtml(r.title, r.artist) : ''); }
+</script>
+<script id="fpaArtistWebJs">
+/* ══ Artist Metrics d'un artiste absent de FPA (v30.403) ═══════════════════
+   La recherche propose les artistes trouvés sur Deezer ; la fiche réunit alors
+   les signaux disponibles sur le web : Deezer, Wikipédia, Genius, streams
+   Spotify, réseaux sociaux et dernières sorties. */
+const awb = { c: new Map(), t: 0 };
+/** Artistes à proposer sous les résultats FPA. exact : seul le nom complet compte (d'autres résultats existent déjà). */
+function awbRows(q, A, exact){
+  const nq = norm(q), k = armKey(q); if(nq.length < 3 || A.some(x => x.nn === nq || x.k === k)) return [];
+  if(!awb.c.has(nq)){
+    clearTimeout(awb.t); awb.t = setTimeout(async () => {
+      let L = []; try{ L = ((await fqDeezer('search/artist', { q, limit: 10 })).data || []).filter(x => x && x.name && fqOk(q, x.name)); }catch(e){}
+      const S = new Set(); awb.c.set(nq, L.sort((a, b) => (armKey(b.name) === k) - (armKey(a.name) === k) || b.nb_fan - a.nb_fan).filter(x => { const z = armKey(x.name); return z && !S.has(z) && S.add(z); }));
+      if(fq.inp && fqOpen() && !fq.web && norm(fq.inp.value) === nq) fqRender();
+    }, 450); return exact ? [] : [{ wait: true }];
+  }
+  let L = awb.c.get(nq).filter(x => !arm.ix.arts.has(armKey(x.name))); if(exact) L = L.filter(x => armKey(x.name) === k);
+  const R = L.slice(0, exact ? 1 : 4).map(x => ({ web: true, dz: x, art: { n: x.name, nn: norm(x.name), k: armKey(x.name) } }));
+  return R.length || exact ? R : [{ web: true, art: { n: q, nn: nq, k } }];
+}
+function awbRowHtml(e, i){
+  if(e.wait) return '<div class="fq-foot" style="font-size:12px;color:var(--muted)">⏳ Recherche de l\'artiste sur le web…</div>';
+  const d = e.dz, pic = d && d.picture_small && !/\/artist\/\//.test(d.picture_small);
+  return `<button type="button" class="fq-row art${i === fq.sel ? ' on' : ''}" onclick="fqPick(${i})" title="Ouvrir la fiche Artist Metrics"><span class="fq-ic">${pic ? `<img src="${escHtml(d.picture_small)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">` : '🌐'}</span><span style="min-width:0"><span class="fq-t" style="display:block">${escHtml(titleCaseDisplay(e.art.n))}</span><span class="fq-a" style="display:block">Absent de FPA · ${d ? rsxF(d.nb_fan) + ' fans Deezer' : 'chercher sur le web'}</span></span></button>`;
+}
+/* ── Présence en digital ── */
+async function armWeb(live){
+  const name = arm.name, W = arm.w = { dz: null }, has = a => isrcArtistMatch(a || '', name); armWebPaint();
+  const dz = (async () => {
+    await arm.dzP; if(!live()) return; const d = rsx.dz[name]; W.dz = d || false; if(!d){ armWebPaint(); return; }
+    const [t, p] = await Promise.all([fqDeezer('artist/' + d.id + '/top', { limit: 10 }).catch(() => null), fqDeezer('artist/' + d.id + '/playlists', { limit: 50 }).catch(() => null)]); if(!live()) return;
+    W.top = ((t && t.data) || []).filter(x => x && x.title).slice(0, 8); W.pl = ((p && p.data) || []).filter(x => x && x.title && /^deezer\b/i.test((x.user && x.user.name) || '')); armWebPaint();
+  })();
+  const ge = (async () => { if(!dailyGasUrl()) return; const r = await genCall('/api/search/song', { q: name, per_page: 10 }); if(!live()) return;
+    W.ge = (((r.sections || [])[0] || {}).hits || []).map(x => genSongFrom(x)).filter(x => x && x.pv != null && has(x.artist)).sort((a, b) => b.pv - a.pv)[0] || null; armWebPaint(); })().catch(() => {});
+  await dz; await ge; if(live()){ W.end = true; armWebPaint(); }
+}
+/** Pages vues sur Wikipédia : 30 derniers jours, comparés aux 30 précédents. */
+async function armWiki(qid){
+  if(!/^Q\d+$/.test(qid || '') || !arm.w || arm.w.wkQ === qid) return; const W = arm.w, tok = arm.tok; W.wkQ = qid;
+  try{
+    const s = ((await (await fetch('https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&sitefilter=frwiki%7Cenwiki&format=json&origin=*&ids=' + qid)).json()).entities || {})[qid].sitelinks || {}, l = s.frwiki ? 'fr' : s.enwiki ? 'en' : ''; if(!l) return;
+    const t = s[l + 'wiki'].title, D = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    const I = (await (await fetch(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/${l}.wikipedia/all-access/user/${encodeURIComponent(t.replace(/ /g, '_'))}/daily/${D(61)}/${D(2)}`)).json()).items || []; if(!I.length || tok !== arm.tok) return;
+    const c = D(31), sum = f => I.filter(f).reduce((n, x) => n + x.views, 0); W.wk = { l, t, n: sum(x => x.timestamp.slice(0, 8) > c), p: sum(x => x.timestamp.slice(0, 8) <= c) }; armWebPaint(); armTiles();
+  }catch(e){}
+}
+function armWebPaint(){
+  const W = arm.w; if(!W || !arm.web || !armShown()) return; const e = encodeURIComponent(arm.name);
+  const top = (W.top || []).length ? `<div class="arm-s" style="margin-top:0">Ses titres les plus populaires sur Deezer</div>` + armTbl('<tr><th class="i"></th><th class="i" data-html2canvas-ignore="true"></th><th class="t">Titre</th><th class="w g">Popularité</th></tr>',
+    W.top.map(x => armRow(x.title, x.artist && x.artist.name || arm.name) + `<td class="i" onclick="event.stopPropagation()">${spotifyLink(arm.name, x.title)}</td><td class="i" data-html2canvas-ignore="true" onclick="event.stopPropagation()">${comiteCheckbox(x.title, arm.name)}</td>${armCell(x.title, arm.name)}<td class="w g"><div style="display:flex;align-items:center;gap:9px"><i style="display:block;width:110px;height:7px;border-radius:4px;background:var(--bg);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, Math.round((x.rank || 0) / 10000))}%;background:var(--cyan)"></i></i><b style="color:var(--navy)">${Math.round((x.rank || 0) / 10000)}</b><span class="arm-m">sur 100</span></div></td></tr>`).join(''), '', ' free') : '';
+  const pl = (W.pl || []).length ? `<div class="arm-s" style="margin-top:16px">Dans ces playlists Deezer</div><div style="display:flex;flex-wrap:wrap;gap:6px">${W.pl.slice(0, 14).map(p => `<span class="arm-c" style="cursor:default">${escHtml(p.title)}</span>`).join('')}${W.pl.length > 14 ? `<span class="arm-m">+${W.pl.length - 14}</span>` : ''}</div>` : '';
+  const ln = (u, l) => `<a class="fq-l" target="_blank" rel="noopener" href="${u}${e}">${l} ↗</a>`;
+  armPut('web', (top || pl ? '' : W.end ? armNone(W.dz ? 'Aucun titre populaire sur Deezer pour le moment.' : 'Artiste non trouvé sur Deezer.') : '<div class="arm-m">⏳ Recherche sur le web…</div>') + top + pl
+    + `<div class="arm-m" style="margin-top:14px" data-html2canvas-ignore="true">Vérifier sur : ${ln('https://open.spotify.com/search/', 'Spotify')}${ln('https://www.tiktok.com/search?q=', 'TikTok')}${ln('https://www.shazam.com/fr/search?term=', 'Shazam')}${ln('https://www.instagram.com/explore/search/keyword/?q=', 'Instagram')}${ln('https://www.youtube.com/results?search_query=', 'YouTube')}${ln('https://www.google.com/search?q=', 'Google')}</div>`);
+  armTiles();
+}
 </script>
 <script id="fpaRadioMovesJs">
 /* Le résumé des entrées et sorties suit l'onglet affiché dans Classements */
