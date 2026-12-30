@@ -5007,8 +5007,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.423';
-const FPA_BUILD_ISO = '2026-12-30T16:27:57Z';
+const FPA_VERSION   = 'v30.425';
+const FPA_BUILD_ISO = '2026-12-30T17:15:47Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49585,7 +49585,7 @@ async function dailyProgHandleFiles(input){
     try{
       const buf = await f.arrayBuffer();
       const res = await dailyProgParseAnyFile(buf, f.name, st);
-      dailyProgStore[st][res.date] = { station: st, date: res.date, fileName: f.name, importedAt: new Date().toISOString(), items: res.items, excluded: res.excluded, decro: res.decro || 0, slots: res.slots || [] };
+      dailyProgStore[st][res.date] = { station: st, date: res.date, fileName: f.name, importedAt: new Date().toISOString(), items: res.items, excluded: res.excluded, decro: res.decro || 0, slots: res.slots || [], source: 'manuel' };
       ok.push(res.date);
     }catch(e){
       console.warn('Programmation quotidienne —', f.name, e);
@@ -49935,7 +49935,7 @@ async function dailyProgRenderNow(){
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           ${navBtn(prevD, '‹', 'Journée précédente')}${daySelect}${navBtn(nextD, '›', 'Journée suivante')}
-          <span style="font-size:11px;color:var(--muted)">${day.items.length} diffusions musicales · ${day.excluded || 0} éléments écartés${day.decro ? ' (dont ' + day.decro + ' titres de décrochage)' : ''}</span>
+          <span style="font-size:11px;color:var(--muted)">${day.items.length} diffusions musicales · ${day.excluded || 0} éléments écartés${day.decro ? ' (dont ' + day.decro + ' titres de décrochage)' : ''}${day.fixedAt ? ` · <b style="color:#15803d" title="Fichier : ${escHtml(day.fileName || '')}">version corrigée, reçue le ${new Date(day.fixedAt).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}</b>` : ''}</span>
           ${typeof fpaRefTargetToggleHtml === 'function' ? '<span style="margin-left:auto">' + fpaRefTargetToggleHtml(false) + '</span>' : ''}
           <button onclick="dailyCheckRun()" title="Contrôle de la journée : séparation artistes, heures sous la moyenne, formats… (règles réglables)" style="font-size:11.5px;padding:6px 14px;border-radius:8px;background:var(--navy);border:1.5px solid var(--navy);color:#fff;font-weight:800;cursor:pointer">✅ Check</button>
           <button onclick="dailyCheckOpenSettings()" title="Paramètres du Check : critères, seuils, enchaînements, historique" style="font-size:11.5px;padding:6px 10px;border-radius:8px;background:var(--white);border:1.5px solid var(--border);color:var(--navy);font-weight:800;cursor:pointer">⚙</button>
@@ -51218,7 +51218,7 @@ function dailyCheckResetSettings(){ dailyCheckSaveSettings({}); dailyCheckOpenSe
 /* ══════════════════════════════════════════════════════════════════════
    SYNCHRONISATION : Gmail → Drive → tous les postes
    • Le script Apps Script « FPA_Conducteurs_Gmail.gs » relève chaque jour à
-     18h les mails « PROG du … » et range les .xls dans un dossier Drive.
+     8h et à 19h les mails « PROG du … » et range les .xls dans un dossier Drive.
    • FPA lit ce dossier (URL du script, réglage « Import automatique »),
      décode chaque nouveau conducteur avec le lecteur de la station, puis
      publie la journée décodée (légère) dans Drive Sync — clés
@@ -51323,18 +51323,34 @@ async function dailyProgPushDays(st, dates){
     const day = dailyProgStore[st][d];
     if(!day) continue;
     try{
-      await driveCall('save', 'daily_prog_' + st + '_' + d, JSON.stringify({ station: st, date: d, fileName: day.fileName, importedAt: day.importedAt, excluded: day.excluded, items: day.items, slots: day.slots || [] }));
+      await driveCall('save', 'daily_prog_' + st + '_' + d, JSON.stringify({ station: st, date: d, fileName: day.fileName, importedAt: day.importedAt, excluded: day.excluded, items: day.items, slots: day.slots || [], source: day.source, fileId: day.fileId, mailDate: day.mailDate, mailAt: day.mailAt, fileAt: day.fileAt, fixedAt: day.fixedAt, skipIds: day.skipIds }));
       pushed.push(d);
     }catch(e){ console.warn('Programmation quotidienne — envoi Drive ' + d, e); }
   }
   if(pushed.length) await dailyDriveUpdateIndex(idx => {
-    pushed.forEach(d => { idx[st][d] = { n: dailyProgStore[st][d].items.length, at: new Date().toISOString() }; delete idx.deleted[st][d]; });
+    pushed.forEach(d => { idx[st][d] = { n: dailyProgStore[st][d].items.length, at: new Date().toISOString(), v: dailyProgStore[st][d].importedAt }; delete idx.deleted[st][d]; });
   });
 }
 function dailyProgMarkDeleted(st, date){
   if(!dailyDriveOn()) return;
   dailyDriveUpdateIndex(idx => { delete idx[st][date]; idx.deleted[st][date] = new Date().toISOString(); });
 }
+
+/* ── Conducteur corrigé : la dernière version reçue par mail remplace la précédente ── */
+const dailyFixTried = {};
+/** Ce fichier est-il plus récent que la version déjà dans FPA ? En cas de doute : non. */
+function dailyFileNewer(f, day){
+  if(!f.id || f.id === day.fileId || (day.skipIds || []).includes(f.id) || dailyFixTried[f.id] > 1) return false;
+  const imp = Date.parse(day.importedAt || '') || 0, cr = Date.parse(f.created || '') || 0; if(!imp) return false;
+  if(f.mailAt) return f.mailAt > (day.mailAt || (day.fileAt ? Math.max(day.fileAt, 0) : imp));
+  if(day.mailDate && f.mailDate < day.mailDate) return false;
+  if(day.source === 'gmail') return cr > (day.fileAt || imp) + 10 * 60000;   // rangé lors d'un passage suivant du script
+  return !!f.mailDate && f.mailDate > dailyLocalDay(imp);                    // import manuel : seulement un mail d'un jour suivant
+}
+function dailyLocalDay(ms){ const d = new Date(ms), p = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+const dailyFileMeta = f => ({ fileId: f.id, mailDate: f.mailDate || '', mailAt: f.mailAt || 0, fileAt: Date.parse(f.created || '') || 0 });
+const dailyDaySame = (a, b) => { const k = d => (d.items || []).map(i => [i.time, i.title, i.artist, i.cat || ''].join('|')).join('\n'); return k(a) === k(b); };
+function dailyFixToast(st, dates){ if(dates.length) showToast('🔁 Conducteur corrigé ' + dailyProgStationLabel(st) + ' : ' + dates.slice().sort().map(d => dailyProgDateLabel(d, true)).join(', '), 'success'); }
 
 /** Synchronise les journées d'un intervalle [from, to] pour la station :
  *  1) journées déjà décodées sur Drive Sync ; 2) nouveaux .xls du dossier
@@ -51344,19 +51360,19 @@ async function dailyProgSyncRange(st, from, to, opts){
   dailyProgLastSyncError = '';
   await dailyProgLoad();
   const local = dailyProgStore[st];
-  const added = [];
-  let idx = null;
+  const added = [], fixed = [];
+  let idx = null, touched = false;
   if(dailyDriveOn()){
     try{
       dailyProgSetSync('☁️ Lecture de l\'historique Drive…');
       idx = await dailyDriveLoadIndex();
-      const wanted = Object.keys(idx[st]).filter(d => d >= from && d <= to && !local[d]).sort();
+      const wanted = Object.keys(idx[st]).filter(d => d >= from && d <= to && (!local[d] || (idx[st][d].v && idx[st][d].v > (local[d].importedAt || '')))).sort();
       for(let i = 0; i < wanted.length; i++){
         dailyProgSetSync('☁️ Récupération Drive ' + (i + 1) + '/' + wanted.length + ' (' + dailyProgDateLabel(wanted[i], true) + ')…');
         try{
           const r = await driveCall('load', 'daily_prog_' + st + '_' + wanted[i]);
           const day = r && r.data ? JSON.parse(r.data) : null;
-          if(day && day.items && day.items.length){ local[wanted[i]] = day; added.push(wanted[i]); }
+          if(day && day.items && day.items.length){ const o = local[wanted[i]]; if(!o || (day.importedAt || '') > (o.importedAt || '')){ local[wanted[i]] = day; touched = true; if(!o) added.push(wanted[i]); else if(!dailyDaySame(o, day)) fixed.push(wanted[i]); } }
         }catch(e){ console.warn('Programmation quotidienne — lecture Drive ' + wanted[i], e); }
       }
     }catch(e){ console.warn('Programmation quotidienne — index Drive', e); }
@@ -51369,17 +51385,28 @@ async function dailyProgSyncRange(st, from, to, opts){
       // Un script en version 1 ignore la station et renverrait les fichiers Europe 2
       if(st !== 'EUROPE2' && list.station !== st) throw new Error('mettez à jour le script Google (version 2) pour la relève ' + dailyProgStationLabel(st));
       const deleted = (idx && idx.deleted && idx.deleted[st]) || {};
+      // la version la plus récente d'abord : heure du mail si le script la donne, sinon jour du mail
       const todo = (list.files || []).map(f => Object.assign({ guess: dailyProgGuessFileDate(f) }, f))
-        .filter(f => f.guess && f.guess >= dailyProgAddDays(from, -1) && f.guess <= dailyProgAddDays(to, 1) && !local[f.guess] && !deleted[f.guess]);
+        .filter(f => f.guess && f.guess >= dailyProgAddDays(from, -1) && f.guess <= dailyProgAddDays(to, 1) && !deleted[f.guess] && (!local[f.guess] || dailyFileNewer(f, local[f.guess])))
+        .sort((x, y) => x.mailAt && y.mailAt ? y.mailAt - x.mailAt : (y.mailDate || '').localeCompare(x.mailDate || ''));
       const fresh = [];
       for(let i = 0; i < todo.length; i++){
-        const f = todo[i];
-        dailyProgSetSync('📥 Décodage du conducteur ' + (i + 1) + '/' + todo.length + ' (' + f.name + ')…');
+        const f = todo[i], had = local[f.guess]; if(had && !dailyFileNewer(f, had)) continue;   // une version plus récente vient d'être prise
+        dailyProgSetSync((had ? '🔁 Version corrigée ' : '📥 Décodage du conducteur ') + (i + 1) + '/' + todo.length + ' (' + f.name + ')…');
         try{
           const buf = await dailyGasDownload(f.id);
+          if(had) dailyFixTried[f.id] = (dailyFixTried[f.id] || 0) + 1;
           const res = await dailyProgParseAnyFile(buf, f.name, st);
-          if(res.date < from || res.date > to || local[res.date]) continue;
-          local[res.date] = { station: st, date: res.date, fileName: f.name, importedAt: new Date().toISOString(), items: res.items, excluded: res.excluded, slots: res.slots || [], source: 'gmail' };
+          if(res.date < from || res.date > to) continue;
+          const old = local[res.date], neu = Object.assign({ station: st, date: res.date, fileName: f.name, importedAt: new Date().toISOString(), items: res.items, excluded: res.excluded, slots: res.slots || [], source: 'gmail' }, dailyFileMeta(f));
+          if(old){
+            if(!dailyFileNewer(f, old)) continue;
+            if(dailyDaySame(old, neu)){ Object.assign(old, dailyFileMeta(f)); touched = true; continue; }   // même contenu renvoyé
+            // fichier partiel (une tranche seulement, par exemple) : la journée complète est gardée
+            if(neu.items.length < old.items.length * 0.6){ old.skipIds = (old.skipIds || []).concat(f.id); touched = true; showToast('Conducteur ' + dailyProgStationLabel(st) + ' du ' + dailyProgDateLabel(res.date, true) + ' : un fichier plus récent mais incomplet (' + neu.items.length + ' titres au lieu de ' + old.items.length + ') n\'a pas remplacé la journée', 'info'); continue; }
+            neu.fixedAt = neu.importedAt; neu.skipIds = old.skipIds; local[res.date] = neu; fixed.push(res.date); fresh.push(res.date); continue;
+          }
+          local[res.date] = neu;
           added.push(res.date); fresh.push(res.date);
         }catch(e){ console.warn('Programmation quotidienne — ' + f.name, e); }
       }
@@ -51389,12 +51416,13 @@ async function dailyProgSyncRange(st, from, to, opts){
       console.warn('Programmation quotidienne — script Gmail', e);
     }
   }
-  if(added.length) await dailyProgSave();
+  if(added.length || fixed.length || touched) await dailyProgSave();
+  dailyFixToast(st, fixed); added.fixed = fixed;
   return added;
 }
 
 /** Synchro des 14 derniers jours (à l'ouverture de l'onglet, chaque jour à
- *  18h15 si FPA reste ouvert, ou sur demande avec relève Gmail immédiate). */
+ *  8h20 et 19h20 si FPA reste ouvert, ou sur demande avec relève Gmail immédiate). */
 async function dailyProgAutoSync(manual){
   if(dailyProgSyncBusy) return;
   if(!dailyDriveOn() && !dailyGasUrl()){ if(manual) openDailyProgSyncSettings(); return; }
@@ -51405,10 +51433,10 @@ async function dailyProgAutoSync(manual){
     const today = dailyProgTodayISO(), from = dailyProgAddDays(today, -(DAILY_AUTO_DAYS - 1)), to = dailyProgAddDays(today, 7);
     const added = await dailyProgSyncRange(st, from, to, { fetchMail: !!manual, manual });
     dailyProgLastSync = new Date();
-    dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : (added.length ? '✓ ' + added.length + ' nouvelle(s) journée(s) synchronisée(s)' : '✓ À jour'));
+    dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : (added.length ? '✓ ' + added.length + ' nouvelle(s) journée(s) synchronisée(s)' : added.fixed && added.fixed.length ? '🔁 ' + added.fixed.length + ' conducteur(s) corrigé(s)' : '✓ À jour'));
     if(dailyProgLastSyncError && manual){ showToast(dailyProgLastSyncError, 'err'); return; }
     if(added.length && !dailyProgView){ dailyProgSelected = added.sort().slice(-1)[0]; dailyProgSelIdx = null; }
-    if(added.length || manual) showToast(added.length ? '✓ ' + added.length + ' journée(s) ' + dailyProgStationLabel(st) + ' récupérée(s)' : '✓ Programmation quotidienne à jour', 'success');
+    if(added.length || (manual && !(added.fixed && added.fixed.length))) showToast(added.length ? '✓ ' + added.length + ' journée(s) ' + dailyProgStationLabel(st) + ' récupérée(s)' : '✓ Programmation quotidienne à jour', 'success');
   }finally{
     dailyProgSyncBusy = false;
     if(dailyProgIsVisible()) renderDailyProgPage();
@@ -51440,7 +51468,7 @@ function dailyProgSetSync(msg){
 }
 function dailyProgSyncStatusText(){
   const parts = [];
-  parts.push(dailyGasUrl() ? '📬 Gmail : relève automatique chaque jour à 18h (Europe 2 + RFM)' : '📬 Gmail : non configuré');
+  parts.push(dailyGasUrl() ? '📬 Gmail : relève automatique chaque jour à 8h et à 19h (Europe 2 + RFM)' : '📬 Gmail : non configuré');
   parts.push(dailyDriveOn() ? '☁️ Drive : historique partagé entre postes' : '☁️ Drive Sync non configuré');
   if(dailyProgSyncMsg) parts.push((dailyProgSyncBusy ? '⏳ ' : '') + escHtml(dailyProgSyncMsg));
   else if(dailyProgLastSync) parts.push('Dernière synchro ' + dailyProgLastSync.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }));
@@ -51469,7 +51497,7 @@ function openDailyProgSyncSettings(){
       <button onclick="closeDailyProgSyncSettings()" aria-label="Fermer" style="background:none;border:none;font-size:20px;color:var(--muted);cursor:pointer;line-height:1">×</button>
     </div>
     <div style="font-size:12px;color:var(--text2);line-height:1.55;margin-top:8px">
-      Chaque jour à 18h, le script Google <b>FPA_Conducteurs_Gmail</b> (version 2) relève dans votre Gmail :<br>
+      Chaque jour à 8h et à 19h, le script Google <b>FPA_Conducteurs_Gmail</b> (version 2) relève dans votre Gmail :<br>
       • <b>Europe 2</b> — objet « PROG du … », envoyé par Pierre Edouard Le Boucher ou Mickael Bois, fichier Excel → dossier Drive « FPA – Conducteurs Europe 2 » ;<br>
       • <b>RFM</b> — objet contenant « Prog » <i>sauf « PROG MATINALE »</i> (tranche 6h-10h, ignorée), envoyé par Laure Colleter et/ou Laurent Norbec, fichier PDF → dossier Drive « FPA – Conducteurs RFM ».<br>
       FPA y récupère ensuite les nouvelles journées de la station active et les partage entre tous vos postes via Drive Sync.
@@ -51522,15 +51550,18 @@ async function dailyGasSaveSettings(){
   dailyProgAutoSync(true);
 }
 
-/* Relève quotidienne quand FPA reste ouvert : 18h15 chaque jour */
+/* Quand FPA reste ouvert : lecture juste après chaque passage du script Google (8h et 19h, à 15 minutes près) */
+const DAILY_READ_AT = [[8, 20], [19, 20]];
+function dailyNextRead(now){
+  const L = [0, 1].flatMap(d => DAILY_READ_AT.map(([h, m]) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, m)));
+  return L.find(x => x > now);
+}
 (function scheduleDaily(){
-  const now = new Date(), next = new Date(now);
-  next.setHours(18, 15, 0, 0);
-  if(next <= now) next.setDate(next.getDate() + 1);
-  setTimeout(() => {
-    try{ if(dailyGasUrl() || dailyDriveOn()){ dailyProgSyncStartedFor = {}; dailyProgAutoSync(false); } }catch(e){}
+  const now = new Date();
+  setTimeout(async () => {
     scheduleDaily();
-  }, next - now);
+    try{ if(dailyGasUrl() || dailyDriveOn()){ dailyProgSyncStartedFor = {}; await dailyProgAutoSync(false); if(typeof onaSync === 'function') await onaSync(true); } }catch(e){ console.warn('Relève quotidienne', e); }
+  }, dailyNextRead(now) - now);
 })();
 
 // Rafraîchit l'onglet quand on bascule de station (Europe 2 ↔ RFM)
@@ -62198,13 +62229,14 @@ async function onaSync(force){
   if(ona.busy) return; ona.next = Date.now() + 15 * 60000;
   if(!dailyDriveOn() && !dailyGasUrl()) return;
   if(dailyProgSyncBusy){ ona.next = Date.now() + 20000; return; }
-  await dailyProgLoad(); const n = onaNow(), tom = dailyProgAddDays(n.iso, 1), late = n.sec > 18.4 * 3600;
-  const todo = ONA_ST.map(x => x[0]).filter(st => !dailyProgStore[st][n.iso] || (late && !dailyProgStore[st][tom]));
+  await dailyProgLoad(); const n = onaNow(), tom = dailyProgAddDays(n.iso, 1), late = n.sec > 19.3 * 3600;
+  const all = force || !ona.fix; ona.fix = true;
+  const todo = ONA_ST.map(x => x[0]).filter(st => all || !dailyProgStore[st][n.iso] || (late && !dailyProgStore[st][tom]));
   if(!todo.length){ ona.tried = true; return; }
   if(!force && todo.every(st => dailyProgStore[st][n.iso])) ona.next = Date.now() + 60 * 60000;   // il ne manque que demain
   if(dailyProgSyncBusy) return;
   ona.busy = true; dailyProgSyncBusy = true; let got = 0;
-  try{ for(const st of todo) got += (await dailyProgSyncRange(st, dailyProgAddDays(n.iso, -1), tom, {})).length; dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : '✓ À jour'); }
+  try{ for(const st of todo) { const r = await dailyProgSyncRange(st, dailyProgAddDays(n.iso, -1), tom, {}); got += r.length + (r.fixed || []).length; } dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : '✓ À jour'); }
   catch(e){ console.warn('À l\'antenne — conducteurs', e); }
   finally{ ona.busy = false; ona.tried = true; dailyProgSyncBusy = false; }
   if(got && dailyProgIsVisible()) renderDailyProgPage();
