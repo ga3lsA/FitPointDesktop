@@ -5007,8 +5007,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.419';
-const FPA_BUILD_ISO = '2026-12-30T14:16:34Z';
+const FPA_VERSION   = 'v30.420';
+const FPA_BUILD_ISO = '2026-12-30T14:45:09Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -62162,28 +62162,37 @@ const GSL_IDB = 'fpa_gselector_v1', GSL_ST = [['EUROPE2', 'Europe 2'], ['RFM', '
 const gsl = { d: null, ix: {}, ready: null, pulled: 0 };
 function gslReady(){ return gsl.ready || (gsl.ready = idbGet(GSL_IDB).catch(() => null).then(d => { if(!gsl.d) gsl.d = d && typeof d === 'object' ? d : {}; })); }
 const gslDrive = () => typeof DRIVE_SYNC_URL !== 'undefined' && !!DRIVE_SYNC_URL;
-const gslKey = st => 'gselector_' + st;
+// le script Drive Sync n'accepte cet envoi que pour les fichiers « analyse_… »
+const GSL_IX = 'analyse_gselector_index', gslKey = st => 'analyse_gselector_' + st;
 /** Récupère sur Drive les discothèques plus récentes, importées depuis un autre poste. */
-async function gslPull(){
-  await gslReady(); if(!gslDrive()) return;
-  let ix = null; try{ ix = JSON.parse(await histDriveLoad('gselector_index') || '{}'); }catch(e){ return; }
-  let n = 0;
-  for(const [st] of GSL_ST){ const r = ix[st], l = gsl.d[st]; if(!r || !r.at || (l && l.at >= r.at)) continue;
-    try{ const D = JSON.parse(await histDriveLoad(gslKey(st)) || 'null'); if(D && D.at && Array.isArray(D.rows) && (!gsl.d[st] || D.at > gsl.d[st].at)){ gsl.d[st] = D; delete gsl.ix[st]; n++; } }catch(e){ console.warn('GSelector — lecture Drive', e); } }
-  if(n){ await idbSet(GSL_IDB, gsl.d).catch(() => {}); gslRefresh(); }
+function gslPull(){ return gsl.pull || (gsl.pull = gslPullNow().finally(() => { gsl.pull = null; })); }
+async function gslPullNow(){
+  await gslReady(); if(!gslDrive()) return; gsl.last = Date.now();
+  let ix = null; try{ ix = JSON.parse(await histDriveLoad(GSL_IX) || '{}'); }catch(e){ console.warn('GSelector — index Drive', e); return; }
+  const got = [];
+  for(const [st, lab] of GSL_ST){ const r = ix[st], l = gsl.d[st]; if(!r || !r.at || (l && l.at >= r.at)) continue;
+    try{ const D = await histVagueUnpack(await histDriveLoad(gslKey(st))); if(D && D.at && Array.isArray(D.rows) && (!gsl.d[st] || D.at > gsl.d[st].at)){ gsl.d[st] = D; delete gsl.ix[st]; got.push(lab); } }catch(e){ console.warn('GSelector — lecture Drive', e); } }
+  const first = !gsl.pulled; gsl.pulled = Date.now();
+  if(got.length){ await idbSet(GSL_IDB, gsl.d).catch(() => {}); showToast('📥 Discothèque GSelector reçue : ' + got.join(' et '), 'success'); }
+  if(got.length) gslRefresh(); else if(first){ const el = document.getElementById('tevGsel'); if(el && el.dataset.t) gslRender(el.dataset.t, el.dataset.a); }
   gslPushMissing(ix);
 }
-/** Envoi resté en échec (poste fermé, réseau) : repris au lancement suivant. */
-function gslPushMissing(ix){ if(isAdmin()) GSL_ST.forEach(([st]) => { const l = gsl.d[st]; if(l && (!ix[st] || ix[st].at < l.at)) gslPush(st); }); }
-let gslQ = Promise.resolve();
+/** Envoi resté en échec (poste fermé, réseau) : repris tout seul. */
+function gslPushMissing(ix){ if(isAdmin()) GSL_ST.forEach(([st, lab]) => { const l = gsl.d[st]; if(l && !gsl.up[st] && (!ix[st] || ix[st].at < l.at)) gslPush(st).then(ok => { if(ok) showToast('✓ Discothèque ' + lab + ' partagée avec tous les postes', 'success'); }); }); }
+let gslQ = Promise.resolve(); gsl.up = {};
 function gslPush(st){
   if(!gslDrive()) return Promise.resolve(false);
+  gsl.up[st] = (gsl.up[st] || 0) + 1;
   return gslQ = gslQ.then(async () => {
     const D = gsl.d[st];
-    try{ await histDriveSave(gslKey(st), JSON.stringify(D)); const ix = JSON.parse(await histDriveLoad('gselector_index') || '{}'); if(!ix[st] || ix[st].at < D.at){ ix[st] = { at: D.at, n: D.rows.length }; await histDriveSave('gselector_index', JSON.stringify(ix)); } driveRetryDone('gsl_' + st); return true; }
+    try{ await histDriveSave(gslKey(st), JSON.stringify({ v: 1, gz: await fpaGzipString(JSON.stringify(D)) })); const ix = JSON.parse(await histDriveLoad(GSL_IX) || '{}'); if(!ix[st] || ix[st].at < D.at){ ix[st] = { at: D.at, n: D.rows.length }; await histDriveSave(GSL_IX, JSON.stringify(ix)); } driveRetryDone('gsl_' + st); return true; }
     catch(e){ console.warn('GSelector — envoi Drive', e); driveRetryLater('gsl_' + st, () => gslPush(st)); return false; }
+    finally{ gsl.up[st]--; }
   });
 }
+/** Au lancement, au retour sur FPA et toutes les 3 minutes : seul l'index (quelques octets) est relu. */
+function gslPoll(gap){ if(document.visibilityState !== 'hidden' && Date.now() - (gsl.last || 0) > gap) gslPull().catch(() => {}); }
+document.addEventListener('visibilitychange', () => gslPoll(45000)); window.addEventListener('focus', () => gslPoll(45000)); setInterval(() => gslPoll(170000), 180000);
 /* ── Lecture du fichier ── */
 const GSL_COLS = [['a', /^(artiste?|interpr[eè]te)s?$/i], ['t', /^(titre|title)s?$/i], ['tp', /^tempo/i], ['op', /^opener/i], ['so', /^sound/i], ['co', /^content/i], ['m', /^media/i], ['g', /guid/i]];
 /** Media ID abîmé par Excel : « 557E45 » lu comme le nombre 5,57E+47. On rend l'écriture la plus probable. */
@@ -62248,7 +62257,8 @@ async function gslApply(keep){
   try{ await idbSet(GSL_IDB, gsl.d); }catch(e){ showToast('La discothèque n\'a pas pu être enregistrée sur ce poste', 'err'); return; }
   gslRefresh(); const lab = GSL_ST.find(x => x[0] === st)[1];
   showToast('✓ Discothèque ' + lab + ' : ' + rows.length.toLocaleString('fr-FR') + ' fiches', 'success');
-  if(gslDrive() && !await gslPush(st)) showToast('Discothèque ' + lab + ' enregistrée ici ; envoi sur Drive à réessayer, FPA s\'en charge', 'info');
+  if(!gslDrive()){ showToast('Drive Sync n\'est pas réglé sur ce poste : la discothèque reste ici seulement', 'info'); return; }
+  if(await gslPush(st)) showToast('✓ Discothèque ' + lab + ' partagée avec tous les postes', 'success'); else showToast('Discothèque ' + lab + ' enregistrée ici ; envoi sur Drive à réessayer, FPA s\'en charge', 'info');
 }
 /* ── Titre → fiches GSelector ── */
 const gslFlat = x => norm(fpaFold(x)).replace(/ /g, '');
@@ -62287,11 +62297,11 @@ function gslHtml(title, artist){
   const bar = `<div style="flex:1;height:3px;background:linear-gradient(90deg,var(--border) 0%,var(--cyan) 50%,var(--border) 100%);border-radius:2px"></div>`;
   return `<div style="display:flex;align-items:center;gap:12px;margin:26px 0 14px">${bar}<span style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap">🎛️ GSelector Datas</span>${bar}</div><div class="gsl-g">${GSL_ST.map(([st, lab]) => {
     const D = gsl.d && gsl.d[st], L = gslFind(st, title, artist);
-    return `<div class="gsl-c"><div class="gsl-h"><img src="${st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF}" alt="">${lab}${D ? `<span title="${escHtml(D.file || '')}">Import du ${new Date(D.at).toLocaleDateString('fr-FR')}</span>` : ''}</div>${L.length ? L.map((r, i) => gslRowHtml(r, i, L.length, title, st)).join('') : `<div class="gsl-e">${D ? 'Titre absent de la discothèque ' + lab + '.' : 'Discothèque ' + lab + ' pas encore importée.' + (isAdmin() ? ' À faire dans Configuration, Imports.' : '')}</div>`}</div>`; }).join('')}</div>`;
+    return `<div class="gsl-c"><div class="gsl-h"><img src="${st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF}" alt="">${lab}${D ? `<span title="${escHtml(D.file || '')}">Import du ${new Date(D.at).toLocaleDateString('fr-FR')}</span>` : ''}</div>${L.length ? L.map((r, i) => gslRowHtml(r, i, L.length, title, st)).join('') : `<div class="gsl-e">${D ? 'Titre absent de la discothèque ' + lab + '.' : !gsl.pulled && gslDrive() && gsl.pull ? 'Lecture de la discothèque ' + lab + ' sur Drive…' : 'Discothèque ' + lab + ' pas encore importée.' + (isAdmin() ? ' À faire dans Configuration, Imports.' : '')}</div>`}</div>`; }).join('')}</div>`;
 }
 async function gslRender(title, artist){ const el = document.getElementById('tevGsel'); if(!el) return; el.dataset.t = title || ''; el.dataset.a = artist || ''; await gslReady(); if(el.isConnected) el.innerHTML = gslHtml(title, artist); }
 function gslRefresh(){ if(typeof gsmAfter === 'function') gsmAfter(); const el = document.getElementById('tevGsel'); if(el && el.dataset.t) gslRender(el.dataset.t, el.dataset.a); }
-setTimeout(() => { gslPull().catch(() => {}); }, 25000);
+setTimeout(() => { gslPull().catch(() => {}); }, 6000);
 </script>
 <script id="fpaTempoJs">
 /* v30.419 — Sound Code et Tempo GSelector dans les analyses : badges de la Prog
