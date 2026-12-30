@@ -4997,8 +4997,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.417';
-const FPA_BUILD_ISO = '2026-12-30T12:59:40Z';
+const FPA_VERSION   = 'v30.418';
+const FPA_BUILD_ISO = '2026-12-30T13:19:19Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -62146,7 +62146,7 @@ async function onaSync(force){
 })();
 </script>
 <script id="fpaGselJs">
-/* v30.417 — GSelector Datas : codes de programmation de chaque titre, par radio
+/* v30.418 — GSelector Datas : codes de programmation de chaque titre, par radio
    (Tempo, Opener, Sound Code, Content, Media ID, GUID), lus dans l'export Excel
    de la discothèque. Une discothèque par radio : IndexedDB + un fichier Drive par
    radio. Une fiche GSelector = une ligne, reconnue par son GUID. */
@@ -62188,10 +62188,11 @@ function gslParse(wb){
       if(C.a === undefined || C.t === undefined || C.g === undefined) continue;
       const miss = [['tp', 'Tempo'], ['op', 'Opener'], ['so', 'Sound Code'], ['co', 'Content'], ['m', 'Media ID']].filter(x => C[x[0]] === undefined).map(x => x[1]), rows = [], seen = new Set(); let bad = 0;
       for(let r = h + 1; r <= R.e.r; r++){
-        const S = k => { const x = C[k] === undefined ? null : at(r, C[k]); return x && x.v != null ? String(x.v).replace(/\s+/g, ' ').trim() : ''; };
+        const S = k => { const x = C[k] === undefined ? null : at(r, C[k]); return x && x.v != null ? String(x.t === 'd' || (x.t === 'n' && /[hmsyd]/i.test(String(x.z || '').replace(/General|"[^"]*"/gi, ''))) ? x.w || x.v : x.v).replace(/\s+/g, ' ').trim() : ''; };
         const a = S('a'), t = S('t'), g = S('g'); if(!a && !t) continue; if(!t || !a || !g || seen.has(g)){ bad++; continue; } seen.add(g);
         const o = { a, t, g }, tp = (S('tp').match(/^[1-5]/) || [])[0], x = C.m === undefined ? null : at(r, C.m);
         if(tp){ o.tp = +tp; const l = S('tp').replace(/^[1-5]\s*-?\s*/, ''); if(l) o.tl = l; }
+        else if(S('tp')){ const l = fpaFold(S('tp')); o.te = /lent/i.test(l) ? 1 : /moyen|medium/i.test(l) ? 2 : /rapide/i.test(l) ? 3 : 0; o.tl = S('tp'); }
         if(/^o/i.test(S('op'))) o.op = 1; if(S('so')) o.so = S('so').split('+').map(z => z.trim()).filter(Boolean); if(S('co')) o.co = S('co').split('+').map(z => z.trim()).filter(Boolean);
         if(x && x.v != null && x.v !== ''){ if(x.t === 'n' && (/E\+/i.test(x.z || '') || /E\+/i.test(x.w || '') || x.v >= 1e15)){ o.m = gslFixE(x.v); o.mx = 1; } else o.m = String(x.v).trim(); }
         rows.push(o);
@@ -62220,7 +62221,7 @@ function gslClose(){ const m = document.getElementById('modalGsl'); if(m) m.styl
 const gslSame = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 function gslAsk(){
   const { P, name, st } = gslPend, old = gsl.d[st], O = new Map((old ? old.rows : []).map(r => [r.g, r])), N = new Set(P.rows.map(r => r.g)), oth = GSL_ST.find(x => x[0] !== st), oR = gsl.d[oth[0]];
-  const neu = P.rows.filter(r => !O.has(r.g)).length, chg = P.rows.filter(r => O.has(r.g) && !gslSame(O.get(r.g), r)).length, gone = old ? old.rows.filter(r => !N.has(r.g)).length : 0, dam = P.rows.filter(r => r.mx), nf = x => x.toLocaleString('fr-FR');
+  const neu = P.rows.filter(r => !O.has(r.g)).length, chg = P.rows.filter(r => O.has(r.g) && !gslSame(O.get(r.g), r)).length, gone = old ? old.rows.filter(r => !N.has(r.g)).length : 0, dam = P.rows.filter(r => r.mx), M = new Map(), twin = P.rows.filter(r => { if(!r.m) return false; const o = M.get(r.m); if(!o){ M.set(r.m, r); return false; } return gslFlat(o.t) !== gslFlat(r.t); }), nf = x => x.toLocaleString('fr-FR');
   const mix = oR && oR.rows.filter(r => N.has(r.g)).length > P.rows.length / 2, B = (t, f, main) => `<button type="button" class="${main ? 'btn-primary' : 'btn-ghost'}" onclick="${f}" style="font-size:13px;padding:10px 16px">${t}</button>`;
   document.getElementById('gslAsk').innerHTML = `<div style="margin-bottom:12px;overflow-wrap:anywhere">${escHtml(name)} : <b>${nf(P.rows.length)} fiches</b></div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px">${GSL_ST.map(([k, l]) => `<label style="display:flex;align-items:center;gap:7px;font-weight:700;cursor:pointer;min-height:32px"><input type="radio" name="gslSt" ${k === st ? 'checked' : ''} onchange="gslPend.st='${k}';gslAsk()"> Discothèque ${l}</label>`).join('')}</div>
@@ -62228,13 +62229,14 @@ function gslAsk(){
     ${mix ? `<div class="gsl-w" style="margin-top:8px">Ces fiches sont déjà dans la discothèque ${oth[1]} : vérifiez la radio.</div>` : ''}
     ${P.miss.length ? `<div class="gsl-w" style="margin-top:8px">Colonne${P.miss.length > 1 ? 's' : ''} absente${P.miss.length > 1 ? 's' : ''} : ${P.miss.join(', ')}.</div>` : ''}
     ${P.bad ? `<div class="gsl-w" style="margin-top:8px">${nf(P.bad)} ligne${P.bad > 1 ? 's' : ''} ignorée${P.bad > 1 ? 's' : ''} (artiste, titre ou GUID manquant, ou GUID en double).</div>` : ''}
-    ${dam.length ? `<div class="gsl-w" style="margin-top:8px">Media ID abîmé par Excel, rétabli au plus probable, à vérifier : ${dam.slice(0, 6).map(r => escHtml(titleCaseDisplay(r.t)) + ' (' + r.m + ')').join(', ')}${dam.length > 6 ? '…' : ''}</div>` : ''}
+    ${dam.length ? `<div class="gsl-w" style="margin-top:8px">Media ID abîmé par Excel, rétabli au plus probable, à vérifier : ${dam.slice(0, 12).map(r => escHtml(titleCaseDisplay(r.t)) + ' (' + r.m + ')').join(', ')}${dam.length > 12 ? '…' : ''}</div>` : ''}
+    ${twin.length ? `<div class="gsl-w" style="margin-top:8px">Même Media ID sur deux titres différents, à vérifier : ${twin.slice(0, 8).map(r => escHtml(titleCaseDisplay(M.get(r.m).t)) + ' et ' + escHtml(titleCaseDisplay(r.t)) + ' (' + escHtml(r.m) + ')').join(', ')}${twin.length > 8 ? '…' : ''}</div>` : ''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">${old ? B('Remplacer la discothèque', 'gslApply(false)', 1) + (gone ? B('Mettre à jour et garder les absentes', 'gslApply(true)') : '') : B('Importer', 'gslApply(false)', 1)}</div>`;
 }
 async function gslApply(keep){
   const { P, name, st } = gslPend, N = new Set(P.rows.map(r => r.g)), rows = keep ? P.rows.concat(gsl.d[st].rows.filter(r => !N.has(r.g))) : P.rows;
   const last = gsl.d[st] ? gsl.d[st].at : '', now = new Date().toISOString();
-  gsl.d[st] = { at: now > last ? now : new Date(new Date(last).getTime() + 1).toISOString(), file: name, rows }; delete gsl.ix[st]; gslClose();
+  gsl.d[st] = { at: now > last ? now : new Date(new Date(last).getTime() + 1).toISOString(), file: name, rows }; if(P.miss.includes('Opener')) gsl.d[st].noOp = 1; delete gsl.ix[st]; gslClose();
   try{ await idbSet(GSL_IDB, gsl.d); }catch(e){ showToast('La discothèque n\'a pas pu être enregistrée sur ce poste', 'err'); return; }
   gslRefresh(); const lab = GSL_ST.find(x => x[0] === st)[1];
   showToast('✓ Discothèque ' + lab + ' : ' + rows.length.toLocaleString('fr-FR') + ' fiches', 'success');
@@ -62262,12 +62264,14 @@ function gslFind(st, title, artist){
 const GSL_CO = { 'QUOTA': 'Français', 'NON QUOTA': 'International', 'NP / NT': 'Nouvelle Production / Nouveau Talent' };
 const GSL_TP = ['', 'Très lent', 'Lent', 'Medium', 'Rapide', 'Très rapide'];
 function gslCopy(b){ const v = b.previousElementSibling.textContent; navigator.clipboard.writeText(v).then(() => showToast('✓ Copié : ' + v, 'success'), () => showToast('Copie impossible sur ce navigateur', 'err')); }
-function gslRowHtml(r, i, n, title){
+/** Échelle à trois niveaux d'Europe 2 : « TRES LENT <80BPM », « MOYENNE STATION », « TRES RAPIDE + 130BPM ». */
+function gslTe(r){ const m = r.tl.match(/^(.*?)\s*([<>+]?\s*\d[\d\s-]*)\s*(?:BPM)?$/i), w = (m ? m[1] : r.tl).toLowerCase().replace(/^tres\b/, 'très'); return w.charAt(0).toUpperCase() + w.slice(1) + (m ? ', ' + m[2].replace(/\s/g, '') + ' BPM' : ''); }
+function gslRowHtml(r, i, n, title, st){
   const no = '<span style="color:var(--muted)">–</span>', bpm = String(r.tl || '').match(/[<>]?\s*\d[\d\s-]*/), id = (v, x) => v ? `<div class="gsl-i"><code>${escHtml(v)}</code><button type="button" title="Copier" aria-label="Copier" onclick="gslCopy(this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>${x ? '<span class="gsl-w" title="Excel a transformé ce code en nombre : écriture rétablie au plus probable">à vérifier</span>' : ''}</div>` : no;
   return `<div class="gsl-v">${n > 1 || gslBase(r.t) !== gslBase(title) ? `<div class="gsl-n">${n > 1 ? `Fiche ${i + 1} sur ${n} : ` : 'Dans GSelector : '}${escHtml(titleCaseDisplay(r.t))}, ${escHtml(titleCaseDisplay(r.a))}</div>` : ''}
-    <i>Tempo</i>${r.tp ? `<div class="gsl-t" title="${escHtml(r.tp + (r.tl ? ' - ' + r.tl : ''))}"><b>${r.tp}</b>${[1, 2, 3, 4, 5].map(x => `<u class="${x <= r.tp ? 'on' : ''}"></u>`).join('')}<small>${GSL_TP[r.tp]}${bpm ? ', ' + escHtml(bpm[0].replace(/\s/g, '')) + ' BPM' : ''}</small></div>` : no}
-    <i>Opener</i><div>${r.op ? '<b>O</b>' : 'Non'}</div>
-    <i>Sound Code</i>${r.so ? `<div class="gsl-k">${r.so.slice().sort((a, b) => (b === b.toUpperCase()) - (a === a.toUpperCase())).map(x => `<span class="${x === x.toUpperCase() ? 'f' : ''}">${escHtml(x)}</span>`).join('')}</div>` : no}
+    <i>Tempo</i>${r.tp ? `<div class="gsl-t" title="${escHtml(r.tp + (r.tl ? ' - ' + r.tl : ''))}"><b>${r.tp}</b>${[1, 2, 3, 4, 5].map(x => `<u class="${x <= r.tp ? 'on' : ''}"></u>`).join('')}<small>${GSL_TP[r.tp]}${bpm ? ', ' + escHtml(bpm[0].replace(/\s/g, '')) + ' BPM' : ''}</small></div>` : r.tl ? `<div class="gsl-t" title="${escHtml(r.tl)}">${r.te ? [1, 2, 3].map(x => `<u class="${x <= r.te ? 'on' : ''}"></u>`).join('') : ''}<small>${escHtml(gslTe(r))}</small></div>` : no}
+    <i>Opener</i><div>${r.op ? '<b>O</b>' : gsl.d[st].noOp ? no : 'Non'}</div>
+    <i>Sound Code</i>${r.so ? `<div class="gsl-k">${r.so.slice().sort((a, b) => (b === b.toUpperCase()) - (a === a.toUpperCase())).map(x => `<span class="${st === 'RFM' && x === x.toUpperCase() ? 'f' : ''}">${escHtml(x)}</span>`).join('')}</div>` : no}
     <i>Content</i>${r.co ? `<div class="gsl-k">${r.co.map(x => `<span title="${escHtml(x)}">${escHtml(GSL_CO[x.toUpperCase()] || x)}</span>`).join('')}</div>` : no}
     <i>Media ID</i>${id(r.m, r.mx)}<i>GUID</i>${id(r.g)}</div>`;
 }
@@ -62275,7 +62279,7 @@ function gslHtml(title, artist){
   const bar = `<div style="flex:1;height:3px;background:linear-gradient(90deg,var(--border) 0%,var(--cyan) 50%,var(--border) 100%);border-radius:2px"></div>`;
   return `<div style="display:flex;align-items:center;gap:12px;margin:26px 0 14px">${bar}<span style="font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap">🎛️ GSelector Datas</span>${bar}</div><div class="gsl-g">${GSL_ST.map(([st, lab]) => {
     const D = gsl.d && gsl.d[st], L = gslFind(st, title, artist);
-    return `<div class="gsl-c"><div class="gsl-h"><img src="${st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF}" alt="">${lab}${D ? `<span title="${escHtml(D.file || '')}">Import du ${new Date(D.at).toLocaleDateString('fr-FR')}</span>` : ''}</div>${L.length ? L.map((r, i) => gslRowHtml(r, i, L.length, title)).join('') : `<div class="gsl-e">${D ? 'Titre absent de la discothèque ' + lab + '.' : 'Discothèque ' + lab + ' pas encore importée.' + (isAdmin() ? ' À faire dans Configuration, Imports.' : '')}</div>`}</div>`; }).join('')}</div>`;
+    return `<div class="gsl-c"><div class="gsl-h"><img src="${st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF}" alt="">${lab}${D ? `<span title="${escHtml(D.file || '')}">Import du ${new Date(D.at).toLocaleDateString('fr-FR')}</span>` : ''}</div>${L.length ? L.map((r, i) => gslRowHtml(r, i, L.length, title, st)).join('') : `<div class="gsl-e">${D ? 'Titre absent de la discothèque ' + lab + '.' : 'Discothèque ' + lab + ' pas encore importée.' + (isAdmin() ? ' À faire dans Configuration, Imports.' : '')}</div>`}</div>`; }).join('')}</div>`;
 }
 async function gslRender(title, artist){ const el = document.getElementById('tevGsel'); if(!el) return; el.dataset.t = title || ''; el.dataset.a = artist || ''; await gslReady(); if(el.isConnected) el.innerHTML = gslHtml(title, artist); }
 function gslRefresh(){ const el = document.getElementById('tevGsel'); if(el && el.dataset.t) gslRender(el.dataset.t, el.dataset.a); }
