@@ -5007,8 +5007,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.422';
-const FPA_BUILD_ISO = '2026-12-30T15:12:13Z';
+const FPA_VERSION   = 'v30.423';
+const FPA_BUILD_ISO = '2026-12-30T16:27:57Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -49646,7 +49646,7 @@ function dailyScoresFor(title, artist, dateISO){
   // Recherche (Call Out / OMT) : chiffres de la vague la plus proche AVANT la date diffusée
   try{
     const se = analyseGetSearchScores(title, artist, dateISO);
-    if(se){ s.pot = dailyProgNum(fpaRefPot(se)); s.fam = dailyProgNum(fpaRefFam(se)); s.famTous = dailyProgNum(se.famTous); s.famP1 = dailyProgNum(se.famP1); s.fit = dailyProgNum(se.fit); }
+    if(se){ s.potTous = dailyProgNum(se.potTous); s.potP1 = dailyProgNum(se.potP1); s.pot = dailyProgNum(fpaRefPot(se)); s.fam = dailyProgNum(fpaRefFam(se)); s.famTous = dailyProgNum(se.famTous); s.famP1 = dailyProgNum(se.famP1); s.fit = dailyProgNum(se.fit); }
   }catch(e){}
   // Classements, airplay et Fit du jour même : indépendants de la date, une fois par titre
   const T = dailyTitleScores(title, artist);
@@ -51645,16 +51645,42 @@ function healthDaudContext(w){
 function healthToday(){ return onaNow().iso; }
 /** Conducteur de la journée en cours, et d'elle seule : jamais celui de la veille ou du lendemain. */
 function healthTodayDay(st){ return (typeof dailyProgStore !== 'undefined' && dailyProgStore && dailyProgStore[st] && dailyProgStore[st][healthToday()]) || null; }
-/** Moyennes d'une journée. Fam Ensemble et Fam P1 sont toujours donnés tous les deux, quelle que soit la cible choisie. */
+/** Moyennes d'une journée. Pot et Fam sont toujours donnés en Ensemble et en P1, quelle que soit la cible choisie. */
 function healthDailyAgg(d){
   const o = dailyProgAggregate(d.items, d.date);
-  ['famTous', 'famP1'].forEach(k => { let sum = 0, n = 0; d.items.forEach(it => { const v = dailyScoresFor(it.title, it.artist, it._date || d.date)[k]; if(v !== null && v !== undefined && !isNaN(v)){ sum += v; n++; } }); o[k] = n ? sum / n : null; o[k + 'N'] = n; });
+  ['potTous', 'potP1', 'famTous', 'famP1'].forEach(k => { let sum = 0, n = 0; d.items.forEach(it => { const v = dailyScoresFor(it.title, it.artist, it._date || d.date)[k]; if(v !== null && v !== undefined && !isNaN(v)){ sum += v; n++; } }); o[k] = n ? sum / n : null; o[k + 'N'] = n; });
   return o;
 }
 /** Seuils du Fam Score : ceux des couleurs réglées dans FPA (vert, puis fin du rouge). */
 function healthFpaFamThresholds(){
   const L = fpaColorConfig().fam.steps, g = L.find(x => x.color === 'vert'), o = L.find(x => x.color !== 'rouge' && x.color !== 'vert');
   return g ? { green: g.from, orange: o && o.from < g.from ? o.from : g.from, explain: 'Couleurs du Fam Score réglées dans FPA (vert à partir de ' + healthFmt(g.from, 0) + ')' } : null;
+}
+/* Semaine précédente : du lundi au dimanche avant la semaine en cours. */
+const HEALTH_WEEK_MIN = 4;   // journées nécessaires pour une moyenne de semaine
+function healthPrevWeekDates(){ const t = healthToday(), wd = (new Date(t + 'T12:00:00').getDay() + 6) % 7; return Array.from({ length: 7 }, (_, i) => dailyProgAddDays(t, i - wd - 7)); }
+let healthWeekMemo = {};
+/** Moyenne de la semaine précédente, toutes diffusions confondues : { n: journées, agg }. */
+function healthPrevWeekAgg(st){
+  const S = (dailyProgStore && dailyProgStore[st]) || {}, D = healthPrevWeekDates().map(x => S[x]).filter(d => d && (d.items || []).length); dailyScoresFreshen();
+  const k = [dailyScoreEpoch, D.map(d => d.date + (d.importedAt || '') + d.items.length).join()].join('|'), m = healthWeekMemo[st]; if(m && m.k === k) return m.v;
+  const v = { n: D.length, agg: D.length >= HEALTH_WEEK_MIN ? healthDailyAgg({ date: D[0].date, items: D.flatMap(d => d.items.map(it => ({ title: it.title, artist: it.artist, _date: d.date }))) }) : null };
+  healthWeekMemo[st] = { k, v }; return v;
+}
+function healthPrevWeek(st, key){
+  const D = healthPrevWeekDates(), f = x => x.slice(8, 10) + '/' + x.slice(5, 7), w = 'semaine précédente (' + f(D[0]) + ' au ' + f(D[6]), r = healthPrevWeekAgg(st);
+  if(!r.agg) return { value: null, miss: 'vs ' + w + ') : ' + (r.n ? r.n + ' journée' + (r.n > 1 ? 's' : '') + ' seulement dans FPA, il en faut au moins ' + HEALTH_WEEK_MIN : 'aucune journée dans FPA') };
+  if(r.agg[key] == null) return null;
+  return { value: r.agg[key], label: 'vs moyenne ' + w + (r.n < 7 ? ', ' + r.n + ' jours sur 7' : '') + ')' };
+}
+/** Journées de la semaine précédente absentes de ce poste : récupérées une fois sur Drive. */
+const healthWeekAsked = {};
+async function healthWeekLoad(st){
+  const D = healthPrevWeekDates(), k = st + D[0]; if(healthWeekAsked[k] || dailyProgSyncBusy || !(dailyDriveOn() || dailyGasUrl())) return;
+  await dailyProgLoad(); if(healthWeekAsked[k] || dailyProgSyncBusy) return; healthWeekAsked[k] = 1;
+  if(D.every(x => dailyProgStore[st][x])) return;
+  dailyProgSyncBusy = true; let got = []; try{ got = await dailyProgSyncRange(st, D[0], D[6], {}) || []; dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : '✓ À jour'); }catch(e){ console.warn('Baromètre — semaine précédente', e); } finally{ dailyProgSyncBusy = false; }
+  if(got.length) healthDaySig = '';
 }
 function healthDailyValue(st, key, label){
   const d = healthTodayDay(st);
@@ -51724,8 +51750,12 @@ const HEALTH_CRITERIA = [
     value(st){ return healthDailyValue(st, 'fit', 'Fit Score'); },
     auto(){ return healthFpaFitThresholds(); } },
 
-  { id:'daily_pot', group:'Programmation quotidienne', icon:'🗓️', label:'Pot Score moyen — programmation d\'aujourd\'hui', decimals:1, unit:'', higherIsBetter:true,
-    value(st){ return healthDailyValue(st, 'pot', 'Pot Score'); },
+  { id:'daily_pot', group:'Programmation quotidienne', icon:'🗓️', label:'Pot Score moyen (Ensemble) — programmation d\'aujourd\'hui', decimals:1, unit:'', higherIsBetter:true,
+    value(st){ return healthDailyValue(st, 'potTous', 'Pot Score'); },
+    auto(){ return healthFpaPotThresholds(); } },
+
+  { id:'daily_pot_p1', group:'Programmation quotidienne', icon:'🗓️', label:'Pot Score moyen (P1) — programmation d\'aujourd\'hui', decimals:1, unit:'', higherIsBetter:true,
+    value(st){ return healthDailyValue(st, 'potP1', 'Pot Score P1'); },
     auto(){ return healthFpaPotThresholds(); } },
 
   { id:'daily_fam', group:'Programmation quotidienne', icon:'💗', label:'Fam Score moyen (Ensemble) — programmation d\'aujourd\'hui', decimals:1, unit:'', higherIsBetter:true,
@@ -51917,7 +51947,7 @@ function healthEnsureData(){
 const HEALTH_SHORT = {
   co_fit:'Fit Call Out', co_pot:'Pot Call Out',
   prog_pot:'Pot hebdo', prog_fit:'Fit hebdo',
-  daily_fit:'Fit du jour', daily_pot:'Pot du jour', daily_fam:'Fam du jour', daily_fam_p1:'Fam P1 du jour',
+  daily_fit:'Fit du jour', daily_pot:'Pot du jour', daily_pot_p1:'Pot P1 du jour', daily_fam:'Fam du jour', daily_fam_p1:'Fam P1 du jour',
   daud_sessions:'Sessions', daud_uniques:'Visiteurs uniq.', daud_audience:'Audience moy.',
   drd:'DRD', pl_common:'Titres communs', diff_common:'Diff. communes'
 };
@@ -51989,11 +52019,13 @@ function healthPrevDrd(st){
   }
   return healthDrdPrevCache.value == null ? null : { value: healthDrdPrevCache.value, label: 'vs semaine précédente' };
 }
+const HEALTH_WEEK = { daily_fit:'fit', daily_pot:'potTous', daily_pot_p1:'potP1', daily_fam:'famTous', daily_fam_p1:'famP1' };
 const HEALTH_PREV = {
   prog_pot:      st => healthPrevProg(st, s => fpaIsP1() ? s.avgPotP1 : s.avgPot),
   prog_fit:      st => healthPrevProg(st, 'avgFit'),
   daily_fit:     st => healthPrevDaily(st, 'fit'),
-  daily_pot:     st => healthPrevDaily(st, 'pot'),
+  daily_pot:     st => healthPrevDaily(st, 'potTous'),
+  daily_pot_p1:  st => healthPrevDaily(st, 'potP1'),
   daily_fam:     st => healthPrevDaily(st, 'famTous'),
   daily_fam_p1:  st => healthPrevDaily(st, 'famP1'),
   daud_sessions: st => healthPrevDaud(st, 'sessions'),
@@ -52020,6 +52052,7 @@ function healthDaySigNow(){ return healthToday() + '|' + ['EUROPE2', 'RFM'].map(
 function healthDayTick(){
   if(document.hidden) return; const F = document.getElementById('fitHealthBox'), H = document.getElementById('healthBarometer'), vis = x => x && x.innerHTML && x.offsetParent !== null;
   if(!vis(F) && !vis(H)) return;
+  healthWeekLoad(healthStationKey()).catch(() => {});
   if(healthDaySigNow() !== healthDaySig){ if(vis(H)) renderHealthBarometer(); if(vis(F)) renderFitHealthBarometer(); return; }
   if(!healthTodayDay(healthStationKey()) && Date.now() > ona.next) onaSync();
 }
@@ -52036,25 +52069,27 @@ function renderHealthBarometer(){
     const th = healthThresholds(crit, st);
     let prev = null;
     try{ if(HEALTH_PREV[crit.id] && v.value != null) prev = HEALTH_PREV[crit.id](st); }catch(e){}
-    return { crit, v, th, prev, status: healthStatus(crit, v.value, th) };
+    let week = null; try{ if(HEALTH_WEEK[crit.id] && v.value != null) week = healthPrevWeek(st, HEALTH_WEEK[crit.id]); }catch(e){ console.warn('Baromètre — semaine précédente', e); }
+    return { crit, v, th, prev, week, status: healthStatus(crit, v.value, th) };
   });
   const counts = { green:0, orange:0, red:0, none:0 };
   results.forEach(r => counts[r.status]++);
   const globalStatus = counts.red ? 'red' : counts.orange ? 'orange' : counts.green ? 'green' : 'none';
   const chip = key => counts[key] ? `<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;padding:1px 7px;border-radius:20px;background:rgba(255,255,255,.12);color:#fff"><span style="width:7px;height:7px;border-radius:50%;background:${HEALTH_COLORS[key].c}"></span>${counts[key]}</span>` : '';
 
-  const tiles = results.map(({ crit, v, th, prev, status }) => {
-    const evo = healthEvoHtml(crit, v.value, prev);
+  const tiles = results.map(({ crit, v, th, prev, week, status }) => {
+    const evo = healthEvoHtml(crit, v.value, prev), evw = healthEvoHtml(crit, v.value, week), daily = !!HEALTH_WEEK[crit.id];
+    if(week && week.miss) evw.tip = week.miss;
     const col = HEALTH_COLORS[status];
     const cmp = crit.higherIsBetter === false ? '≤' : '≥';
     const hasVal = !(v.value === null || v.value === undefined || isNaN(v.value));
     const thTxt = (th && isFinite(th.green) && isFinite(th.orange))
       ? 'Vert ' + cmp + ' ' + healthFmt(th.green, crit.decimals) + ' · orange ' + cmp + ' ' + healthFmt(th.orange, crit.decimals) + ' (' + (th.mode === 'manual' ? 'manuel' : 'auto') + ')'
       : 'Seuils auto indisponibles — réglables dans ⚙ Seuils';
-    const potLike = ['prog_pot','daily_pot'].includes(crit.id);
+    const potLike = crit.id === 'prog_pot';
     const tip = crit.icon + ' ' + crit.group + ' — ' + crit.label + (potLike ? ' (cible ' + (fpaIsP1() ? fpaP1Label() : 'Ensemble') + ')' : '') + '\n'
       + (hasVal ? healthFmt(v.value, crit.decimals) + (crit.unit ? ' ' + crit.unit : '') + ' · ' + col.label : (v.empty || 'Indisponible'))
-      + (v.context ? '\n' + v.context : '') + (evo.tip ? '\n' + evo.tip : '') + '\n' + thTxt;
+      + (v.context ? '\n' + v.context : '') + (evo.tip ? '\n' + evo.tip : '') + (evw.tip ? '\n' + evw.tip : '') + '\n' + thTxt;
     const shortCtx = hasVal ? v.short || (v.context || '').split(' · ')[0].replace(/^Semaine du (\d{2}\/\d{2})\/\d{4}/, 'sem. $1').replace(/^Semaine /, 'S') : v.short || 'Indisponible';
     return `<div title="${escHtml(tip)}" style="min-width:0;padding:7px 9px;border-radius:9px;border:1px solid var(--border);border-left:3px solid ${col.c};background:${col.bg};cursor:default">
       <div style="display:flex;align-items:center;gap:6px;min-width:0">
@@ -52063,9 +52098,10 @@ function renderHealthBarometer(){
       </div>
       <div style="display:flex;align-items:baseline;gap:6px;margin-top:3px;min-width:0">
         <span style="font-family:var(--font-display);font-size:17px;font-weight:800;color:${hasVal ? 'var(--navy)' : 'var(--muted)'};line-height:1.1;white-space:nowrap">${hasVal ? healthFmt(v.value, crit.decimals) : '—'}</span>
-        ${evo.html}
+        ${daily ? '' : evo.html}
         <span style="font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(shortCtx)}</span>
-      </div>
+      </div>${daily && hasVal ? `
+      <div class="hb-evo" style="display:flex;flex-wrap:wrap;gap:1px 10px;margin-top:3px;font-size:9.5px;color:var(--text2)"><span style="white-space:nowrap">${!prev || prev.label.includes('la veille') ? 'Veille' : 'Avant'} ${evo.html || '–'}</span><span style="white-space:nowrap">Sem. préc. ${evw.html || '–'}</span></div>` : ''}
     </div>`;
   }).join('');
 
@@ -52080,7 +52116,7 @@ function renderHealthBarometer(){
       <span style="margin-left:auto">${typeof fpaRefTargetToggleHtml === 'function' ? fpaRefTargetToggleHtml(true) : ''}</span>
       <button onclick="openHealthSettings()" style="flex-shrink:0;font-size:10px;font-weight:800;color:var(--cyan);background:none;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:2px 8px;cursor:pointer">⚙ Seuils</button>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,46%),1fr));gap:6px">${tiles}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(171px,46%),1fr));gap:6px">${tiles}</div>
     ${typeof healthFormatLineHtml === 'function' ? healthFormatLineHtml(st) : ''}
   </div>`;
 }
