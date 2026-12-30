@@ -547,6 +547,37 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 @media (prefers-reduced-motion:reduce){#plyBox,#plyFold{transition:none!important}}
 @media print{#plyBox{display:none!important}}
 </style>
+<style id="fpaOnAirCss">
+#onaBox{position:fixed;left:18px;bottom:18px;width:348px;max-width:calc(100vw - 16px);z-index:390;background:#0B1D3A;color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 14px 44px rgba(11,29,58,.38);overflow:hidden;visibility:hidden;opacity:0;transform:translateY(18px);transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .26s;font-family:inherit}
+#onaBox.on{visibility:visible;opacity:1;transform:none;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s}
+#onaHead{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px}
+#onaName{flex:1;min-width:0;font-size:12px;font-weight:700;display:flex;align-items:center;gap:7px}
+#onaName i{width:7px;height:7px;border-radius:50%;background:#00B8C8;flex:none}
+#onaName time{font-weight:500;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+#onaShort{display:none;flex:1;min-width:0;font-size:12px;line-height:1.55}
+#onaShort div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#onaShort b{color:#5FE0EA;font-weight:700;margin-right:5px}#onaShort span{color:rgba(255,255,255,.7)}
+#onaBox .ona-b{all:unset;box-sizing:border-box;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:rgba(255,255,255,.75);flex:none}
+#onaBox .ona-b:hover{background:rgba(255,255,255,.14);color:#fff}#onaBox .ona-b:focus-visible,#onaBox .ona-t:focus-visible,#onaBox .ona-go:focus-visible{outline:2px solid #00B8C8;outline-offset:1px}
+#onaBox .ona-b svg{width:15px;height:15px;transition:transform .2s}
+#onaBox.mini #onaBody,#onaBox.mini #onaName{display:none}#onaBox.mini #onaShort{display:block}#onaBox.mini #onaMiniBtn svg{transform:rotate(180deg)}
+.ona-r{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:11px;align-items:start;padding:10px 12px;border-top:1px solid rgba(255,255,255,.12)}
+.ona-c{width:52px;height:52px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ona-c img{width:100%;height:100%;object-fit:cover;display:block}.ona-c img.l{object-fit:contain;padding:5px;box-sizing:border-box}
+.ona-s{font-size:11px;font-weight:700;color:#5FE0EA;margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ona-s span{color:rgba(255,255,255,.7);font-weight:500;font-variant-numeric:tabular-nums}
+#onaBox .ona-t{all:unset;display:block;max-width:100%;box-sizing:border-box;cursor:pointer;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px}
+#onaBox .ona-t:hover{text-decoration:underline}#onaBox div.ona-t{cursor:default;text-decoration:none}
+.ona-a{font-size:12px;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
+.ona-p{height:3px;border-radius:2px;background:rgba(255,255,255,.18);margin:6px 0 5px;overflow:hidden}.ona-p b{display:block;height:100%;width:100%;background:#00B8C8;transform-origin:0 50%;transform:scaleX(0);transition:transform 1s linear}
+.ona-n{font-size:11.5px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#onaBox .ona-go{all:unset;cursor:pointer;color:#5FE0EA;font-size:12px;font-weight:700;text-decoration:underline;border-radius:4px}
+.ona-w{white-space:normal;line-height:1.45}
+@media (min-width:761px){body.ona-on #airFloat{bottom:236px!important}body.ona-on.ona-mini #airFloat{bottom:92px!important}}
+@media (max-width:760px){#onaBox{left:8px;right:8px;width:auto;bottom:calc(var(--m-tab,60px) + var(--m-safe-b,0px) + 8px)}#onaBox .ona-b{width:40px;height:40px}
+  body.ply-on #onaBox{bottom:calc(var(--m-tab,60px) + var(--m-safe-b,0px) + 232px)}body.ply-on.ply-mini #onaBox{bottom:calc(var(--m-tab,60px) + var(--m-safe-b,0px) + 72px)}
+  body.ona-on.ona-mini:not(.ply-on) #toast{bottom:calc(var(--m-tab) + var(--m-safe-b) + 76px)!important}}
+@media (prefers-reduced-motion:reduce){#onaBox,.ona-p b{transition:none!important}}
+@media print{#onaBox{display:none!important}}
+</style>
 <style id="fpaProgHebdoCss">
 /* Prog hebdo : résultats Ensemble et P1 à la même taille, un filet entre les critères */
 .an-n{padding:8px 6px;text-align:center;white-space:nowrap;min-width:50px;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
@@ -671,6 +702,10 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
         <button id="marketingTabBtn" class="btn-ghost pl-nav-item" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="plGo('marketing')">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v3a1 1 0 0 0 1 1h3l9 4V6l-9 4H4a1 1 0 0 0-1 1z"/><path d="M19.5 9.5a4 4 0 0 1 0 6"/></svg>
           Marketing Antenne
+        </button>
+        <button id="onaMenuBtn" class="btn-ghost pl-nav-item" style="width:100%;text-align:left;font-size:11px;padding:9px 12px;border-radius:0;display:flex;align-items:center;gap:6px" onclick="plMenuClose();onaToggle()">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>
+          À l'antenne
         </button>
       </div>
     </div>
@@ -4950,8 +4985,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.415';
-const FPA_BUILD_ISO = '2026-12-29T18:17:11Z';
+const FPA_VERSION   = 'v30.416';
+const FPA_BUILD_ISO = '2026-12-30T11:25:32Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -57578,6 +57613,7 @@ async function fpaStorageFreeAll(){
     { id:'homeTabBtn',    ic:'📊', label:'Fit Score' },
     { id:'datasTabBtn',   ic:'🗂️', label:'Datas' },
     { id:'analyseTabBtn', ic:'📈', label:'Analyse' },
+    { id:'onaMenuBtn',    ic:'📻', label:'À l\'antenne' },
     { id:'__config',      ic:'⚙️', label:'Configuration FPA' }
   ];
   function setupNav(){
@@ -61969,6 +62005,129 @@ function plyFix(){
   plyStore(); plyPush(); plyOptions(false); plyPlay('track', id); showToast(isAdmin() && plyDriveOn() ? '✓ Titre corrigé, pour tous les postes' : '✓ Titre corrigé sur ce poste', 'success');
 }
 setTimeout(() => { plyReady(); }, 9000); setTimeout(() => { plyPull(); }, 30000);
+</script>
+<script id="fpaOnAirJs">
+/* v30.416 — « À l'antenne » : titre prévu en ce moment sur Europe 2 et RFM,
+   d'après les conducteurs de la Programmation quotidienne (jour et heure de
+   Paris). C'est l'horaire PRÉVU, pas un relevé de l'antenne. Ouverte au
+   lancement ; repli gardé en mémoire ; fermée jusqu'au prochain lancement ou
+   jusqu'à Playlist → À l'antenne. */
+const ONA_ST = [['EUROPE2', 'Europe 2'], ['RFM', 'RFM']], ONA_KEY = 'fpa_onair_mini';
+const ona = { on: false, closed: false, tl: {}, sig: {}, key: {}, cov: new Map(), next: 0, busy: false, tried: false };
+const onaFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** Jour et seconde du jour à Paris, même si le poste est réglé ailleurs. */
+function onaNow(d){ const p = {}; onaFmt.formatToParts(d || new Date()).forEach(x => p[x.type] = x.value); return { iso: p.year + '-' + p.month + '-' + p.day, sec: +p.hour * 3600 + +p.minute * 60 + +p.second }; }
+const onaHM = s => { s = ((Math.floor(s) % 86400) + 86400) % 86400; return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0'); };
+/** Un conducteur en secondes continues depuis le début de sa journée (il peut passer minuit). */
+function onaDay(day, shift){
+  const lin = (L, f) => { let off = 0, prev = null; return L.map(x => { let s = f(x) + off; if(prev !== null && s < prev - 43200){ off += 86400; s += 86400; } prev = s; return s; }); };
+  const items = day.items || [], A = lin(items, x => x.sec != null ? x.sec : dailyProgItemMins(x) * 60), T = items.map((x, i) => ({ s: A[i] + shift, dur: x.dur > 20 ? x.dur : null, t: x.title, a: x.artist }));
+  // créneaux parlés ou pub : utiles seulement entre deux titres ; après minuit si le conducteur y va
+  const first = A.length ? A[0] : 0, wrap = A.length && A[A.length - 1] >= 86400;
+  const S = (day.slots || []).filter(x => x.type !== 'hab' && x.type !== 'autre').map(x => ({ s: x.sec + (wrap && x.sec < first - 1800 ? 86400 : 0) + shift, dur: x.dur, slot: x.type }));
+  return { T, S };
+}
+function onaTimeline(st, iso){
+  const store = (dailyProgStore || {})[st] || {}, y = dailyProgAddDays(iso, -1), D = store[iso], Y = store[y];
+  const sig = iso + '|' + [D, Y].map(d => d ? (d.importedAt || '') + (d.items || []).length : '-').join('|');
+  if(ona.sig[st] === sig) return ona.tl[st];
+  let T = [], S = [];
+  if(D){ const r = onaDay(D, 0); T = r.T; S = r.S; }
+  if(Y){ const r = onaDay(Y, -86400), lim = T.length ? T[0].s : Infinity; T = r.T.filter(x => x.s < lim).concat(T); S = r.S.filter(x => x.s < lim).concat(S); }
+  T.sort((a, b) => a.s - b.s); S.sort((a, b) => a.s - b.s);
+  ona.sig[st] = sig; return ona.tl[st] = { T, S, has: !!D };
+}
+/** Ce qui est prévu à cette seconde : { cur, next, slot, end }. */
+function onaAt(tl, sec){
+  let i = -1; for(let k = 0; k < tl.T.length && tl.T[k].s <= sec; k++) i = k;
+  const cur = i >= 0 ? tl.T[i] : null, next = tl.T[i + 1] || null; if(!cur) return { cur: null, next };
+  let end = cur.dur ? cur.s + cur.dur : cur.s + 300; if(next && (next.s < end || next.s - end < 45)) end = next.s;   // enchaînement : pas de trou affiché
+  if(sec < end) return { cur, next, end };
+  let slot = null; tl.S.forEach(x => { if(x.s <= sec && x.s >= cur.s + 30) slot = x; });
+  return { cur: null, last: cur, next, slot: slot && slot.slot };
+}
+const ONA_SLOT = { pub: 'Écran pub', info: 'Info, météo ou trafic', anim: 'Animateur à l\'antenne', promo: 'Promo antenne' };
+function onaBox(){
+  let b = document.getElementById('onaBox'); if(b) return b;
+  b = document.createElement('div'); b.id = 'onaBox'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'À l\'antenne'); b.dataset.mScroll = '';
+  b.innerHTML = `<div id="onaHead"><div id="onaName" title="Horaires prévus aux conducteurs : l'antenne peut avoir un peu d'avance ou de retard"><i></i>À l'antenne <time id="onaClock"></time></div><div id="onaShort"></div>
+      <button type="button" class="ona-b" id="onaMiniBtn" title="Replier ou déplier" aria-label="Replier ou déplier" onclick="onaMini()">${plySvg('min')}</button>
+      <button type="button" class="ona-b" title="Fermer (pour la rouvrir : Playlist → À l'antenne)" aria-label="Fermer" onclick="onaClose()">${plySvg('x')}</button></div>
+    <div id="onaBody">${ONA_ST.map(([k, n]) => `<div class="ona-r" id="ona_${k}"><div class="ona-c"></div><div style="min-width:0" class="ona-m"></div><div class="ona-l"></div></div>`).join('')}</div>`;
+  document.body.appendChild(b); return b;
+}
+function onaMini(v){
+  const b = onaBox(), on = v === undefined ? !b.classList.contains('mini') : v; b.classList.toggle('mini', on); document.body.classList.toggle('ona-mini', on);
+  document.getElementById('onaMiniBtn').setAttribute('aria-expanded', !on);
+  if(v === undefined) try{ localStorage.setItem(ONA_KEY, on ? '1' : '0'); }catch(e){}
+}
+function onaOpen(){
+  let m = null; try{ m = localStorage.getItem(ONA_KEY); }catch(e){}
+  onaBox(); onaMini(m === null ? window.innerWidth <= 760 : m === '1');   // sur téléphone : repliée d'abord
+  ona.on = true; ona.closed = false; ona.key = {}; document.body.classList.add('ona-on'); onaTick(); requestAnimationFrame(() => onaBox().classList.add('on'));
+}
+function onaClose(){ ona.on = false; ona.closed = true; onaBox().classList.remove('on'); document.body.classList.remove('ona-on', 'ona-mini'); }
+function onaToggle(){ if(ona.on) onaClose(); else { onaOpen(); onaMini(false); } }
+/** Pochette Deezer, seulement si c'est bien ce titre ; sinon le logo de la radio reste. */
+async function onaCover(t, a){
+  const k = norm(t) + '|' + norm(a); if(ona.cov.has(k)) return ona.cov.get(k);
+  ona.cov.set(k, ''); let u = '';
+  try{ const L = (await fqDeezer('search', { q: artCleanTitle(t) + ' ' + String(a).replace(/[&,\/+;]/g, ' '), limit: 10 })).data || [];
+    const h = L.find(x => x.artist && isrcArtistMatch(a, x.artist.name) && Math.max(plyScore(t, a, x.title), plyScore(t, a, artCleanTitle(x.title))) >= 0.85);
+    u = h && h.album && /^https:\/\//.test(h.album.cover_medium || '') ? h.album.cover_medium : ''; }catch(e){ ona.cov.delete(k); }
+  if(u) ona.cov.set(k, u); return u;
+}
+function onaRow(st, name, r, tl){
+  const el = document.getElementById('ona_' + st), c = r.cur, logo = st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF, T = x => escHtml(titleCaseDisplay(x || ''));
+  const setImg = u => { el.querySelector('.ona-c').innerHTML = u ? `<img src="${escHtml(u)}" alt="">` : `<img class="l" src="${logo}" alt="">`; if(u) el.querySelector('.ona-c img').onerror = () => setImg(''); };
+  const nx = r.next ? `<div class="ona-n" title="${T(r.next.t)} · ${T(r.next.a)}">${onaHM(r.next.s)} · ${T(r.next.t)}, ${T(r.next.a)}</div>` : '<div class="ona-n"></div>';
+  const M = el.querySelector('.ona-m'), P = el.querySelector('.ona-l'); setImg(''); P.innerHTML = '';
+  if(c){
+    M.innerHTML = `<div class="ona-s">${name} <span>${onaHM(c.s)} – ${onaHM(r.end)}</span></div><button type="button" class="ona-t" title="Ouvrir Song Metrics" data-evotitle="${escHtml(JSON.stringify({ title: c.t, artist: c.a }))}" onclick="openTitleEvolutionModal(this)">${T(c.t)}</button><div class="ona-a">${T(c.a)}</div><div class="ona-p"><b></b></div>${nx}`;
+    P.innerHTML = spotifyLink(c.a, c.t); const k = ona.key[st]; onaCover(c.t, c.a).then(u => { if(u && ona.key[st] === k) setImg(u); });
+  }else if(r.last || r.next){
+    M.innerHTML = `<div class="ona-s">${name}</div><div class="ona-t">${r.slot ? ONA_SLOT[r.slot] : 'Entre deux titres'}</div>${r.last ? `<div class="ona-a">Après ${T(r.last.t)}, ${T(r.last.a)}</div>` : ''}<div class="ona-p" style="visibility:hidden"><b></b></div>${nx}`;
+  }else{
+    const cfg = dailyDriveOn() || dailyGasUrl();
+    M.innerHTML = `<div class="ona-s">${name}</div><div class="ona-a ona-w">${ona.busy || (cfg && !ona.tried) ? 'Recherche du conducteur du jour…' : tl.has ? 'Aucun titre prévu à cette heure.' : `Conducteur du jour non reçu. ${cfg ? '<button type="button" class="ona-go" onclick="onaSync(true)">Réessayer</button>' : 'Importez-le dans Analyse, Programmation quotidienne.'}`}</div>`;
+  }
+}
+function onaTick(){
+  if(!ona.on || document.hidden) return;
+  const n = onaNow(); document.getElementById('onaClock').textContent = onaHM(n.sec);
+  let changed = false; const R = {};
+  ONA_ST.forEach(([st, name]) => {
+    const tl = onaTimeline(st, n.iso), r = R[st] = onaAt(tl, n.sec), id = x => x ? x.s + x.t : '', key = [n.iso, id(r.cur), id(r.next), r.slot || '', id(r.last), !r.cur && !r.last && !r.next ? [ona.busy, ona.tried, tl.has] : ''].join('|');
+    if(ona.key[st] !== key){ ona.key[st] = key; changed = true; onaRow(st, name, r, tl); }
+    if(r.cur){ const b = document.querySelector('#ona_' + st + ' .ona-p b'); if(b) b.style.transform = 'scaleX(' + Math.min(1, (n.sec - r.cur.s) / Math.max(1, r.end - r.cur.s)).toFixed(4) + ')'; }
+  });
+  if(changed) document.getElementById('onaShort').innerHTML = ONA_ST.map(([st, name]) => { const r = R[st], c = r.cur; return `<div><b>${name}</b>${c ? escHtml(titleCaseDisplay(c.t)) + ' <span>' + escHtml(titleCaseDisplay(c.a)) + '</span>' : '<span>' + (r.slot ? ONA_SLOT[r.slot] : r.last || r.next ? 'Entre deux titres' : 'Conducteur non reçu') + '</span>'}</div>`; }).join('');
+  if(Date.now() > ona.next) onaSync();
+}
+/** Conducteurs des deux radios, sans attendre l'ouverture de Programmation quotidienne. */
+async function onaSync(force){
+  if(ona.busy) return; ona.next = Date.now() + 15 * 60000;
+  if(!dailyDriveOn() && !dailyGasUrl()) return;
+  if(dailyProgSyncBusy){ ona.next = Date.now() + 20000; return; }
+  await dailyProgLoad(); const n = onaNow(), tom = dailyProgAddDays(n.iso, 1), late = n.sec > 18.4 * 3600;
+  const todo = ONA_ST.map(x => x[0]).filter(st => !dailyProgStore[st][n.iso] || (late && !dailyProgStore[st][tom]));
+  if(!todo.length){ ona.tried = true; return; }
+  if(!force && todo.every(st => dailyProgStore[st][n.iso])) ona.next = Date.now() + 60 * 60000;   // il ne manque que demain
+  if(dailyProgSyncBusy) return;
+  ona.busy = true; dailyProgSyncBusy = true; let got = 0;
+  try{ for(const st of todo) got += (await dailyProgSyncRange(st, dailyProgAddDays(n.iso, -1), tom, {})).length; dailyProgSetSync(dailyProgLastSyncError ? '⚠ ' + dailyProgLastSyncError : '✓ À jour'); }
+  catch(e){ console.warn('À l\'antenne — conducteurs', e); }
+  finally{ ona.busy = false; ona.tried = true; dailyProgSyncBusy = false; }
+  if(got && dailyProgIsVisible()) renderDailyProgPage();
+  onaTick();
+}
+(function onaBoot(){
+  const lo = document.getElementById('fpaLoginOverlay');
+  if(!CURRENT_ROLE || (lo && lo.style.display !== 'none')){ setTimeout(onaBoot, 1500); return; }   // après la connexion
+  ona.next = Date.now() + 9000;
+  setTimeout(async () => { try{ await dailyProgLoad(); }catch(e){} if(!ona.closed) onaOpen(); setInterval(() => { try{ onaTick(); }catch(e){ console.warn('À l\'antenne', e); } }, 1000); }, 2500);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) try{ onaTick(); }catch(e){} });
+})();
 </script>
 </body>
 </html>
