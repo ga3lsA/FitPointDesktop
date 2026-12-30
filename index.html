@@ -559,6 +559,16 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 .gsl-w{font-size:11.5px;color:#B45309;font-weight:600}.gsl-e{font-size:12.5px;line-height:1.5;color:var(--text2)}
 @media (max-width:760px){.gsl-i button{padding:9px}}
 </style>
+<style id="fpaTempoCss">
+.rbg-l{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;color:var(--muted);font-size:11px;min-width:0}.rbg-a{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rbg-l .fmt-badge{margin-right:0}.rbg-l [data-gsb]:empty,.rbg-l [data-erx]:empty{display:none}
+.gsm-b{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:800;line-height:1;padding:3px 6px;border-radius:20px;border:1px solid var(--border);background:var(--bg);color:var(--text2);white-space:nowrap}.gsm-so{display:inline-block;max-width:170px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.gsm-m{display:inline-flex;align-items:flex-end;gap:1px}.gsm-m u{width:2px;border-radius:1px;background:#B9C4D6;text-decoration:none}.gsm-m u.on{background:var(--navy)}
+.rbg-btn{font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;margin-left:8px;text-transform:none;letter-spacing:0;color:var(--navy);background:var(--white);border:1.5px solid var(--border);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#anBadgesSel .rbg-btn{font-size:12px;padding:7px 10px;border-radius:8px;margin:0}
+#rbgMenu{position:fixed;z-index:4000;background:var(--white);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 10px 28px rgba(11,29,58,.2);padding:6px;min-width:170px;max-width:250px}#rbgMenu label{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:7px;font-size:13px;font-weight:600;color:var(--navy);cursor:pointer}#rbgMenu label:hover{background:var(--bg)}#rbgMenu p{margin:4px 9px 6px;font-size:11.5px;line-height:1.45;color:var(--text2)}
+.gsm-c{background:var(--white);border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;align-items:end}.gsm-h{font-size:11px;font-weight:800;color:var(--text2)}.gsm-v{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px;font-size:12px;color:var(--text2)}.gsm-v b{font-size:22px;color:var(--navy)}
+.gsm-bar{display:flex;height:12px;border-radius:12px;overflow:hidden;background:var(--bg)}.gsm-l{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:7px;font-size:11.5px;color:var(--text2)}.gsm-l span{white-space:nowrap}.gsm-l b{color:var(--navy)}.gsm-l u{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.gsm-s{font-size:11.5px;color:var(--text2);margin-top:7px}
+.gsm-w{display:flex;gap:4px;overflow-x:auto;padding-top:4px}.gsm-w>div{flex:1 0 34px;text-align:center;border-radius:6px}.gsm-w>div[data-w]{cursor:pointer}.gsm-w>div>span{display:block;position:relative;height:60px;border-bottom:1.5px solid var(--border)}.gsm-w i{position:absolute;left:50%;width:8px;height:8px;margin:0 0 3px -4px;border-radius:50%;background:var(--cyan)}.gsm-w em{font-style:normal;font-size:10px;font-weight:700;color:var(--text2)}.gsm-w i em{position:absolute;left:50%;bottom:9px;transform:translateX(-50%)}.gsm-w>div>span>em{position:absolute;bottom:4px;left:0;right:0}.gsm-w small{font-size:10px;color:var(--text2)}.gsm-w .on i{background:var(--navy)}.gsm-w .on small,.gsm-w .on em{color:var(--navy);font-weight:800}
+@media (max-width:760px){.gsm-w>div{flex-basis:40px}#dailyProgList .rbg-n{display:none}#dailyProgList .rbg-btn{padding:4px 6px;margin-left:4px;flex:none}#rbgMenu label{padding:11px 9px}}
+</style>
 <style id="fpaOnAirCss">
 #onaBox{position:fixed;left:18px;bottom:18px;width:348px;max-width:calc(100vw - 16px);z-index:390;background:#0B1D3A;color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 14px 44px rgba(11,29,58,.38);overflow:hidden;visibility:hidden;opacity:0;transform:translateY(18px);transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .26s;font-family:inherit}
 #onaBox.on{visibility:visible;opacity:1;transform:none;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s}
@@ -4997,8 +5007,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.418';
-const FPA_BUILD_ISO = '2026-12-30T13:19:19Z';
+const FPA_VERSION   = 'v30.419';
+const FPA_BUILD_ISO = '2026-12-30T14:16:34Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -21093,7 +21103,7 @@ function graphBuildMixedChart(canvasId, weeks, barSeries, showAudience, stKey, y
   // En mode zoom, chaque axe se cale sur sa propre plage de valeurs — utile
   // quand les variations sont faibles par rapport à la valeur de base (ex.
   // Fit Score qui oscille entre 60 et 65 : partir de 0 écrase la variation).
-  const yScale = { position:'left', title:{ display:true, text:yLabel, font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: v => graphFmtAxisTick(v) }, grid:{ color:'#DDE3EE' } };
+  const yScale = { position:'left', title:{ display:true, text:yLabel, font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: (v, i, t) => t && t.length > 1 && Math.abs(t[1].value - t[0].value) < 0.1 ? v.toFixed(2).replace('.', ',') : graphFmtAxisTick(v) }, grid:{ color:'#DDE3EE' } };
   const y1Scale = { position:'right', display: showAudience, title:{ display:true, text:audienceLabel, font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: metricCfg.isDuration ? (v => digitalAudienceFmtDuration(v)) : (v => graphFmtAxisTick(v)) }, grid:{ drawOnChartArea:false } };
   const y2Scale = { position:'right', display: showMediametrie, title:{ display:true, text: mediametrieMetric==='dea' ? 'DEA Médiamétrie' : (MARCHE_GRAPH_METRICS[mediametrieMetric]||'') + ' Médiamétrie', font:{size:10.5} }, ticks:{ color:'#4A5E78', callback: mediametrieMetric==='dea' ? (v => marcheFmtMinToHM(v)) : (v => graphFmtAxisTick(v) + '%') }, grid:{ drawOnChartArea:false } };
   if(zoomed){
@@ -21307,6 +21317,7 @@ function graphRenderCard(key){
   if(key==='exposition') graphRenderExpositionCard(stKey, weeks);
   if(key==='labels')     graphRenderLabelsCard(stKey, weeks);
   if(key==='format' && typeof graphRenderFormatCard === 'function') graphRenderFormatCard(stKey, weeks);
+  if(key==='tempo') graphRenderTempoCard(stKey, weeks);
   if(key==='era' && typeof graphRenderEraCard === 'function') graphRenderEraCard(stKey, weeks);
 }
 
@@ -21739,6 +21750,7 @@ function renderGraphPage(){
   cardsArea.innerHTML = [
     graphCardShell('recherche', 'Recherche', 'Résultats Call Out / OMT — Pot Score, Fam Score et leurs taux de Burn, cibles Ensemble et P1.', false, true),
     graphCardShell('fit', 'Fit Score', 'Fit Score et SPU moyens pondérés de la programmation.', false, true),
+    graphCardShell('tempo', 'Tempo', 'Tempo GSelector moyen de la programmation, semaine par semaine, pondéré par le nombre de diffusions de chaque titre. À comparer à la courbe d\'audience.', false, true),
     graphCardShell('format', 'Formats', 'Part des diffusions par format (Core / Market / Border), semaine par semaine — pondérée par le nombre de diffusions de chaque titre.', false, true),
     graphCardShell('era', 'Era', 'Part des diffusions Current / Récurrent / Gold, semaine par semaine — Era de chaque titre à la date de la semaine (playlist, assignation manuelle, ISRC), pondérée par ses diffusions.', false, true),
     graphCardShell('exposition', 'Exposition Musicale', 'Volume de programmation : titres différents, artistes différents, diffusions totales.', false, true),
@@ -21772,6 +21784,7 @@ function renderGraphPage(){
   graphRenderLabelsCard(stKey, weeks);
   if(typeof graphRenderFormatCard === 'function') graphRenderFormatCard(stKey, weeks);
   if(typeof graphRenderEraCard === 'function') graphRenderEraCard(stKey, weeks);
+  graphRenderTempoCard(stKey, weeks);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -22475,7 +22488,7 @@ function clAdoptForWeek(stKey, label){
 }
 
 // ── Critères ────────────────────────────────────────────────────────────
-const CL_GROUPS = ['Recherche','Scores FPA','Exposition','Adoption radio','Formats','Era','Genres','Décennies'];
+const CL_GROUPS = ['Recherche','Scores FPA','Exposition','Adoption radio','Formats','Era','Tempo','Sound Code','Genres','Décennies'];
 const clFmtCache = {};
 let clFmtPending = false;
 /* v30.345 — Era (Current / Récurrent / Gold) par semaine, pour les corrélations */
@@ -22549,6 +22562,7 @@ function clBuildCriteria(stKey, rows){
     [['current','Currents'],['recurrent','Récurrents'],['gold','Golds']].forEach(([k,l]) =>
       add('era_'+k, 'Part ' + l, 'Era', r => { const s = eraOf(r); return s && s.total ? s[k] : null; }, 'pts'));
   }
+  gsmCriteria(stKey, rows, add);
   clTopKeys(rows, r => st(r).genreDistribution, 'genre', 8, ['Autres','Non renseigné']).forEach(g =>
     add('genre_'+g, 'Part ' + g, 'Genres', r => clDistPct(st(r).genreDistribution, 'genre', g), 'pts'));
   clTopKeys(rows, r => st(r).decadeDistribution, 'decade', 6, ['Autres','Non renseigné','Inconnue']).forEach(d =>
@@ -22876,6 +22890,7 @@ function renderCorrPage(){
   clRenderExclPanel();
   clRenderWeekEditor();
   clRenderForest();
+  gsmFocus(clSettings, results, 'cl');
   if(!clSettings.focus || !results.some(a => a.crit.key === clSettings.focus)){
     const best = clSortedResults().find(a => a.r != null);
     clSettings.focus = best ? best.crit.key : null;
@@ -22937,7 +22952,7 @@ function clSortedResults(){
   return clLast.results.slice().sort((a,b) => (order[a.verdict]-order[b.verdict]) || ((a.p ?? 2) - (b.p ?? 2)));
 }
 function clSetGroup(g){ clSettings.group = g; clSaveSettings(); clRenderForest(); }
-function clFocus(key){ clSettings.focus = key; clSaveSettings(); clRenderForest(); clRenderDetail(); document.getElementById('clDetailPanel')?.scrollIntoView({ behavior:'smooth', block:'start' }); }
+function clFocus(key){ delete gsmWant.cl; clSettings.focus = key; clSaveSettings(); clRenderForest(); clRenderDetail(); document.getElementById('clDetailPanel')?.scrollIntoView({ behavior:'smooth', block:'start' }); }
 function clModePhrase(){
   const L = clLast;
   const li = L.lagInfo;
@@ -23028,8 +23043,8 @@ function clRenderDetail(){
   const effCi = a.ci ? [a.ci[0]*a.sdy, a.ci[1]*a.sdy] : null;
   const li = L.lagInfo;
   const xWhat = li.block
-    ? (L.mode === 'diff' ? `varie de ${clFmtSigned(step, step < 10 ? 1 : 0)} ${c.unit} en moyenne d'une période de ${li.H} semaines à la suivante (variation typique)` : `est en moyenne ${clFmt(step, step < 10 ? 1 : 0)} ${c.unit} au-dessus de son niveau habituel sur ${li.H} semaines`)
-    : (L.mode === 'diff' ? `varie de ${clFmtSigned(step, step < 10 ? 1 : 0)} ${c.unit} d'une semaine à l'autre (variation typique)` : `est ${clFmt(step, step < 10 ? 1 : 0)} ${c.unit} au-dessus de son niveau habituel`);
+    ? (L.mode === 'diff' ? `varie de ${clFmtSigned(step, gsmDec(step, c))} ${c.unit} en moyenne d'une période de ${li.H} semaines à la suivante (variation typique)` : `est en moyenne ${clFmt(step, gsmDec(step, c))} ${c.unit} au-dessus de son niveau habituel sur ${li.H} semaines`)
+    : (L.mode === 'diff' ? `varie de ${clFmtSigned(step, gsmDec(step, c))} ${c.unit} d'une semaine à l'autre (variation typique)` : `est ${clFmt(step, gsmDec(step, c))} ${c.unit} au-dessus de son niveau habituel`);
   const when = li.block ? `sur les ${li.H} semaines suivantes ` : (li.L ? li.label + ' plus tard ' : '');
   const effect = `Quand « ${c.label} » ${xWhat}, « ${L.target.label} » ${when}évolue en moyenne de ${clFmtSigned(eff, 1)} ${unitY}${effCi ? ` (entre ${clFmtSigned(effCi[0],1)} et ${clFmtSigned(effCi[1],1)} avec 95 % de confiance)` : ''}.`;
   let hypo = '';
@@ -23421,7 +23436,7 @@ function mmAddWave(stKey){
   showToast('Vague ' + MEDIA_WAVE_LABELS[type] + ' ' + year + ' ajoutée — saisissez ses résultats validés', 'success');
   renderCorrMmtPage();
 }
-function mmFocus(key){ mmSettings.focus = key; mmSave(); mmRenderForest(); mmRenderDetail(); document.getElementById('mmDetailPanel')?.scrollIntoView({ behavior:'smooth', block:'start' }); }
+function mmFocus(key){ delete gsmWant.mm; mmSettings.focus = key; mmSave(); mmRenderForest(); mmRenderDetail(); document.getElementById('mmDetailPanel')?.scrollIntoView({ behavior:'smooth', block:'start' }); }
 function mmSetGroup(g){ mmSettings.group = g; mmSave(); mmRenderForest(); }
 
 // ── Rendu ────────────────────────────────────────────────────────────────
@@ -23480,6 +23495,7 @@ function renderCorrMmtPage(){
     <div class="clab-stat"><b>${validated}</b><span>avec résultat (${escHtml(mmCibles(stKey).find(c=>c.key===mmSettings.cible).label)} · ${mmSettings.metric})</span></div>
     <div class="clab-stat" title="${mmSettings.pool ? 'Une station n\'entre dans le regroupement qu\'avec au moins 3 vagues exploitables' : ''}"><b>${nObs}</b><span>observations ${mmSettings.mode === 'delta' ? '(évolutions)' : ''}${mmSettings.pool ? ' · ' + Math.max(0, ...results.map(a => a.crit._stUsed || 0), 0) + ' station(s) regroupée(s)' : ''}</span></div>
     <div class="clab-stat" title="Avec ce nombre d'observations, un coefficient plus faible que ce seuil ne peut pas être distingué du hasard (test bilatéral à 5 %)"><b>${rc == null ? '—' : '|r| ≥ ' + clFmt(rc,2)}</b><span>seuil de détection</span></div>`;
+  gsmFocus(mmSettings, results, 'mm');
   if(!results.some(a => a.crit.key === mmSettings.focus)){
     const best = results.filter(a => a.r != null).sort((a,b) => Math.abs(b.r) - Math.abs(a.r))[0];
     mmSettings.focus = best ? best.crit.key : null;
@@ -23584,12 +23600,12 @@ function mmRenderDetail(){
       <td>${escHtml(w.label)}</td>
       <td>${digitalAudienceFmtDate(w.ws)} → ${digitalAudienceFmtDate(w.we)}</td>
       <td class="num">${w.cover.nWeeks} / ${w.cover.expected}</td>
-      <td class="num">${w.x == null ? '—' : clFmt(w.x, Math.abs(w.x) < 10 ? 1 : 0) + ' ' + escHtml(c.unit)}</td>
+      <td class="num">${w.x == null ? '—' : clFmt(w.x, gsmDec(w.x, c)) + ' ' + escHtml(c.unit)}</td>
       <td class="num">${w.y == null ? '<span class="mm-warn">à saisir</span>' : clFmt(w.y, mmSettings.metric === 'DEA' ? 0 : 1)}</td>
       <td>${w.ok ? '' : '<span class="clab-muted">' + (w.y == null ? 'résultat manquant' : 'pas assez de semaines de programmation') + '</span>'}</td></tr>`).join('');
   document.getElementById('mmDetailHead').innerHTML = `
     <h3 class="clab-h3">${escHtml(c.label)} <span class="clf-verdict ${MM_VERDICTS[a.verdict].cls}">${MM_VERDICTS[a.verdict].label}</span></h3>
-    <p class="clab-effect">${a.r == null ? 'Pas assez de vagues exploitables.' : `Coefficient r = ${clFmtSigned(a.r,2)} (Spearman ${clFmtSigned(a.rs,2)}) sur ${a.n} observation(s)${a.p != null ? ', p = ' + clFmtP(a.p) : ''}${mmSettings.pool ? '' : ` : quand « ${c.label} » ${mmSettings.mode === 'delta' ? 'progresse' : 'est plus élevé'} de ${clFmt(a.sdx, a.sdx < 10 ? 1 : 0)} ${c.unit}, ${mmSettings.metric} ${mmSettings.mode === 'delta' ? 'évolue' : 'est'} en moyenne de ${clFmtSigned(a.slope*a.sdx, 2)} ${unitY}`}.`}${a.n < 6 ? ' Lecture indicative : trop peu de vagues pour conclure.' : ''}</p>
+    <p class="clab-effect">${a.r == null ? 'Pas assez de vagues exploitables.' : `Coefficient r = ${clFmtSigned(a.r,2)} (Spearman ${clFmtSigned(a.rs,2)}) sur ${a.n} observation(s)${a.p != null ? ', p = ' + clFmtP(a.p) : ''}${mmSettings.pool ? '' : ` : quand « ${c.label} » ${mmSettings.mode === 'delta' ? 'progresse' : 'est plus élevé'} de ${clFmt(a.sdx, gsmDec(a.sdx, c))} ${c.unit}, ${mmSettings.metric} ${mmSettings.mode === 'delta' ? 'évolue' : 'est'} en moyenne de ${clFmtSigned(a.slope*a.sdx, 2)} ${unitY}`}.`}${a.n < 6 ? ' Lecture indicative : trop peu de vagues pour conclure.' : ''}</p>
     ${mmSettings.pool ? '' : `<div style="overflow-x:auto"><table class="clab-table" style="margin-top:10px"><thead><tr><th>Vague</th><th>Semaines de programmation prises en compte</th><th class="num">Sem.</th><th class="num">${escHtml(c.label)} (moy.)</th><th class="num">${mmSettings.metric}</th><th></th></tr></thead><tbody>${waveRows}</tbody></table></div>`}`;
   const pts = a.pairs.map(p => ({ x:p.x, y:p.y, label:p.label + (mmSettings.pool ? ' · ' + (STATION_LABELS[p.st] || p.st) : '') }));
   graphSafeNewChart('mmScatterChart', {
@@ -24830,7 +24846,7 @@ function analyseRowHtml(r){
     <td style="padding:8px 4px" onclick="event.stopPropagation()">${comiteCheckbox(r.title, r.artist)}</td>
     <td style="padding:8px 10px;min-width:0;max-width:208px">
       <div style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(titleCaseDisplay(r.title))}</div>
-      <div style="font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${anRowBadges(r, anBadgesMode())}${escHtml(titleCaseDisplay(r.artist))}</div>
+      ${rbgLine(r.artist, anRowBadges(r, anBadgesMode()))}
     </td>
     <td style="padding:8px 10px;text-align:center;white-space:nowrap">${evoIcon}</td>
     <td style="padding:8px 14px 8px 10px;text-align:right;font-weight:700">${r.nbDiffs}</td>
@@ -24927,6 +24943,7 @@ function renderAnalyseStats(){
   ].join('');
   if(typeof renderAnalyseFormatShare === 'function') renderAnalyseFormatShare();
   try{ if(typeof renderAnalyseAgeShare === 'function') renderAnalyseAgeShare(); }catch(e){ console.warn('Âge semaine', e); }
+  try{ renderAnalyseTempo(); }catch(e){ console.warn('Tempo semaine', e); }
   if(typeof renderAnalyseRefTargetBar === 'function') renderAnalyseRefTargetBar();
 }
 
@@ -25034,6 +25051,7 @@ function renderAnalyseHistoryPanel(){
     <td style="padding:8px 10px;text-align:right">${analyseFmtScore(w.stats.avgFam)}</td>
     <td style="padding:8px 10px;text-align:right">${analyseFmtScore(w.stats.avgFit)}</td>
     <td style="padding:8px 10px;text-align:right">${analyseFmtScore(w.stats.avgSpu)}</td>
+    <td style="padding:8px 10px;text-align:right" data-gsmw="${escHtml(w.weekLabel)}">–</td>
     <td style="padding:8px 10px;color:var(--muted);font-size:10.5px">${new Date(w.savedAt).toLocaleDateString('fr-FR')}</td>
     <td style="padding:8px 10px;text-align:center" onclick="event.stopPropagation()"><button onclick="analyseDeleteWeekFromHistory('${stKey}','${jsAttrEscape(w.weekLabel)}')" title="Supprimer" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px">🗑️</button></td>
   </tr>`).join('');
@@ -25050,12 +25068,14 @@ function renderAnalyseHistoryPanel(){
         <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--muted)">Fam Score moy.</th>
         <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--muted)">Fit Score moy.</th>
         <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--muted)">SPU moy.</th>
+        <th style="padding:8px 10px;text-align:right;font-size:10px;color:var(--muted)" title="Tempo GSelector moyen, pondéré par les diffusions">Tempo moy.</th>
         <th style="padding:8px 10px;text-align:left;font-size:10px;color:var(--muted)">Archivé le</th>
         <th style="width:30px"></th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
   </div>`;
+  gsmFillWeeks();
 }
 
 function renderAnalysePage(){
@@ -50080,20 +50100,8 @@ function dpSetBadgesMode(v){
   try{ const o = JSON.parse(localStorage.getItem(DP_BADGES_KEY) || '{}'); o[dailyProgStation()] = v; localStorage.setItem(DP_BADGES_KEY, JSON.stringify(o)); }catch(e){}
   renderDailyProgPage();
 }
-function dpBadgesSelectHtml(){
-  const m = dpBadgesMode();
-  const opt = (v, l) => `<option value="${v}" ${m === v ? 'selected' : ''}>${l}</option>`;
-  return `<select onchange="dpSetBadgesMode(this.value)" onclick="event.stopPropagation()" title="Badges affichés sous chaque titre (mémorisé pour cette radio)" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;margin-left:8px;text-transform:none;letter-spacing:0;color:var(--navy)">
-    ${opt('fmt', 'Badge Format')}${opt('era', 'Badge Era')}${opt('both', 'Format + Era')}${opt('none', 'Aucun badge')}</select>`;
-}
-function dpRowBadgesHtml(it, date, mode){
-  let h = '';
-  if((mode === 'fmt' || mode === 'both') && typeof formatBadgeHtml === 'function') h += formatBadgeHtml(it.title, it.artist);
-  if(mode === 'era' || mode === 'both'){
-    try{ h += erxBadge(it.title, it.artist, date); }catch(e){}
-  }
-  return h;
-}
+function dpBadgesSelectHtml(){ return rbgBtn('dp'); }
+function dpRowBadgesHtml(it, date, mode){ return rbgHtml(it.title, it.artist, date, null, mode, dailyProgStation()); }
 function dailyProgListHtml(day, hourAggs){
   const badgeMode = dpBadgesMode();
   const gridCols = '54px 22px 24px 18px minmax(0,1fr) 40px 50px 50px';
@@ -50126,7 +50134,7 @@ function dailyProgListHtml(day, hourAggs){
         <div>${dailyProgMatchBadge(it, s)}</div>
         <div style="min-width:0">
           <div class="dp-title" style="font-weight:700;color:var(--navy);transition:color .12s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(titleCaseDisplay(it.title))}</div>
-          <div style="color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${dpRowBadgesHtml(it, day.date, badgeMode)}${escHtml(titleCaseDisplay(it.artist))}${typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(it.title, it.artist) : ''}</div>
+          ${rbgLine(it.artist, dpRowBadgesHtml(it, day.date, badgeMode), typeof playlistCategoryBadgeHtml === 'function' ? playlistCategoryBadgeHtml(it.title, it.artist) : '')}
         </div>
         <div style="text-align:center"><span title="Catégorie de rotation du conducteur${it.year ? ' · ' + escHtml(it.year) : ''}" style="font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--bg);color:var(--text2)">${escHtml(it.cat || '—')}</span></div>
         <div style="text-align:right" title="${escHtml(s.fitSrc ? 'Fit de référence : ' + s.fitSrc.vague + (s.fitSrc.source === 'omt' ? ' (OMT)' : ' (Call Out)') : (s.fit != null ? 'Fit de l\'analyse en cours' : ''))}">${dailyProgFmt(fitM, s.fit)}</div>
@@ -61747,7 +61755,7 @@ function erxBadge(t, a, d, i){ let h = ''; try{ h = erxInner(t, a, d, i); }catch
 function erxPaint(key){
   document.querySelectorAll('[data-erx]').forEach(el => { try{ const x = JSON.parse(el.dataset.erx); if(key && comiteKey(x[0], x[1]) !== key) return; const h = erxInner(...x); if(el._h !== h){ el._h = h; el.innerHTML = h; } }catch(e){} });
   const s = document.getElementById('erxStat'); if(!s) return; const m = anBadgesMode(), R = analyseRows || [];
-  if((m !== 'era' && m !== 'both') || !R.length){ s.textContent = ''; return; }
+  if(!rbgSet(m).includes('era') || !R.length){ s.textContent = ''; return; }
   const d = anEraDate(), ok = R.filter(r => { try{ return fpaSongAge(r.title, r.artist, r.isrc || null, d); }catch(e){ return false; } }).length;
   s.textContent = `Era connue : ${ok} sur ${R.length}` + (erx.busy && erx.left ? `, recherche en cours (${erx.left} titre${erx.left > 1 ? 's' : ''} à vérifier)` : '');
 }
@@ -61758,11 +61766,11 @@ function anBadgesMode(){ return anBadgesAll()[analyseStationKey()] || 'fmt'; }
 function anBadgesSet(v){ const o = anBadgesAll(); o[analyseStationKey()] = v; try{ localStorage.setItem(AN_BADGES_KEY, JSON.stringify(o)); }catch(e){} renderAnalyseTableBody(); anBadgesUi(); }
 function anEraDate(){ const m = analyseWeekMeta || {}; return m.weekStart || m.weekEnd || null; }
 function anBadgesUi(){
-  const el = document.getElementById('anBadgesSel'); if(!el) return; const m = anBadgesMode();
-  el.innerHTML = `<label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--text2)">Badge <select onchange="anBadgesSet(this.value)" title="Badge affiché sous chaque titre (mémorisé pour cette radio)" style="font-size:12px;font-weight:700;padding:7px 9px;border-radius:8px;border:1.5px solid var(--border);color:var(--navy);background:var(--white)">${[['fmt', 'Format'], ['era', 'Era'], ['both', 'Era + Format'], ['none', 'Aucun']].map(([v, l]) => `<option value="${v}"${v === m ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const el = document.getElementById('anBadgesSel'); if(!el) return;
+  el.innerHTML = rbgBtn('an');
   setTimeout(erxPaint, 0);
 }
-function anRowBadges(r, m){ return (m === 'era' || m === 'both' ? erxBadge(r.title, r.artist, anEraDate(), r.isrc) : '') + (m === 'fmt' || m === 'both' ? formatBadgeHtml(r.title, r.artist) : ''); }
+function anRowBadges(r, m){ return rbgHtml(r.title, r.artist, anEraDate(), r.isrc, m, analyseStationKey()); }
 </script>
 <script id="fpaArtistWebJs">
 /* ══ Artist Metrics d'un artiste absent de FPA (v30.403) ═══════════════════
@@ -62282,8 +62290,166 @@ function gslHtml(title, artist){
     return `<div class="gsl-c"><div class="gsl-h"><img src="${st === 'RFM' ? LOGO_RFM_PDF : LOGO_EUROPE2_PDF}" alt="">${lab}${D ? `<span title="${escHtml(D.file || '')}">Import du ${new Date(D.at).toLocaleDateString('fr-FR')}</span>` : ''}</div>${L.length ? L.map((r, i) => gslRowHtml(r, i, L.length, title, st)).join('') : `<div class="gsl-e">${D ? 'Titre absent de la discothèque ' + lab + '.' : 'Discothèque ' + lab + ' pas encore importée.' + (isAdmin() ? ' À faire dans Configuration, Imports.' : '')}</div>`}</div>`; }).join('')}</div>`;
 }
 async function gslRender(title, artist){ const el = document.getElementById('tevGsel'); if(!el) return; el.dataset.t = title || ''; el.dataset.a = artist || ''; await gslReady(); if(el.isConnected) el.innerHTML = gslHtml(title, artist); }
-function gslRefresh(){ const el = document.getElementById('tevGsel'); if(el && el.dataset.t) gslRender(el.dataset.t, el.dataset.a); }
+function gslRefresh(){ if(typeof gsmAfter === 'function') gsmAfter(); const el = document.getElementById('tevGsel'); if(el && el.dataset.t) gslRender(el.dataset.t, el.dataset.a); }
 setTimeout(() => { gslPull().catch(() => {}); }, 25000);
+</script>
+<script id="fpaTempoJs">
+/* v30.419 — Sound Code et Tempo GSelector dans les analyses : badges de la Prog
+   quotidienne et de la Prog hebdo, tempo moyen par semaine, carte « Tempo » des
+   Graphiques, critères des deux Corrélations. Tout est pondéré par les diffusions. */
+const GSM_MIN = 50;   // part minimale (%) des diffusions au tempo connu pour donner une moyenne
+const gsmHas = st => !!(gsl.d && gsl.d[st] && gsl.d[st].rows.length);
+/** Échelle de la discothèque : RFM va de 1 à 5, Europe 2 a trois niveaux. */
+function gsmMax(st){ if(!gsmHas(st)) return 5; const D = gsl.d[st]; if(D !== gsmMax.d){ gsmMax.d = D; let a = 0, b = 0; D.rows.forEach(r => { if(r.te) a++; else if(r.tp) b++; }); gsmMax.v = a > b ? 3 : 5; } return gsmMax.v; }
+const gsmLab = x => String(x).replace(/\.$/, '');
+/** Codes d'un titre : { lv: niveau de tempo ou 0, tl, so: [codes] } ou null. Avec plusieurs fiches, la première renseignée. */
+function gsmPick(st, title, artist){
+  if(!gsmHas(st)) return null; const X = gslIx(st); X.p = X.p || new Map(); const k = title + '\u0001' + artist; if(X.p.has(k)) return X.p.get(k);
+  const L = gslFind(st, title, artist), five = gsmMax(st) === 5, t = L.find(r => five ? r.tp : r.te), s = L.find(r => r.so && r.so.length);
+  const v = L.length ? { lv: t ? (five ? t.tp : t.te) : 0, r: t || null, so: s ? s.so.slice().sort((a, b) => st === 'RFM' ? (b === b.toUpperCase()) - (a === a.toUpperCase()) : 0) : [] } : null; X.p.set(k, v); return v;
+}
+const gsmName = (st, lv) => gsmMax(st) === 5 ? lv + ', ' + GSL_TP[lv].toLowerCase() : ['', 'Très lent', 'Moyenne station', 'Très rapide'][lv];
+
+/* ── Badges : choix multiple Format, Era, Sound Code, Tempo ── */
+const RBG = [['fmt', 'Format'], ['era', 'Era'], ['so', 'Sound Code'], ['tp', 'Tempo']];
+const rbgSet = m => m === 'both' ? ['fmt', 'era'] : !m || m === 'none' ? [] : String(m).split('+');
+const RBG_AT = { dp: [() => dpBadgesMode(), v => dpSetBadgesMode(v), () => dailyProgStation()], an: [() => anBadgesMode(), v => anBadgesSet(v), () => analyseStationKey()] };
+function rbgGsInner(kind, t, a, st){
+  const p = gsmPick(st, t, a); if(!p) return '';
+  if(kind === 'so') return p.so.length ? `<span class="gsm-b gsm-so" title="Sound Code : ${escHtml(p.so.join(' + '))}">${escHtml(p.so.map(gsmLab).join(' · '))}</span>` : '';
+  if(!p.lv) return ''; const M = gsmMax(st);
+  return `<span class="gsm-b gsm-tp" title="Tempo : ${escHtml(M === 5 ? p.lv + (p.r.tl ? ' - ' + p.r.tl : '') : p.r.tl)}"><span class="gsm-m">${Array.from({ length: M }, (_, i) => `<u class="${i < p.lv ? 'on' : ''}" style="height:${M === 5 ? 3 + i * 1.5 : 4 + i * 2.5}px"></u>`).join('')}</span>${M === 5 ? 'Tempo ' + p.lv : ['', 'Très lent', 'Moyen', 'Très rapide'][p.lv]}</span>`;
+}
+const rbgGs = (kind, t, a, st) => `<span data-gsb="${escHtml(JSON.stringify([kind, t, a, st]))}">${rbgGsInner(kind, t, a, st)}</span>`;
+function rbgPaint(){ document.querySelectorAll('[data-gsb]').forEach(el => { try{ const h = rbgGsInner(...JSON.parse(el.dataset.gsb)); if(el._h !== h){ el._h = h; el.innerHTML = h; } }catch(e){} }); }
+function rbgHtml(t, a, date, isrc, mode, st){
+  const S = rbgSet(mode); let h = '';
+  if(S.includes('fmt') && typeof formatBadgeHtml === 'function') h += formatBadgeHtml(t, a);
+  if(S.includes('era')) h += erxBadge(t, a, date, isrc);
+  if(S.includes('so')) h += rbgGs('so', t, a, st);
+  if(S.includes('tp')) h += rbgGs('tp', t, a, st);
+  return h;
+}
+/** Ligne « artiste + badges » : les badges suivent le nom et passent dessous s'il n'y a pas la place. */
+const rbgLine = (artist, badges, more) => `<div class="rbg-l"><span class="rbg-a">${escHtml(titleCaseDisplay(artist))}</span>${badges}${more || ''}</div>`;
+function rbgBtn(w){ const S = rbgSet(RBG_AT[w][0]()), n = RBG.filter(x => S.includes(x[0])).map(x => x[1]);
+  return `<button type="button" class="rbg-btn" data-rbg="${w}" aria-haspopup="true" title="Badges affichés après l'artiste (choix mémorisé pour cette radio)" onclick="event.stopPropagation();rbgOpen(this)">Badges<span class="rbg-n"> : ${n.length === RBG.length ? 'tous' : n.length ? n.join(', ') : 'aucun'}</span> <span aria-hidden="true">▾</span></button>`; }
+function rbgClose(){ const m = document.getElementById('rbgMenu'); if(m) m.remove(); }
+function rbgOpen(b){
+  const w = b.dataset.rbg; if(document.getElementById('rbgMenu')){ rbgClose(); return; }
+  const m = document.createElement('div'); m.id = 'rbgMenu'; m.dataset.w = w; const S = rbgSet(RBG_AT[w][0]()), st = RBG_AT[w][2]();
+  m.innerHTML = RBG.map(([k, l]) => `<label><input type="checkbox" value="${k}"${S.includes(k) ? ' checked' : ''}> ${l}</label>`).join('') + (gsmHas(st) ? '' : `<p>Sound Code et Tempo : importez d'abord la discothèque GSelector ${st === 'RFM' ? 'RFM' : 'Europe 2'} (Configuration, Imports).</p>`);
+  m.onclick = e => e.stopPropagation();
+  m.onchange = () => { const v = [...m.querySelectorAll('input:checked')].map(x => x.value); RBG_AT[w][1](v.join('+') || 'none'); };
+  document.body.appendChild(m); const r = b.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8) + 'px';
+}
+document.addEventListener('click', rbgClose);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') rbgClose(); });
+window.addEventListener('wheel', rbgClose, { passive: true }); window.addEventListener('touchmove', e => { if(!(e.target.closest && e.target.closest('#rbgMenu'))) rbgClose(); }, { passive: true });
+
+/* ── Mesures d'une programmation : rows = [{ title, artist, w }] ── */
+let gsmMemo = new WeakMap();
+function gsmOf(st, rows){
+  if(!rows || !gsmHas(st)) return null; const at = gsl.d[st].at + '|' + fpaLinksVer, m = gsmMemo.get(rows); if(m && m.at === at && m.st === st) return m.v;
+  const M = gsmMax(st), n = Array(M + 1).fill(0), so = {}; let tot = 0, kn = 0, ks = 0, sum = 0;
+  rows.forEach(r => { const w = r.w == null ? 1 : +r.w; if(!(w > 0)) return; tot += w; const p = gsmPick(st, r.title, r.artist); if(!p) return;
+    if(p.lv){ kn += w; sum += w * p.lv; n[p.lv] += w; } if(p.so.length){ ks += w; new Set(p.so.map(gsmLab)).forEach(c => { so[c] = (so[c] || 0) + w; }); } });
+  const cov = tot ? kn * 100 / tot : 0, covS = tot ? ks * 100 / tot : 0, pc = x => kn ? x * 100 / kn : 0;
+  Object.keys(so).forEach(c => { so[c] = so[c] * 100 / ks; });
+  const v = { max: M, total: tot, cov, covS, raw: kn ? sum / kn : null, avg: cov >= GSM_MIN ? sum / kn : null, sh: n.map(pc),
+    slow: cov >= GSM_MIN ? (M === 5 ? pc(n[1] + n[2]) : pc(n[1])) : null, fast: cov >= GSM_MIN ? (M === 5 ? pc(n[4] + n[5]) : pc(n[3])) : null, so: covS >= GSM_MIN ? so : null };
+  gsmMemo.set(rows, { at, st, v }); return v;
+}
+/** Le détail des semaines arrive après le premier affichage : un critère Tempo ou Sound Code choisi avant est retrouvé dès qu'il est calculé. */
+const gsmWant = {};
+function gsmFocus(S, res, id){ const has = k => res.some(a => a.crit.key === k); if(gsmWant[id] && has(gsmWant[id])){ S.focus = gsmWant[id]; delete gsmWant[id]; } else if(/^(tempo|so)_/.test(S.focus || '') && !has(S.focus) && clRowsPending) gsmWant[id] = S.focus; }
+const gsmLight = R => R.map(r => ({ title: r.title, artist: r.artist, w: r.nbDiffs || 0 }));
+const gsmF = v => v == null ? '–' : v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gsmRows = new Map();
+/** Mesures d'une semaine archivée (détail par titre sur ce poste, sinon sur Drive). */
+async function gsmWeek(st, w){
+  await gslReady(); if(!gsmHas(st)) return null; const k = st + '|' + w.weekLabel + '|' + (w.savedAt || '');
+  if(!gsmRows.has(k)){ let d = null; try{ d = await analyseLoadWeekDetail(st, w.weekLabel); }catch(e){} if(!d || !Array.isArray(d.rows) || !d.rows.length) return null; gsmRows.set(k, gsmLight(d.rows)); }
+  return gsmOf(st, gsmRows.get(k));
+}
+const gsmPeek = (st, w) => gsmOf(st, gsmRows.get(st + '|' + w.weekLabel + '|' + (w.savedAt || '')));
+
+/* ── Corrélations : critères Tempo et Sound Code ── */
+function gsmCriteria(stKey, rows, add){
+  if(!gsmHas(stKey)) return; const of = r => gsmOf(stKey, clRowsCache[stKey + '|' + r.progLabel]), M = gsmMax(stKey), need = Math.max(3, rows.length / 2);
+  if(rows.filter(r => { const g = of(r); return g && g.avg != null; }).length >= need){
+    add('tempo_avg', 'Tempo moyen', 'Tempo', r => { const g = of(r); return g ? g.avg : null; }, 'point');
+    add('tempo_slow', M === 5 ? 'Part titres lents (tempo 1 et 2)' : 'Part titres très lents', 'Tempo', r => { const g = of(r); return g ? g.slow : null; }, 'pts');
+    add('tempo_fast', M === 5 ? 'Part titres rapides (tempo 4 et 5)' : 'Part titres très rapides', 'Tempo', r => { const g = of(r); return g ? g.fast : null; }, 'pts');
+  }
+  const W = rows.map(of).filter(g => g && g.so); if(W.length < need) return; const S = {}; W.forEach(g => Object.keys(g.so).forEach(c => { S[c] = (S[c] || 0) + g.so[c]; }));
+  Object.entries(S).map(([c, v]) => [c, v / W.length]).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 10).forEach(([c]) =>
+    add('so_' + c, 'Part ' + (c.length > 3 ? c.charAt(0) + c.slice(1).toLowerCase() : c), 'Sound Code', r => { const g = of(r); return g && g.so ? g.so[c] || 0 : null; }, 'pts'));
+}
+/** Décimales lisibles : un tempo moyen bouge de quelques centièmes. */
+const gsmDec = (v, c) => c && c.key === 'tempo_avg' ? 2 : Math.abs(v) < 10 ? 1 : 0;
+
+/* ── Graphiques : carte « Tempo » ── */
+const GSM_MEAS = { avg: 'Tempo moyen', part: 'Titres lents et rapides' };
+let gsmTok = 0;
+function graphRenderTempoCard(stKey, weeks){
+  const C = document.getElementById('graphtempoControls'); if(!C || !weeks || !weeks.length) return;
+  if(!graphFilters.tempo) graphFilters.tempo = Object.assign({}, graphFilters.fit, { from: null, to: null, zoomed: true, metric: 'avg' });
+  const f = graphFilters.tempo; if(!f.from || !weeks.some(w => w.weekLabel === f.from)) f.from = graphDefaultWindowFromLabel(weeks); if(!f.to || !weeks.some(w => w.weekLabel === f.to)) f.to = weeks[weeks.length - 1].weekLabel;
+  C.innerHTML = `${graphWeekControlsHtml('tempo', weeks, f.from, f.to)}
+    <label style="font-size:11px;color:var(--text2)">Mesure : <select style="font-size:11.5px;padding:5px 8px;border-radius:6px" onchange="graphFilters.tempo.metric=this.value;graphRenderCard('tempo')">${Object.entries(GSM_MEAS).map(([k, l]) => `<option value="${k}"${f.metric === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${graphAudToggleHtml('tempo', f.showAudience)}${graphAudienceMetricSelectHtml('tempo', f.audienceMetric, !f.showAudience)}
+    ${graphMusicalToggleHtml('tempo', f.musicalFocus, !musicalTranches(stKey).length || !f.showAudience || !(AUDIENCE_METRICS[f.audienceMetric] || {}).musicalCompatible)}
+    ${graphMediametrieToggleHtml('tempo', f.showMediametrie)}${graphMediametrieMetricSelectHtml('tempo', f.mediametrieMetric, !f.showMediametrie)}${graphMediametriePeriodSelectHtml('tempo', f.mediametriePeriod, !f.showMediametrie)}
+    ${graphZoomToggleHtml('tempo', f.zoomed)}<span id="graphtempoNote" style="font-size:11px;color:var(--text2);flex-basis:100%">Calcul du tempo…</span>`;
+  const range = graphWeekRangeSlice(weeks, f.from, f.to), tok = ++gsmTok;
+  Promise.all(range.map(w => gsmWeek(stKey, w))).then(G => {
+    if(tok !== gsmTok || !document.getElementById('graphtempoChart')) return; const M = gsmMax(stKey), r = (v, d) => v == null ? null : +v.toFixed(d), g = k => G.map(x => x ? r(x[k], k === 'avg' ? 2 : 1) : null);
+    const S = f.metric === 'part' ? [{ label: M === 5 ? 'Titres lents (1 et 2)' : 'Titres très lents', color: '#7C3AED', data: g('slow') }, { label: M === 5 ? 'Titres rapides (4 et 5)' : 'Titres très rapides', color: '#E07B00', data: g('fast') }] : [{ label: 'Tempo moyen', color: '#00B8C8', data: g('avg') }];
+    graphBuildMixedChart('graphtempoChart', range, S, f.showAudience, stKey, f.metric === 'part' ? 'Part des diffusions (%)' : 'Tempo moyen (1 à ' + M + ')', f.zoomed, f.musicalFocus, f.audienceMetric, f.showMediametrie, f.mediametrieMetric, f.mediametriePeriod);
+    const el = document.getElementById('graphtempoNote'), det = G.filter(x => !x).length, low = G.filter(x => x && x.avg == null).length, ok = G.filter(x => x && x.avg != null), pl = n => n + ' semaine' + (n > 1 ? 's' : '');
+    if(el) el.textContent = !gsmHas(stKey) ? 'Discothèque GSelector ' + STATION_LABELS[stKey] + ' pas encore importée (Configuration, Imports).' : (ok.length ? 'Tempo connu pour ' + Math.round(ok.reduce((s, x) => s + x.cov, 0) / ok.length) + ' % des diffusions en moyenne.' : '') + (low ? ' ' + pl(low) + ' sans valeur : tempo connu pour moins de ' + GSM_MIN + ' % des diffusions.' : '') + (det ? ' ' + pl(det) + ' sans détail par titre.' : '');
+  });
+}
+
+/* ── Prog hebdo : carte de la semaine et colonne des semaines archivées ── */
+const GSM_COL = ['#BFE9EE', '#7FD3DC', '#00B8C8', '#0B6E99', '#0B1D3A'];
+let gsmCardTok = 0;
+async function renderAnalyseTempo(){
+  const ref = document.getElementById('analyseAgeArea'); if(!ref) return; let el = document.getElementById('analyseTempoArea');
+  if(!el){ el = document.createElement('div'); el.id = 'analyseTempoArea'; el.style.margin = '-8px 0 18px'; ref.after(el); }
+  const st = analyseStationKey(), tok = ++gsmCardTok; await gslReady(); if(tok !== gsmCardTok) return;
+  if(!analyseRows.length || !gsmHas(st)){ el.innerHTML = ''; return; }
+  const cur = gsmOf(st, gsmLight(analyseRows)), M = cur.max, lab = analyseWeekMeta && analyseWeekMeta.weekLabel, W = (analyseLoadHistory()[st] || []).slice(-12);
+  const draw = () => {
+    const P = W.map(w => ({ l: String(w.weekLabel).replace(/\s+20\d\d$/, ''), on: w.weekLabel === lab, w, g: w.weekLabel === lab ? cur : gsmPeek(st, w) })); if(!P.some(p => p.on)) P.push({ l: lab ? String(lab).replace(/\s+20\d\d$/, '') : 'Actuelle', on: true, g: cur });
+    const V = P.map(p => p.g && p.g.avg).filter(v => v != null), lo = Math.min(...V), hi = Math.max(...V), sp = Math.max(hi - lo, .1), i = P.findIndex(p => p.on), pv = P.slice(0, i).reverse().find(p => p.g && p.g.avg != null), d = cur.avg != null && pv ? cur.avg - pv.g.avg : null;
+    el.innerHTML = `<div class="gsm-c"><div>
+      <div class="gsm-h">Tempo moyen de la semaine</div>
+      <div class="gsm-v"><b>${gsmF(cur.avg)}</b><span>sur ${M}${d != null ? `, ${Math.abs(d) < .005 ? 'stable' : (d > 0 ? '+' : '−') + gsmF(Math.abs(d))} par rapport à ${escHtml(pv.l)}` : ''}</span></div>
+      <span class="gsm-bar">${cur.sh.slice(1).map((x, k) => x ? `<span title="${escHtml(gsmName(st, k + 1) + ' : ' + Math.round(x) + ' %')}" style="width:${x}%;background:${M === 5 ? GSM_COL[k] : GSM_COL[k * 2]}"></span>` : '').join('')}</span>
+      <div class="gsm-l">${cur.sh.slice(1).map((x, k) => `<span><u style="background:${M === 5 ? GSM_COL[k] : GSM_COL[k * 2]}"></u>${escHtml(gsmName(st, k + 1))} <b>${Math.round(x)} %</b></span>`).join('')}</div>
+      <div class="gsm-s">Tempo connu pour ${Math.round(cur.cov)} % des diffusions${cur.avg == null ? ` : trop peu pour une moyenne fiable (minimum ${GSM_MIN} %)` : ''}</div></div>
+      <div><div class="gsm-h">Par semaine</div><div class="gsm-w">${P.map(p => { const v = p.g && p.g.avg; return `<div ${p.w ? `data-w="${escHtml(p.w.weekLabel)}"` : ''} class="${p.on ? 'on' : ''}" title="${escHtml(p.l + ' : ' + (v != null ? 'tempo moyen ' + gsmF(v) + ', connu pour ' + Math.round(p.g.cov) + ' % des diffusions' : p.g ? 'tempo connu pour ' + Math.round(p.g.cov) + ' % des diffusions seulement' : 'pas de détail par titre'))}"><span>${v != null ? `<i style="bottom:${((v - lo) / sp * 34).toFixed(1)}px"><em>${gsmF(v)}</em></i>` : '<em>–</em>'}</span><small>${escHtml(p.l)}</small></div>`; }).join('')}</div></div></div>`;
+    el.querySelectorAll('[data-w]').forEach(x => { x.onclick = () => analyseViewArchivedWeek(st, x.dataset.w); });
+  };
+  draw(); if(W.some(w => !gsmPeek(st, w))){ await Promise.all(W.map(w => gsmWeek(st, w))); if(tok === gsmCardTok && el.isConnected) draw(); }
+}
+let gsmTabTok = 0;
+/** Colonne « Tempo moy. » : remplie en arrière-plan, de la semaine la plus récente à la plus ancienne. */
+async function gsmFillWeeks(){
+  const tok = ++gsmTabTok, st = analyseStationKey(); await gslReady(); const T = [...document.querySelectorAll('#analyseHistoryArea [data-gsmw]')]; if(!T.length || !gsmHas(st)) return;
+  const by = new Map((analyseLoadHistory()[st] || []).map(w => [w.weekLabel, w])), Q = T.reverse(), one = async () => { while(Q.length && tok === gsmTabTok){ const td = Q.shift(), w = by.get(td.dataset.gsmw); if(!w) continue; const g = await gsmWeek(st, w); if(tok !== gsmTabTok || !td.isConnected) return;
+    td.textContent = g ? gsmF(g.avg) : '–'; td.title = g ? 'Sur ' + g.max + '. Tempo connu pour ' + Math.round(g.cov) + ' % des diffusions' + (g.avg == null ? ', trop peu pour une moyenne' : '') : 'Pas de détail par titre pour cette semaine'; await fpaYield(); } };
+  await Promise.all([one(), one(), one()]);
+}
+/** Discothèque prête, reçue de Drive ou réimportée : tout ce qui est affiché se met à jour. */
+function gsmAfter(){
+  rbgPaint(); if(typeof analysePageOpen === 'undefined' || !analysePageOpen) return;
+  try{ renderAnalyseTempo(); gsmFillWeeks(); if(analyseSubView === 'graph') graphRenderCard('tempo'); else if(analyseSubView === 'corr') renderCorrPage(); else if(analyseSubView === 'corrmmt') renderCorrMmtPage(); }catch(e){ console.warn('Tempo', e); }
+}
+setTimeout(() => { gslReady().then(gsmAfter); }, 1200);
 </script>
 </body>
 </html>
