@@ -5007,8 +5007,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.425';
-const FPA_BUILD_ISO = '2026-12-30T17:15:47Z';
+const FPA_VERSION   = 'v30.426';
+const FPA_BUILD_ISO = '2026-12-30T18:04:28Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -50768,10 +50768,63 @@ const DAILY_CHECK_HISTORY = {
     return { alerts, note: 'Comparé à : ' + prevPrep.map(pd => dailyProgDateLabel(pd.iso, true)).join(', ') + (missing.length ? ' · non chargé : ' + missing.map(x => dailyProgDateLabel(x, true)).join(', ') : '') };
   }
 };
+/* ── v30.426 — Règles « Tempo » (RFM) : tempo GSelector de 1 à 5, 1 et 2 = titres lents ── */
+function dailyCheckTempos(day){ const st = dailyProgStation(); return day.items.map(it => { const p = gsmPick(st, it.title, it.artist); return (p && p.lv) || 0; }); }
+/** Précision affichée avec la règle : discothèque absente, ou titres sans tempo connu (jamais comptés comme lents). */
+function dailyCheckTempoNote(T, day){
+  if(!gsmHas(dailyProgStation())) return 'Discothèque GSelector RFM pas encore importée sur ce poste (Configuration, Imports).';
+  const seen = new Set(), miss = []; T.forEach((v, i) => { if(v) return; const it = day.items[i], k = norm(it.title) + '|' + norm(it.artist); if(!seen.has(k)){ seen.add(k); miss.push('« ' + titleCaseDisplay(it.title) + ' »'); } });
+  const n = T.filter(Boolean).length;
+  return 'Tempo connu pour ' + n + ' diffusions sur ' + T.length + (miss.length ? '. Sans tempo : ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? ' et ' + (miss.length - 5) + ' autres' : '') : '');
+}
+const dailyCheckTempoTitle = (day, i, T) => day.items[i].time + ' « ' + titleCaseDisplay(day.items[i].title) + ' » (tempo ' + T[i] + ')';
+function dailyCheckByHour(day){ const by = {}, order = []; day.items.forEach((it, i) => { if(!by[it.hour]){ by[it.hour] = []; order.push(it.hour); } by[it.hour].push(i); }); return order.map(h => [h, by[h]]); }
+const DAILY_CHECK_TEMPO = [
+  {
+    id:'tempo_max', only:'RFM', label:'Trop de titres lents dans l\'heure (tempo 1 ou 2)', icon:'🐢',
+    description:'Alerte quand une heure contient plus d\'un titre lent. Les tempos 1 et 2 sont comptés ensemble.',
+    params: [ { id:'max', label:'Titres de tempo 1 ou 2 maximum par heure', def:1, step:1, min:0 } ],
+    run(day, p){
+      const T = dailyCheckTempos(day), note = dailyCheckTempoNote(T, day), alerts = [];
+      dailyCheckByHour(day).forEach(([h, idx]) => { const L = idx.filter(i => T[i] === 1 || T[i] === 2);
+        if(L.length > p.max) alerts.push({ items: L, hour: h, text: String(h).padStart(2, '0') + 'h : ' + L.length + ' titres lents (maximum ' + p.max + ') — ' + L.map(i => dailyCheckTempoTitle(day, i, T)).join(', ') }); });
+      return { alerts, note };
+    }
+  },
+  {
+    id:'tempo_run', only:'RFM', label:'Titres lents à la suite (tempo 1 et 2)', icon:'⛓️',
+    description:'Alerte quand deux titres lents s\'enchaînent : 1 puis 1, 2 puis 2, 1 puis 2 ou 2 puis 1, y compris d\'une heure à l\'autre.',
+    params: [ { id:'min', label:'Titres lents consécutifs déclenchant l\'alerte', def:2, step:1, min:2 } ],
+    run(day, p){
+      const T = dailyCheckTempos(day), note = dailyCheckTempoNote(T, day), abs = dailyCheckAbsMinutes(day.items), M = Math.max(2, Math.round(p.min)), alerts = []; let R = [];
+      const end = () => { if(R.length >= M) alerts.push({ items: R, hour: day.items[R[0]].hour, text: R.map(i => dailyCheckTempoTitle(day, i, T)).join(' → ') }); R = []; };
+      T.forEach((v, i) => { const slow = v === 1 || v === 2; if(!slow || (R.length && abs[i] - abs[i - 1] > 30)) end(); if(slow) R.push(i); }); end();   // plus de 30 min d'écart : une tranche sans musique les sépare
+      return { alerts, note };
+    }
+  },
+  {
+    id:'tempo_hour', only:'RFM', label:'Heure sous la moyenne du jour — Tempo', icon:'📉',
+    description:'Alerte quand le tempo moyen d\'une heure est inférieur au tempo moyen de la journée. Augmentez l\'écart pour ne garder que les heures nettement plus lentes.',
+    params: [
+      { id:'gap', label:'Écart minimum sous la moyenne (0 = dès que c\'est en dessous)', def:0, step:0.1, min:0 },
+      { id:'minTitles', label:'Titres au tempo connu minimum dans l\'heure', def:3, step:1, min:1 }
+    ],
+    run(day, p){
+      const T = dailyCheckTempos(day), note = dailyCheckTempoNote(T, day), K = T.filter(Boolean); if(!K.length) return { alerts: [], note };
+      const avg = L => L.reduce((a, b) => a + b, 0) / L.length, ref = avg(K), alerts = [];
+      dailyCheckByHour(day).forEach(([h, idx]) => { const L = idx.map(i => T[i]).filter(Boolean); if(L.length < p.minTitles) return; const m = avg(L);
+        if(m < ref - p.gap && gsmF(m) !== gsmF(ref)) alerts.push({ hour: h, items: [], text: String(h).padStart(2, '0') + 'h : tempo moyen ' + gsmF(m) + ' — journée ' + gsmF(ref) + ', soit −' + gsmF(+ref.toFixed(2) - +m.toFixed(2)) + ' · ' + L.length + '/' + idx.length + ' titres au tempo connu' }); });
+      return { alerts, note: 'Tempo moyen de la journée : ' + gsmF(ref) + '. ' + note };
+    }
+  }
+];
+/** Règles proposées pour la radio affichée. */
+const dailyCheckRulesOf = st => DAILY_CHECK_RULES.filter(r => !r.only || r.only === st);
 /** Groupe d'affichage d'une règle dans la fenêtre de réglages. */
 const DAILY_CHECK_GROUPS = [
   { id:'fmt',   label:'Format',                       icon:'🎨' },
   { id:'era',   label:'Era',                          icon:'⏳' },
+  { id:'tempo', label:'Tempo',                        icon:'🎵' },
   { id:'avg',   label:'Scores — moyennes',            icon:'🎯', short:'Moyennes' },
   { id:'title', label:'Scores — seuils par titre',    icon:'📉', short:'Seuils titre' },
   { id:'sep',   label:'Séparations',                  icon:'👥' },
@@ -50781,6 +50834,7 @@ function dailyCheckGroupOf(rule){
   const id = rule.id;
   if(id.startsWith('fmt_')) return 'fmt';
   if(id.startsWith('era_')) return 'era';
+  if(id.startsWith('tempo_')) return 'tempo';
   if(id.startsWith('hour_') || id.startsWith('seq_')) return 'avg';
   if(id === 'title_sep' || id === 'artist_sep') return 'sep';
   if(id.startsWith('title_')) return 'title';
@@ -50851,7 +50905,8 @@ const DAILY_CHECK_RULES = [
   dailyCheckTitleThresholdRule('fam', 'Fam Score', 90, false),
   dailyCheckTitleThresholdRule('burn', 'Burn', 30, false),
   DAILY_CHECK_TITLE_SEP,
-  DAILY_CHECK_HISTORY
+  DAILY_CHECK_HISTORY,
+  ...DAILY_CHECK_TEMPO
 ];
 
 function dailyCheckLoadSettings(){
@@ -50891,10 +50946,11 @@ function dailyCheckSaveSettings(conf){
 function dailyCheckFlagsFor(date){ return dailyCheckFlags.date === date ? dailyCheckFlags : { items:{}, hours:{} }; }
 
 /** Lance le check sur la journée affichée et ouvre le rapport. */
-function dailyCheckRun(){
+async function dailyCheckRun(){
+  try{ await gslReady(); }catch(e){}
   const day = dailyProgCurrentDay();
   if(!day){ showToast('Aucune journée affichée', 'err'); return; }
-  const results = DAILY_CHECK_RULES.map(rule => {
+  const results = dailyCheckRulesOf(dailyProgStation()).map(rule => {
     const conf = dailyCheckRuleConf(rule);
     if(!conf.enabled) return { rule, conf, disabled:true, alerts:[] };
     let r = { alerts:[] };
@@ -50922,6 +50978,8 @@ function dailyCheckClose(){ const m = document.getElementById('dailyCheckModal')
 let dailyCheckReport = null;
 function dckShortLabel(rule){
   const L = rule.label;
+  if(rule.id === 'tempo_max') return 'Titres lents';
+  if(rule.id === 'tempo_run') return 'Lents à la suite';
   if(/^Historique/.test(L)) return 'Historique';
   if(/^Heure avec trop peu de (.+)$/.test(L)) return 'Peu de ' + L.match(/^Heure avec trop peu de (.+)$/)[1];
   if(/^Heure avec trop de (.+)$/.test(L)) return 'Trop de ' + L.match(/^Heure avec trop de (.+)$/)[1];
@@ -50931,7 +50989,7 @@ function dckShortLabel(rule){
   if(/^Titre (trop|sous)/.test(L) && m) return 'Seuil · ' + m[1];
   return L;
 }   // { day, results, view, group, open:{} }
-const DCK_GROUP_COLORS = { fmt:'#7C3AED', era:'#0DA76B', avg:'#2563EB', title:'#DC2626', sep:'#D97706', hist:'#0891B2' };
+const DCK_GROUP_COLORS = { fmt:'#7C3AED', era:'#0DA76B', tempo:'#BE185D', avg:'#2563EB', title:'#DC2626', sep:'#D97706', hist:'#0891B2' };
 function dckAlertHtml(text, inHourView){
   let t = escHtml(text);
   // « 08h : … » : l'heure devient une pastille (retirée en vue par heure, déjà en titre)
@@ -51146,7 +51204,7 @@ function dailyCheckOpenSettings(){
   if(!box) return;
   box.parentElement.style.alignItems = 'flex-start';
   const groups = DAILY_CHECK_GROUPS.map(g => {
-    const rules = DAILY_CHECK_RULES.filter(r => dailyCheckGroupOf(r) === g.id);
+    const rules = dailyCheckRulesOf(dailyProgStation()).filter(r => dailyCheckGroupOf(r) === g.id);
     if(!rules.length) return '';
     const on = rules.filter(r => dailyCheckRuleConf(r).enabled).length;
     return `<details data-group="${g.id}" ${on || g.id === 'hist' ? 'open' : ''} style="border:1.5px solid var(--border);border-radius:12px;margin-top:10px;background:var(--white)">
