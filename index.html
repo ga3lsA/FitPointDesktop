@@ -5012,8 +5012,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.428';
-const FPA_BUILD_ISO = '2026-12-31T11:00:45Z';
+const FPA_VERSION   = 'v30.429';
+const FPA_BUILD_ISO = '2026-12-31T11:26:05Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -52146,6 +52146,16 @@ const HEALTH_PREV = {
   daud_audience: st => healthPrevDaud(st, 'audienceMoyenne'),
   drd:           st => healthPrevDrd(st)
 };
+/** Record historique d'audience digitale : la dernière semaine égale ou dépasse toutes celles présentes dans FPA. */
+const HEALTH_RECORD = { daud_sessions:'sessions', daud_uniques:'uniques', daud_audience:'audienceMoyenne' };
+function healthRecordTip(st, id){
+  const f = HEALTH_RECORD[id]; if(!f) return '';
+  const W = healthDaudWeeks(st), last = W.pop(), ok = w => w && w[f] != null && +w[f] > 0; if(!ok(last)) return '';
+  const P = W.filter(ok); if(P.length < 4) return '';   // historique trop court pour parler de record
+  const best = P.reduce((a, b) => +b[f] >= +a[f] ? b : a); if(+last[f] < +best[f]) return '';
+  const d = w => formatDateFr(w.weekStart || w._key);
+  return '👑 Record historique ' + (+last[f] === +best[f] ? 'égalé' : 'battu') + ' sur les ' + (P.length + 1) + ' semaines présentes dans FPA (depuis le ' + d(P[0]) + '). Précédent record : ' + healthFmt(+best[f], 0) + ', semaine du ' + d(best);
+}
 /** Petite flèche d'évolution (verte = amélioration, rouge = dégradation). */
 function healthEvoHtml(crit, cur, prev){
   if(!prev || cur == null || isNaN(cur) || prev.value == null || isNaN(prev.value)) return { html:'', tip:'' };
@@ -52193,6 +52203,7 @@ function renderHealthBarometer(){
   const tile = ({ crit, v, th, prev, week, status }) => {
     const evo = healthEvoHtml(crit, v.value, prev), evw = healthEvoHtml(crit, v.value, week), daily = !!HEALTH_WEEK[crit.id];
     if(week && week.miss) evw.tip = week.miss;
+    let rec = ''; try{ rec = healthRecordTip(st, crit.id); }catch(e){}
     const col = HEALTH_COLORS[status];
     const cmp = crit.higherIsBetter === false ? '≤' : '≥';
     const hasVal = !(v.value === null || v.value === undefined || isNaN(v.value));
@@ -52202,12 +52213,12 @@ function renderHealthBarometer(){
     const potLike = HEALTH_TARGETED.includes(crit.id);
     const tip = crit.icon + ' ' + crit.group + ' — ' + crit.label + (potLike ? ' (cible ' + (fpaIsP1() ? fpaP1Label() : 'Ensemble') + ')' : '') + '\n'
       + (hasVal ? healthFmt(v.value, crit.decimals) + (crit.unit ? ' ' + crit.unit : '') + ' · ' + col.label : (v.empty || 'Indisponible'))
-      + (v.context ? '\n' + v.context : '') + (evo.tip ? '\n' + evo.tip : '') + (evw.tip ? '\n' + evw.tip : '') + '\n' + thTxt;
+      + (v.context ? '\n' + v.context : '') + (evo.tip ? '\n' + evo.tip : '') + (evw.tip ? '\n' + evw.tip : '') + (rec ? '\n' + rec : '') + '\n' + thTxt;
     const shortCtx = hasVal ? v.short || (v.context || '').split(' · ')[0].replace(/^Semaine du (\d{2}\/\d{2})\/\d{4}/, 'sem. $1').replace(/^Semaine S?/, 'S') : v.short || 'Indisponible';
     return `<div title="${escHtml(tip)}" style="min-width:0;padding:7px 9px;border-radius:9px;border:1px solid var(--border);border-left:3px solid ${col.c};background:${col.bg};cursor:default">
       <div style="display:flex;align-items:center;gap:6px;min-width:0">
         ${healthLightHtml(status)}
-        <span style="font-size:10.5px;font-weight:800;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml((HEALTH_SHORT[crit.id] || crit.label) + (potLike && fpaIsP1() ? ' P1' : ''))}</span>
+        <span style="font-size:10.5px;font-weight:800;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml((HEALTH_SHORT[crit.id] || crit.label) + (potLike && fpaIsP1() ? ' P1' : ''))}</span>${rec ? '<span role="img" aria-label="Record historique" style="margin-left:auto;flex:none;font-size:14px;line-height:1">👑</span>' : ''}
       </div>
       <div style="display:flex;align-items:baseline;gap:6px;margin-top:3px;min-width:0">
         <span style="font-family:var(--font-display);font-size:17px;font-weight:800;color:${hasVal ? 'var(--navy)' : 'var(--muted)'};line-height:1.1;white-space:nowrap">${hasVal ? healthFmt(v.value, crit.decimals) : '—'}</span>
