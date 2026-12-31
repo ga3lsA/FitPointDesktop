@@ -5012,8 +5012,8 @@ button.rsx-r{cursor:pointer}button.rsx-r:hover{background:var(--bg)}.rsx-r b{col
 // Numéro de version + horodatage de génération de ce fichier — à mettre à
 // jour à chaque nouvelle livraison. Affiché dans l'en-tête (survol pour le
 // détail complet, jour de semaine + heure).
-const FPA_VERSION   = 'v30.427';
-const FPA_BUILD_ISO = '2026-12-31T07:59:59Z';
+const FPA_VERSION   = 'v30.428';
+const FPA_BUILD_ISO = '2026-12-31T11:00:45Z';
 
 // ── Logos officiels des plateformes (Spotify, Deezer, Apple Music, iTunes,
 //    YouTube, Billboard) — utilisés dans les onglets Classements, les cartes
@@ -5263,7 +5263,7 @@ function clearSavedAnalysis(kind){
 /* ══ Page Fit Score : l'analyse suit la radio de référence (v30.378) ════════
    Au changement de radio, FPA affiche la dernière analyse de CETTE radio :
    • l'analyse faite à la main sur ce poste (Call Out ou OMT) reste prioritaire,
-     tant qu'aucune vague plus récente n'est arrivée ;
+     sauf si elle porte sur une vague plus ancienne que la dernière enregistrée ;
    • sinon le dernier Call Out enregistré avec son Fit Score (à défaut, l'OMT).
    Une analyse que l'on vient de calculer reste affichée, quelle que soit sa radio. */
 const FIT_STATION_IDB = 'fpa_fit_station_';
@@ -5346,8 +5346,9 @@ function fitPageSync(force){
   if(fitShown.view) fitShown = { manual: false, wave: fitShown.wave };   // changement de radio pendant une consultation
   if(!historyLoaded) return null;                                   // refait dès que l'historique est lu
   const M = fitByStation[ACTIVE_STATION], mw = fitStateWave(M), W = fitLatestWave();
-  // la vague l'emporte si elle a été enregistrée après l'analyse manuelle et n'est pas plus ancienne qu'elle
-  const useWave = W && (!M || (W.v !== mw && new Date(W.v.savedAt || 0) > new Date(M.savedAt || 0) && !(mw && sortVagues(mw, W.v) >= 0)));
+  // la vague l'emporte si l'analyse manuelle porte sur une vague plus ancienne (OMT ou Call Out passé recalculé),
+  // ou si elle a été enregistrée après l'analyse manuelle sans être plus ancienne qu'elle
+  const useWave = W && (!M || (mw && mw !== W.v && sortVagues(mw, W.v) < 0) || (W.v !== mw && new Date(W.v.savedAt || 0) > new Date(M.savedAt || 0) && !(mw && sortVagues(mw, W.v) >= 0)));
   const s = useWave ? W.s : M;
   if(s && s.analysisResult === analysisResult) return null;
   if(!s && !analysisResult.length) return force ? '' : null;
@@ -5384,7 +5385,13 @@ function fitViewRefresh(){
 }
 /** Fin de la consultation : retour à ce qui était en mémoire avant. */
 function fitViewEnd(){
-  const w = fitShown.view; if(!w) return;
+  const w = fitShown.view;
+  if(!w){   // on quitte l'analyse d'une vague ancienne : elle ne sert pas de référence aux autres pages
+    if(!fitShown.manual || fitBusyScreen() || !historyLoaded) return;
+    const m = (histLoad() || []).find(v => v.name === sourceFileName || (v.sourceFile && v.sourceFile === sourceFileName)), W = m && fitLatestWave();
+    if(W && m !== W.v && sortVagues(m, W.v) < 0 && detectVagueRadio(m) === detectVagueRadio(W.v)){ fitShown = { manual: false, wave: null }; fitPageSync(false); }
+    return;
+  }
   if(w.prev.st === ACTIVE_STATION){ fitApplyState(w.prev.s); fitShown = w.prev.shown; fitViewRefresh(); updateCalloutLoadedStatus(); }
   else fitShown = { manual: false, wave: null };
   fitPageSync(false);
